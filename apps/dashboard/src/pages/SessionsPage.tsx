@@ -132,7 +132,10 @@ export function SessionsPage() {
           {sessions.map((session) => (
             <article key={session.id} className="session-card">
               <div className="session-card-top">
-                <span className={`status-dot status-${session.status}`} />
+                <span className="session-card-tags">
+                  <span className={`status-dot status-${session.status}`} />
+                  <span className="badge badge-muted">{session.settings.profile}</span>
+                </span>
                 <span className="muted small">{relativeTime(session.updated_at, lang)}</span>
               </div>
               <h2>

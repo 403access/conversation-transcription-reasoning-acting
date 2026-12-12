@@ -5,6 +5,7 @@ import { App } from "./App";
 import { I18nProvider } from "./lib/i18n";
 import { FlowPage } from "./pages/FlowPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { ProfilesPage } from "./pages/ProfilesPage";
 import { SessionPage } from "./pages/SessionPage";
 import { SessionsPage } from "./pages/SessionsPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -17,6 +18,7 @@ createRoot(document.getElementById("root")!).render(
         <Routes>
           <Route element={<App />}>
             <Route index element={<SessionsPage />} />
+            <Route path="profiles" element={<ProfilesPage />} />
             <Route path="sessions/:sessionId" element={<SessionPage />} />
             <Route path="flow" element={<FlowPage />} />
             <Route path="settings" element={<SettingsPage />} />

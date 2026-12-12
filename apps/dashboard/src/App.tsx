@@ -29,6 +29,10 @@ function Shell({ children }: { children: ReactNode }) {
             <Icon name="flow" />
             {t("nav.flow")}
           </NavLink>
+          <NavLink to="/profiles">
+            <Icon name="layers" />
+            {t("nav.profiles")}
+          </NavLink>
           <NavLink to="/settings">
             <Icon name="settings" />
             {t("nav.runtime")}

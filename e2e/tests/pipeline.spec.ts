@@ -118,3 +118,61 @@ test("German UI and German reasoning end-to-end", async ({ page, request }) => {
   await page.getByRole("button", { name: "Zuhören stoppen" }).click();
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
+
+test("profiles endpoint describes the full stack lineup", async ({ request }) => {
+  const response = await request.get(`${CORE}/api/profiles`);
+  expect(response.ok()).toBeTruthy();
+  const body = await response.json();
+
+  expect(body.default).toBe("balanced");
+  expect(body.profiles.map((profile: { id: string }) => profile.id)).toEqual([
+    "balanced",
+    "low-latency",
+    "german-office",
+    "quality-review",
+    "digest",
+    "capture-only",
+    "offline-demo",
+  ]);
+
+  const offline = body.profiles.find((profile: { id: string }) => profile.id === "offline-demo");
+  expect(offline.available).toBe(true);
+  expect(offline.stack.asr_engine).toBe("mock");
+
+  const balanced = body.profiles.find((profile: { id: string }) => profile.id === "balanced");
+  expect(balanced.available).toBe(false);
+  expect(balanced.missing.length).toBeGreaterThan(0);
+});
+
+test("starts an offline demo session from the profiles page", async ({ page }) => {
+  await page.goto("/profiles");
+  await expect(page.getByRole("heading", { level: 1, name: "Profiles" })).toBeVisible();
+  await expect(page.getByTestId("profile-card")).toHaveCount(7);
+
+  const card = page.getByTestId("profile-card").filter({ hasText: "Offline Demo" });
+  await card.getByRole("button", { name: "Start session" }).click();
+
+  await expect(page).toHaveURL(/\/sessions\/s_/);
+  await expect(page.getByText("profile: offline-demo")).toBeVisible();
+
+  await page.getByRole("button", { name: "Start listening" }).click();
+  await expect(page.getByTestId("transcript-item").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("reasoning-entry").first()).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Stop listening" }).click();
+});
+
+test("capture-only sessions expose transcripts without reasoning", async ({ page, request }) => {
+  const created = await request.post(`${CORE}/api/sessions`, {
+    data: { profile: "capture-only", title: "capture only e2e" },
+  });
+  const session = await created.json();
+
+  await page.goto(`/sessions/${session.id}`);
+  await expect(page.getByRole("heading", { name: "capture only e2e" })).toBeVisible();
+  await expect(
+    page.getByText("Reasoning is off for this profile"),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reason now" })).toBeDisabled();
+
+  await request.delete(`${CORE}/api/sessions/${session.id}`);
+});
