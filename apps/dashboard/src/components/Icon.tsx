@@ -24,7 +24,14 @@ export type IconName =
   | "play"
   | "layers"
   | "chip"
-  | "close";
+  | "close"
+  | "chevron"
+  | "sort"
+  | "sortAsc"
+  | "sortDesc"
+  | "filter"
+  | "globe"
+  | "bolt";
 
 const paths: Record<IconName, ReactNode> = {
   mic: (
@@ -153,6 +160,34 @@ const paths: Record<IconName, ReactNode> = {
     </>
   ),
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  chevron: <path d="M6 9l6 6 6-6" />,
+  sort: (
+    <>
+      <path d="M8 4v16M5 7l3-3 3 3" />
+      <path d="M16 20V4M13 17l3 3 3-3" />
+    </>
+  ),
+  sortAsc: (
+    <>
+      <path d="M7 20V4M3 8l4-4 4 4" />
+      <path d="M13 6h8M13 12h6M13 18h4" />
+    </>
+  ),
+  sortDesc: (
+    <>
+      <path d="M7 4v16M3 16l4 4 4-4" />
+      <path d="M13 6h8M13 12h6M13 18h4" />
+    </>
+  ),
+  filter: <path d="M3 5h18l-7 8v6l-4 2v-8z" />,
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18" />
+      <path d="M12 3c2.5 2.6 4 5.7 4 9s-1.5 6.4-4 9c-2.5-2.6-4-5.7-4-9s1.5-6.4 4-9z" />
+    </>
+  ),
+  bolt: <path d="M13 2L4 14h7l-1 8 9-12h-7z" />,
 };
 
 export function Icon({

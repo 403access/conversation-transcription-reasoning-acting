@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { EngineBadge } from "../components/Badges";
+import { Dropdown, type DropdownOption } from "../components/Dropdown";
 import { Icon } from "../components/Icon";
 import { ModelPreview, type PreviewTarget } from "../components/ModelPreview";
 import { api } from "../lib/api";
@@ -16,11 +17,6 @@ type PullState = {
 };
 
 type SortMode = "name" | "name-desc" | "active" | "language";
-
-type ToolbarOption = {
-  value: string;
-  label: string;
-};
 
 function sortItems<T>(
   items: T[],
@@ -72,10 +68,10 @@ function ModelToolbar({
   onQuery: (value: string) => void;
   sort: SortMode;
   onSort: (value: SortMode) => void;
-  sortOptions: ToolbarOption[];
+  sortOptions: DropdownOption[];
   filter: string;
   onFilter: (value: string) => void;
-  filterOptions: ToolbarOption[];
+  filterOptions: DropdownOption[];
 }) {
   const { t } = useI18n();
   return (
@@ -88,28 +84,23 @@ function ModelToolbar({
         aria-label={t("models.search")}
         spellCheck={false}
       />
-      <select
+      <Dropdown
+        label={t("models.sort")}
+        menuTitle={t("models.sort.by")}
         value={sort}
-        onChange={(event) => onSort(event.target.value as SortMode)}
-        aria-label={t("models.sort")}
-      >
-        {sortOptions.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      <select
+        options={sortOptions}
+        onChange={(value) => onSort(value as SortMode)}
+        triggerIcon="sort"
+      />
+      <Dropdown
+        label={t("models.filter")}
+        menuTitle={t("models.filter.by")}
         value={filter}
-        onChange={(event) => onFilter(event.target.value)}
-        aria-label={t("models.filter")}
-      >
-        {filterOptions.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+        options={filterOptions}
+        onChange={onFilter}
+        triggerIcon="filter"
+        align="end"
+      />
     </div>
   );
 }
@@ -197,27 +188,67 @@ export function ModelsPage() {
       ? Math.min(100, Math.round((pull.completed / pull.total) * 100))
       : null;
 
-  const sortOptions: ToolbarOption[] = [
-    { value: "name", label: t("models.sort.name") },
-    { value: "name-desc", label: t("models.sort.nameDesc") },
-    { value: "active", label: t("models.sort.active") },
+  const sortOptions: DropdownOption[] = [
+    { value: "name", label: t("models.sort.name"), icon: "sortAsc" },
+    { value: "name-desc", label: t("models.sort.nameDesc"), icon: "sortDesc" },
+    { value: "active", label: t("models.sort.active"), icon: "bolt" },
   ];
-  const voiceSortOptions: ToolbarOption[] = [
-    { value: "name", label: t("models.sort.name") },
-    { value: "name-desc", label: t("models.sort.nameDesc") },
-    { value: "language", label: t("models.sort.language") },
+  const voiceSortOptions: DropdownOption[] = [
+    { value: "name", label: t("models.sort.name"), icon: "sortAsc" },
+    { value: "name-desc", label: t("models.sort.nameDesc"), icon: "sortDesc" },
+    { value: "language", label: t("models.sort.language"), icon: "globe" },
   ];
-  const sttFilterOptions: ToolbarOption[] = [
-    { value: "all", label: t("models.filter.all") },
-    { value: "multilingual", label: t("models.filter.multilingual") },
-    { value: "english", label: t("models.filter.english") },
-    { value: "active", label: t("models.filter.active") },
+  const sttFilterOptions: DropdownOption[] = [
+    {
+      value: "all",
+      label: t("models.filter.all"),
+      icon: "layers",
+      count: asrChoices.length,
+    },
+    {
+      value: "multilingual",
+      label: t("models.filter.multilingual"),
+      icon: "globe",
+      count: asrChoices.filter((model) => !model.endsWith(".en")).length,
+    },
+    {
+      value: "english",
+      label: t("models.filter.english"),
+      icon: "note",
+      count: asrChoices.filter((model) => model.endsWith(".en")).length,
+    },
+    {
+      value: "active",
+      label: t("models.filter.active"),
+      icon: "bolt",
+      count: activeAsr && asrChoices.includes(activeAsr) ? 1 : 0,
+    },
   ];
-  const llmFilterOptions: ToolbarOption[] = [
-    { value: "all", label: t("models.filter.all") },
-    { value: "installed", label: t("models.filter.installed") },
-    { value: "suggested", label: t("models.filter.suggested") },
-    { value: "active", label: t("models.filter.active") },
+  const llmFilterOptions: DropdownOption[] = [
+    {
+      value: "all",
+      label: t("models.filter.all"),
+      icon: "layers",
+      count: installed.length + suggestions.length,
+    },
+    {
+      value: "installed",
+      label: t("models.filter.installed"),
+      icon: "download",
+      count: installed.length,
+    },
+    {
+      value: "suggested",
+      label: t("models.filter.suggested"),
+      icon: "sparkles",
+      count: suggestions.length,
+    },
+    {
+      value: "active",
+      label: t("models.filter.active"),
+      icon: "bolt",
+      count: models?.llm.model ? 1 : 0,
+    },
   ];
   const voiceLanguages = Array.from(
     new Set(
@@ -226,11 +257,18 @@ export function ModelsPage() {
         .filter((language): language is string => Boolean(language)),
     ),
   ).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
-  const ttsFilterOptions: ToolbarOption[] = [
-    { value: "all", label: t("models.filter.all") },
+  const ttsFilterOptions: DropdownOption[] = [
+    {
+      value: "all",
+      label: t("models.filter.all"),
+      icon: "layers",
+      count: voices.length,
+    },
     ...voiceLanguages.map((language) => ({
       value: language,
       label: language.toUpperCase(),
+      icon: "globe" as const,
+      count: voices.filter((voice) => voice.language === language).length,
     })),
   ];
 

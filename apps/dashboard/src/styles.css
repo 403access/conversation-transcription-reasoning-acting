@@ -10,6 +10,7 @@
 @import "./styles/ui/panels.css";
 @import "./styles/ui/empty.css";
 @import "./styles/components/language-switch.css";
+@import "./styles/components/dropdown.css";
 @import "./styles/components/session-card.css";
 @import "./styles/components/time-range.css";
 @import "./styles/components/conversation-canvas.css";

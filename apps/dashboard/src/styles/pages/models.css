@@ -69,8 +69,8 @@
   gap: 6px;
 }
 
-.model-toolbar input,
-.model-toolbar select {
+.model-toolbar input {
+  grid-column: 1 / -1;
   width: 100%;
   min-width: 0;
   padding: 7px 9px;
@@ -81,16 +81,7 @@
   font-size: 12px;
 }
 
-.model-toolbar input {
-  grid-column: 1 / -1;
-}
-
-.model-toolbar select {
-  cursor: pointer;
-}
-
-.model-toolbar input:focus-visible,
-.model-toolbar select:focus-visible {
+.model-toolbar input:focus-visible {
   border-color: rgba(92, 242, 182, 0.4);
   outline: none;
 }
