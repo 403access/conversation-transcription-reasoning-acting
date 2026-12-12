@@ -151,7 +151,8 @@ async def _detect_tts(settings: Settings) -> tuple[str, str, list[Voice], str | 
             voices = await asyncio.to_thread(say_tts.list_voices)
             return "say", "say", voices, None
         if candidate == "espeak" and espeak_tts.available():
-            return "espeak", "espeak", [], None
+            voices = await asyncio.to_thread(espeak_tts.list_voices)
+            return "espeak", "espeak", voices, None
 
     if requested == "auto":
         note = "No local TTS voice found; using mock voice output"

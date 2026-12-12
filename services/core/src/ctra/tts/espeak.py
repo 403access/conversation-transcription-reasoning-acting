@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -17,9 +18,43 @@ def available() -> bool:
 
 
 def list_voices() -> list[Voice]:
-    # eSpeak exposes hundreds of variants; the UI's default-language mapping is
-    # enough here, and an empty list keeps the picker honest.
-    return []
+    executable = binary()
+    if executable is None:
+        return []
+    try:
+        completed = subprocess.run(
+            [executable, "--voices"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return parse_voices(completed.stdout)
+
+
+def parse_voices(output: str) -> list[Voice]:
+    """Parse the `espeak-ng --voices` table into picker entries.
+
+    Columns are priority, language code, age/gender, display name and voice
+    file. The display name is accepted by `espeak-ng -v`, so the dashboard can
+    send it back verbatim; the language code is used for the default voice.
+    """
+    voices: list[Voice] = []
+    seen: set[tuple[str, str | None]] = set()
+    for line in output.splitlines():
+        parts = line.split()
+        if len(parts) < 5 or not parts[0].isdigit():
+            continue
+        language = parts[1]
+        name = parts[3]
+        key = (name, language)
+        if key in seen:
+            continue
+        seen.add(key)
+        voices.append(Voice(name=name, language=language))
+    return voices
 
 
 class EspeakSpeechSynthesizer:
@@ -29,7 +64,7 @@ class EspeakSpeechSynthesizer:
     model = "espeak"
 
     def __init__(self, voices: list[Voice] | None = None) -> None:
-        self.voices = voices or []
+        self.voices = voices if voices is not None else list_voices()
 
     async def synthesize(
         self,

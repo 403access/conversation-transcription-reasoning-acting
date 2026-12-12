@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from ctra.config import Settings
 from ctra.engines import detect_engines
 from ctra.tts.base import Voice, wav_duration_ms
+from ctra.tts.espeak import parse_voices as parse_espeak_voices
 from ctra.tts.mock import MockSpeechSynthesizer
 from ctra.tts.say import SaySpeechSynthesizer, parse_voices
 
@@ -64,6 +65,23 @@ def test_parse_say_voice_listing() -> None:
     assert Voice(name="Albert", language="en_US") in voices
     assert Voice(name="Anna (German (Germany))", language="de_DE") in voices
     assert len(voices) == 2
+
+
+def test_parse_espeak_voice_listing() -> None:
+    output = (
+        "Pty Language       Age/Gender VoiceName          File                 Other Languages\n"
+        " 5  af              --/M      Afrikaans          gmw/af\n"
+        " 5  de              --/M      German             gmw/de\n"
+        " 6  de              --/F      german-mbrola-1    mb/mb-de1\n"
+        "\n"
+    )
+
+    voices = parse_espeak_voices(output)
+
+    assert Voice(name="Afrikaans", language="af") in voices
+    assert Voice(name="German", language="de") in voices
+    assert Voice(name="german-mbrola-1", language="de") in voices
+    assert len(voices) == 3
 
 
 def test_detect_engines_uses_mock_tts_when_forced(tmp_path: Path) -> None:
