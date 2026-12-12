@@ -15,6 +15,105 @@ type PullState = {
   total: number;
 };
 
+type SortMode = "name" | "name-desc" | "active" | "language";
+
+type ToolbarOption = {
+  value: string;
+  label: string;
+};
+
+function sortItems<T>(
+  items: T[],
+  mode: SortMode,
+  getName: (item: T) => string,
+  isActive: (item: T) => boolean,
+  getGroup?: (item: T) => string,
+): T[] {
+  const list = [...items];
+  list.sort((a, b) => {
+    if (mode === "active") {
+      const delta = Number(isActive(b)) - Number(isActive(a));
+      if (delta !== 0) return delta;
+    } else if (mode === "language" && getGroup) {
+      const delta = (getGroup(a) || "").localeCompare(getGroup(b) || "", undefined, {
+        sensitivity: "base",
+      });
+      if (delta !== 0) return delta;
+    }
+    const cmp = getName(a).localeCompare(getName(b), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    });
+    return mode === "name-desc" ? -cmp : cmp;
+  });
+  return list;
+}
+
+function matchesQuery(
+  query: string,
+  ...values: (string | null | undefined)[]
+): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  return values.some((value) => value?.toLowerCase().includes(needle));
+}
+
+function ModelToolbar({
+  query,
+  onQuery,
+  sort,
+  onSort,
+  sortOptions,
+  filter,
+  onFilter,
+  filterOptions,
+}: {
+  query: string;
+  onQuery: (value: string) => void;
+  sort: SortMode;
+  onSort: (value: SortMode) => void;
+  sortOptions: ToolbarOption[];
+  filter: string;
+  onFilter: (value: string) => void;
+  filterOptions: ToolbarOption[];
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="model-toolbar">
+      <input
+        type="search"
+        value={query}
+        onChange={(event) => onQuery(event.target.value)}
+        placeholder={t("models.search")}
+        aria-label={t("models.search")}
+        spellCheck={false}
+      />
+      <select
+        value={sort}
+        onChange={(event) => onSort(event.target.value as SortMode)}
+        aria-label={t("models.sort")}
+      >
+        {sortOptions.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <select
+        value={filter}
+        onChange={(event) => onFilter(event.target.value)}
+        aria-label={t("models.filter")}
+      >
+        {filterOptions.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 export function ModelsPage() {
   const { t, lang } = useI18n();
   const [models, setModels] = useState<ModelsResponse | null>(null);
@@ -24,6 +123,15 @@ export function ModelsPage() {
   const [pull, setPull] = useState<PullState | null>(null);
   const [pullError, setPullError] = useState<string | null>(null);
   const [preview, setPreview] = useState<PreviewTarget | null>(null);
+  const [sttQuery, setSttQuery] = useState("");
+  const [sttSort, setSttSort] = useState<SortMode>("name");
+  const [sttFilter, setSttFilter] = useState("all");
+  const [llmQuery, setLlmQuery] = useState("");
+  const [llmSort, setLlmSort] = useState<SortMode>("name");
+  const [llmFilter, setLlmFilter] = useState("all");
+  const [ttsQuery, setTtsQuery] = useState("");
+  const [ttsSort, setTtsSort] = useState<SortMode>("name");
+  const [ttsFilter, setTtsFilter] = useState("all");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -89,8 +197,89 @@ export function ModelsPage() {
       ? Math.min(100, Math.round((pull.completed / pull.total) * 100))
       : null;
 
+  const sortOptions: ToolbarOption[] = [
+    { value: "name", label: t("models.sort.name") },
+    { value: "name-desc", label: t("models.sort.nameDesc") },
+    { value: "active", label: t("models.sort.active") },
+  ];
+  const voiceSortOptions: ToolbarOption[] = [
+    { value: "name", label: t("models.sort.name") },
+    { value: "name-desc", label: t("models.sort.nameDesc") },
+    { value: "language", label: t("models.sort.language") },
+  ];
+  const sttFilterOptions: ToolbarOption[] = [
+    { value: "all", label: t("models.filter.all") },
+    { value: "multilingual", label: t("models.filter.multilingual") },
+    { value: "english", label: t("models.filter.english") },
+    { value: "active", label: t("models.filter.active") },
+  ];
+  const llmFilterOptions: ToolbarOption[] = [
+    { value: "all", label: t("models.filter.all") },
+    { value: "installed", label: t("models.filter.installed") },
+    { value: "suggested", label: t("models.filter.suggested") },
+    { value: "active", label: t("models.filter.active") },
+  ];
+  const voiceLanguages = Array.from(
+    new Set(
+      voices
+        .map((voice) => voice.language)
+        .filter((language): language is string => Boolean(language)),
+    ),
+  ).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  const ttsFilterOptions: ToolbarOption[] = [
+    { value: "all", label: t("models.filter.all") },
+    ...voiceLanguages.map((language) => ({
+      value: language,
+      label: language.toUpperCase(),
+    })),
+  ];
+
+  const visibleAsrModels = sortItems(
+    asrChoices.filter((model) => {
+      if (!matchesQuery(sttQuery, model)) return false;
+      if (sttFilter === "multilingual") return !model.endsWith(".en");
+      if (sttFilter === "english") return model.endsWith(".en");
+      if (sttFilter === "active") return model === activeAsr;
+      return true;
+    }),
+    sttSort,
+    (model) => model,
+    (model) => model === activeAsr,
+  );
+  const visibleInstalled = sortItems(
+    installed.filter((model) => {
+      if (!matchesQuery(llmQuery, model)) return false;
+      if (llmFilter === "active") return model === models?.llm.model;
+      return true;
+    }),
+    llmSort,
+    (model) => model,
+    (model) => model === models?.llm.model,
+  );
+  const visibleSuggestions = sortItems(
+    suggestions.filter((model) => matchesQuery(llmQuery, model)),
+    llmSort,
+    (model) => model,
+    () => false,
+  );
+  const showInstalled = llmFilter !== "suggested";
+  const showSuggested = llmFilter !== "installed" && llmFilter !== "active";
+  const visibleVoices = sortItems(
+    voices.filter((voice) => {
+      if (!matchesQuery(ttsQuery, voice.name, voice.language)) return false;
+      if (ttsFilter !== "all" && voice.language !== ttsFilter) return false;
+      return true;
+    }),
+    ttsSort,
+    (voice) => voice.name,
+    () => false,
+    (voice) => voice.language ?? "",
+  );
+  const sttFiltered = Boolean(sttQuery.trim()) || sttFilter !== "all";
+  const ttsFiltered = Boolean(ttsQuery.trim()) || ttsFilter !== "all";
+
   return (
-    <div className="page">
+    <div className="page models-page">
       <header className="page-head">
         <div>
           <span className="eyebrow">{t("models.eyebrow")}</span>
@@ -157,37 +346,58 @@ export function ModelsPage() {
                 <EngineBadge label={t("common.stt")} engine={models.asr} />
               </header>
               <div className="panel-body">
-                <ul className="model-list">
-                  {models.asr_models.map((model) => {
-                    const active = models.asr.model === model;
-                    return (
-                      <li key={model} className={`model-row${active ? " is-active" : ""}`}>
-                        <div className="model-row-main">
-                          <code>{model}</code>
-                          <span className="model-row-hint">
-                            {model.endsWith(".en")
-                              ? t("models.englishOnly")
-                              : t("models.multilingual")}
-                          </span>
-                        </div>
-                        <span className="model-tags">
-                          {active ? (
-                            <span className="badge badge-live">{t("models.active")}</span>
-                          ) : null}
-                          <button
-                            type="button"
-                            className="button ghost tiny"
-                            data-testid={`preview-asr-${model}`}
-                            onClick={() => setPreview({ kind: "asr", model })}
+                <ModelToolbar
+                  query={sttQuery}
+                  onQuery={setSttQuery}
+                  sort={sttSort}
+                  onSort={setSttSort}
+                  sortOptions={sortOptions}
+                  filter={sttFilter}
+                  onFilter={setSttFilter}
+                  filterOptions={sttFilterOptions}
+                />
+                <div className="model-scroll">
+                  {visibleAsrModels.length ? (
+                    <ul className="model-list">
+                      {visibleAsrModels.map((model) => {
+                        const active = models.asr.model === model;
+                        return (
+                          <li
+                            key={model}
+                            className={`model-row${active ? " is-active" : ""}`}
                           >
-                            <Icon name="play" />
-                            {t("models.preview")}
-                          </button>
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
+                            <div className="model-row-main">
+                              <code>{model}</code>
+                              <span className="model-row-hint">
+                                {model.endsWith(".en")
+                                  ? t("models.englishOnly")
+                                  : t("models.multilingual")}
+                              </span>
+                            </div>
+                            <span className="model-tags">
+                              {active ? (
+                                <span className="badge badge-live">{t("models.active")}</span>
+                              ) : null}
+                              <button
+                                type="button"
+                                className="button ghost tiny"
+                                data-testid={`preview-asr-${model}`}
+                                onClick={() => setPreview({ kind: "asr", model })}
+                              >
+                                <Icon name="play" />
+                                {t("models.preview")}
+                              </button>
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="model-empty">
+                      {sttFiltered ? t("models.noMatches") : t("models.none")}
+                    </p>
+                  )}
+                </div>
 
                 <div className="model-subhead">
                   <span className="subhead">{t("models.languages")}</span>
@@ -212,6 +422,16 @@ export function ModelsPage() {
                 <EngineBadge label={t("common.llm")} engine={models.llm} />
               </header>
               <div className="panel-body">
+                <ModelToolbar
+                  query={llmQuery}
+                  onQuery={setLlmQuery}
+                  sort={llmSort}
+                  onSort={setLlmSort}
+                  sortOptions={sortOptions}
+                  filter={llmFilter}
+                  onFilter={setLlmFilter}
+                  filterOptions={llmFilterOptions}
+                />
                 {pull ? (
                   <div className="model-pull-status" role="status">
                     <div className="model-pull-head">
@@ -241,74 +461,99 @@ export function ModelsPage() {
                   </div>
                 ) : null}
 
-                <div className="model-subhead">
-                  <span className="subhead">{t("models.installed")}</span>
-                  <span className="model-count">{installed.length}</span>
-                </div>
-                {installed.length ? (
-                  <ul className="model-list">
-                    {installed.map((model) => {
-                      const active = models.llm.model === model;
-                      return (
-                        <li key={model} className={`model-row${active ? " is-active" : ""}`}>
-                          <div className="model-row-main">
-                            <code>{model}</code>
-                          </div>
-                          <span className="model-tags">
-                            {active ? (
-                              <span className="badge badge-live">{t("models.active")}</span>
-                            ) : (
-                              <span className="badge badge-muted">{t("models.installed")}</span>
-                            )}
-                            <button
-                              type="button"
-                              className="button ghost tiny"
-                              data-testid={`preview-llm-${model}`}
-                              onClick={() => setPreview({ kind: "llm", model })}
-                            >
-                              <Icon name="sparkles" />
-                              {t("models.preview")}
-                            </button>
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <p className="model-empty">{t("models.llm.noneInstalled")}</p>
-                )}
+                <div className="model-scroll">
+                  {showInstalled ? (
+                    <>
+                      <div className="model-subhead">
+                        <span className="subhead">{t("models.installed")}</span>
+                        <span className="model-count">{visibleInstalled.length}</span>
+                      </div>
+                      {visibleInstalled.length ? (
+                        <ul className="model-list">
+                          {visibleInstalled.map((model) => {
+                            const active = models.llm.model === model;
+                            return (
+                              <li
+                                key={model}
+                                className={`model-row${active ? " is-active" : ""}`}
+                              >
+                                <div className="model-row-main">
+                                  <code>{model}</code>
+                                </div>
+                                <span className="model-tags">
+                                  {active ? (
+                                    <span className="badge badge-live">
+                                      {t("models.active")}
+                                    </span>
+                                  ) : (
+                                    <span className="badge badge-muted">
+                                      {t("models.installed")}
+                                    </span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className="button ghost tiny"
+                                    data-testid={`preview-llm-${model}`}
+                                    onClick={() => setPreview({ kind: "llm", model })}
+                                  >
+                                    <Icon name="sparkles" />
+                                    {t("models.preview")}
+                                  </button>
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      ) : (
+                        <p className="model-empty">
+                          {installed.length === 0 && !llmQuery.trim()
+                            ? t("models.llm.noneInstalled")
+                            : t("models.noMatches")}
+                        </p>
+                      )}
+                    </>
+                  ) : null}
 
-                <div className="model-subhead">
-                  <span className="subhead">{t("models.suggested")}</span>
-                  <span className="model-count">{suggestions.length}</span>
+                  {showSuggested ? (
+                    <>
+                      <div className="model-subhead">
+                        <span className="subhead">{t("models.suggested")}</span>
+                        <span className="model-count">{visibleSuggestions.length}</span>
+                      </div>
+                      {visibleSuggestions.length ? (
+                        <ul className="model-list">
+                          {visibleSuggestions.map((model) => (
+                            <li key={model} className="model-row">
+                              <div className="model-row-main">
+                                <code>{model}</code>
+                                <span className="model-row-hint">
+                                  {t("models.llm.notInstalled")}
+                                </span>
+                              </div>
+                              <span className="model-tags">
+                                <button
+                                  type="button"
+                                  className="button ghost tiny"
+                                  onClick={() => void startPull(model)}
+                                  disabled={pulling}
+                                >
+                                  <Icon name="download" />
+                                  {t("models.install")}
+                                </button>
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="model-empty">
+                          {suggestions.length === 0 && !llmQuery.trim()
+                            ? t("models.none")
+                            : t("models.noMatches")}
+                        </p>
+                      )}
+                    </>
+                  ) : null}
                 </div>
-                {suggestions.length ? (
-                  <ul className="model-list">
-                    {suggestions.map((model) => (
-                      <li key={model} className="model-row">
-                        <div className="model-row-main">
-                          <code>{model}</code>
-                          <span className="model-row-hint">
-                            {t("models.llm.notInstalled")}
-                          </span>
-                        </div>
-                        <span className="model-tags">
-                          <button
-                            type="button"
-                            className="button ghost tiny"
-                            onClick={() => void startPull(model)}
-                            disabled={pulling}
-                          >
-                            <Icon name="download" />
-                            {t("models.install")}
-                          </button>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="model-empty">{t("models.none")}</p>
-                )}
 
                 <form
                   className="model-pull-form"
@@ -348,44 +593,60 @@ export function ModelsPage() {
                 <EngineBadge label={t("common.tts")} engine={models.tts} />
               </header>
               <div className="panel-body">
-                <div className="model-subhead">
-                  <span className="subhead">{t("models.voices")}</span>
-                  <span className="model-count">{voices.length}</span>
-                </div>
-                {voices.length ? (
-                  <ul className="model-list is-scroll">
-                    {voices.map((voice) => (
-                      <li key={voice.name} className="model-row">
-                        <div className="model-row-main">
-                          <code>{voice.name}</code>
-                        </div>
-                        <span className="model-tags">
-                          <span className="badge badge-muted">
-                            {voice.language ?? t("runtime.voiceDefault")}
+                <ModelToolbar
+                  query={ttsQuery}
+                  onQuery={setTtsQuery}
+                  sort={ttsSort}
+                  onSort={setTtsSort}
+                  sortOptions={voiceSortOptions}
+                  filter={ttsFilter}
+                  onFilter={setTtsFilter}
+                  filterOptions={ttsFilterOptions}
+                />
+                <div className="model-scroll">
+                  <div className="model-subhead">
+                    <span className="subhead">{t("models.voices")}</span>
+                    <span className="model-count">{visibleVoices.length}</span>
+                  </div>
+                  {visibleVoices.length ? (
+                    <ul className="model-list">
+                      {visibleVoices.map((voice) => (
+                        <li key={voice.name} className="model-row">
+                          <div className="model-row-main">
+                            <code>{voice.name}</code>
+                          </div>
+                          <span className="model-tags">
+                            <span className="badge badge-muted">
+                              {voice.language ?? t("runtime.voiceDefault")}
+                            </span>
+                            <button
+                              type="button"
+                              className="button ghost tiny"
+                              data-testid={`preview-tts-${voice.name}`}
+                              onClick={() =>
+                                setPreview({
+                                  kind: "tts",
+                                  model: voice.name,
+                                  voice: voice.name,
+                                  language: voice.language,
+                                })
+                              }
+                            >
+                              <Icon name="volume" />
+                              {t("models.preview")}
+                            </button>
                           </span>
-                          <button
-                            type="button"
-                            className="button ghost tiny"
-                            data-testid={`preview-tts-${voice.name}`}
-                            onClick={() =>
-                              setPreview({
-                                kind: "tts",
-                                model: voice.name,
-                                voice: voice.name,
-                                language: voice.language,
-                              })
-                            }
-                          >
-                            <Icon name="volume" />
-                            {t("models.preview")}
-                          </button>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="model-empty">{t("models.tts.empty")}</p>
-                )}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="model-empty">
+                      {voices.length === 0 && !ttsFiltered
+                        ? t("models.tts.empty")
+                        : t("models.noMatches")}
+                    </p>
+                  )}
+                </div>
 
                 <div className="model-subhead">
                   <span className="subhead">{t("models.tts.engines")}</span>
