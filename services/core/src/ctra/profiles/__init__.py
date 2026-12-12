@@ -15,6 +15,7 @@ from ctra.profiles.capture_only import PROFILE as CAPTURE_ONLY
 from ctra.profiles.digest import PROFILE as DIGEST
 from ctra.profiles.german_office import PROFILE as GERMAN_OFFICE
 from ctra.profiles.low_latency import PROFILE as LOW_LATENCY
+from ctra.profiles.offline_demo import PROFILE as OFFLINE_DEMO
 from ctra.profiles.quality_review import PROFILE as QUALITY_REVIEW
 
 if TYPE_CHECKING:
@@ -37,6 +38,7 @@ PROFILES: tuple[Profile, ...] = (
     QUALITY_REVIEW,
     DIGEST,
     CAPTURE_ONLY,
+    OFFLINE_DEMO,
 )
 
 DEFAULT_PROFILE_ID = "balanced"
