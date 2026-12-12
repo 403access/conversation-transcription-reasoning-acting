@@ -7,6 +7,9 @@ inference and state stay on your machine.
 
 - **Local STT** with faster-whisper (CTranslate2) and a deterministic mock
   fallback.
+- **Recorded audio** — the raw 16 kHz stream is persisted before segmentation, can
+  be replayed or downloaded as WAV, and can be re-benchmarked through different
+  Whisper models with latency percentiles and optional WER.
 - **Local reasoning** through Ollama, streamed token by token.
 - **Local voice output** with macOS `say`, Linux `espeak-ng` or a deterministic
   mock; automatic narration, replay, stop and per-session voices.
@@ -26,13 +29,15 @@ inference and state stay on your machine.
 ```mermaid
 flowchart LR
   MIC[Microphone] -->|16 kHz PCM| WS[WebSocket]
+  WS -->|append first| REC[(PCM recording)]
   WS --> VAD[Energy VAD]
   VAD --> ASR[faster-whisper]
   ASR --> LLM[Ollama]
   LLM --> ACT[Action executor]
   LLM --> TTS[Local TTS]
   ACT --> DB[(SQLite)]
-  ASR --> DASH[Dashboard]
+  REC -->|replay + benchmarks| DASH[Dashboard]
+  ASR --> DASH
   LLM --> DASH
   ACT --> DASH
   TTS --> DASH
@@ -191,6 +196,7 @@ Everything has a working default. See [`.env.example`](./.env.example) and
 | `CTRA_TTS_AUTO_SPEAK` | `false` |
 | `CTRA_DATA_DIR` | `./data` |
 | `CTRA_REASON_DEBOUNCE_MS` | `1500` |
+| `CTRA_RECORD_AUDIO` | `true` |
 
 ## Status
 

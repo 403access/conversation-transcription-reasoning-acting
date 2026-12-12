@@ -93,9 +93,18 @@ touching a terminal.
 
 ### DSH-9 · Waveform history — 💭 Exploring
 
-- [ ] Requires deciding whether raw audio is retained (privacy).
+- [x] Requires deciding whether raw audio is retained (privacy). Retained by
+      default via `CTRA_RECORD_AUDIO`, with a session-level delete.
 - [ ] If retained: waveform with utterance boundaries and click-to-seek.
 - [ ] If not: keep the synthetic meter and document the choice.
+
+### DSH-11 · Recording replay and benchmarks — ✅
+
+- [x] Recording tab with a seekable WAV player, duration, size and download.
+- [x] Live `audio.progress` updates while the recording grows.
+- [x] Model picker, optional language and reference transcript.
+- [x] Streamed benchmark progress, latency percentiles, realtime factor and WER.
+- [x] Persisted run history with transcripts per model.
 
 ## Design constraints
 

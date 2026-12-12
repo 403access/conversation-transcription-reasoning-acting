@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -58,6 +59,38 @@ class SessionPatch(BaseModel):
 
 class ReasonRequest(BaseModel):
     prompt: str | None = None
+
+
+class BenchmarkRequest(BaseModel):
+    """ASR models to replay the session recording through."""
+
+    models: list[str] = Field(default_factory=lambda: ["base", "small"], min_length=1, max_length=8)
+    language: str | None = None
+    reference: str | None = Field(default=None, max_length=200_000)
+
+    @field_validator("models")
+    @classmethod
+    def _models(cls, value: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for item in value:
+            model = item.strip()
+            if not re.fullmatch(_MODEL_PATTERN, model):
+                raise ValueError(f"invalid model id: {item}")
+            if model not in cleaned:
+                cleaned.append(model)
+        if not cleaned:
+            raise ValueError("at least one model is required")
+        return cleaned
+
+    @field_validator("language")
+    @classmethod
+    def _language(cls, value: str | None) -> str | None:
+        if value is None or value in ("", "auto"):
+            return None
+        language = value.strip().lower()
+        if not (2 <= len(language) <= 8 and language.replace("-", "").isalnum()):
+            raise ValueError("language must be a short code such as de or en")
+        return language
 
 
 class ProfileCreate(BaseModel):

@@ -68,12 +68,27 @@ CREATE TABLE IF NOT EXISTS artifacts (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_artifacts_session ON artifacts(session_id, created_at);
+
+CREATE TABLE IF NOT EXISTS benchmarks (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  models TEXT NOT NULL,
+  language TEXT,
+  reference TEXT,
+  recording_ms INTEGER NOT NULL,
+  segments INTEGER NOT NULL,
+  results TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_benchmarks_session ON benchmarks(session_id, created_at);
 """
 
 JSON_COLUMNS = {
     "settings": "settings",
     "payload": "payload",
     "result": "result",
+    "models": "models",
+    "results": "results",
 }
 
 
@@ -398,6 +413,61 @@ class Store:
         with self._lock:
             rows = self._conn.execute(
                 "SELECT * FROM (SELECT rowid AS _rid, * FROM artifacts WHERE session_id = ? "
+                "ORDER BY _rid DESC LIMIT ?) ORDER BY _rid ASC",
+                (session_id, limit),
+            ).fetchall()
+        return [_decode(row) for row in rows]
+
+    # --- benchmarks ---------------------------------------------------
+    def add_benchmark(
+        self,
+        session_id: str,
+        *,
+        models: list[str],
+        language: str | None,
+        reference: str | None,
+        recording_ms: int,
+        segments: int,
+        results: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        row = {
+            "id": new_id("b_"),
+            "session_id": session_id,
+            "models": models,
+            "language": language,
+            "reference": reference,
+            "recording_ms": recording_ms,
+            "segments": segments,
+            "results": results,
+            "created_at": utc_now(),
+        }
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO benchmarks (id, session_id, models, language, reference, "
+                "recording_ms, segments, results, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    row["id"],
+                    session_id,
+                    json.dumps(models),
+                    language,
+                    reference,
+                    recording_ms,
+                    segments,
+                    json.dumps(results),
+                    row["created_at"],
+                ),
+            )
+            self._conn.execute(
+                "UPDATE sessions SET updated_at = ? WHERE id = ?", (row["created_at"], session_id)
+            )
+            self._conn.commit()
+        return row
+
+    def list_benchmarks(self, session_id: str, limit: int = 20) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM (SELECT rowid AS _rid, * FROM benchmarks WHERE session_id = ? "
                 "ORDER BY _rid DESC LIMIT ?) ORDER BY _rid ASC",
                 (session_id, limit),
             ).fetchall()

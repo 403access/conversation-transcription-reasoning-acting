@@ -20,6 +20,7 @@ const ENV_ROWS: [string, string, TranslationKey][] = [
   ["CTRA_AUTO_REASON", "true", "env.autoReason"],
   ["CTRA_REASON_DEBOUNCE_MS", "1500", "env.debounce"],
   ["CTRA_VAD_THRESHOLD", "0.012", "env.vad"],
+  ["CTRA_RECORD_AUDIO", "true", "env.recordAudio"],
   ["CTRA_TTS_ENGINE", "auto", "env.ttsEngine"],
   ["CTRA_TTS_VOICE", "", "env.ttsVoice"],
   ["CTRA_TTS_AUTO_SPEAK", "false", "env.ttsAutoSpeak"],

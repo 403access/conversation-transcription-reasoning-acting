@@ -39,6 +39,8 @@ uv run --project services/core pytest -v
   validation.
 - `test_profiles.py` — registry invariants, localization, language pinning and
   availability rules.
+- `test_recordings.py` — raw PCM is written before ASR, WAV range playback,
+  disabled recording, benchmark replay, persistence and WER.
 
 Tests use
 `Settings(data_dir=tmp_path, asr_engine="mock", llm_engine="mock", tts_engine="mock")`,

@@ -19,6 +19,7 @@ latency predictable, and never take the session down when a model fails.
 - [x] Failures degrade to the mock engine with a visible reason.
 - [x] Language and model are per-session settings.
 - [x] ASR latency is recorded on every utterance.
+- [x] Recorded audio can be replayed and benchmarked across Whisper model sizes.
 
 ## Tasks
 
@@ -45,6 +46,16 @@ latency predictable, and never take the session down when a model fails.
 - [ ] Record latency percentiles per fixture (`tiny.en`, `base.en`, `small.en`).
 - [ ] Publish a table in the docs and use it to set defaults.
 - [ ] Gate releases on WER and p95 latency budgets.
+
+### TRA-10 · Recorded-audio benchmark — ✅
+
+- [x] Persist raw session PCM before segmentation.
+- [x] Re-segment the saved audio and transcribe each segment with every
+      requested model.
+- [x] Report aggregate and per-segment latency, p50/p95 and realtime factor.
+- [x] Compute WER when an operator supplies a reference transcript.
+- [x] Persist benchmark results with the session and show them in the dashboard.
+- [ ] Run the same harness from `make eval-asr` over the TRA-3 fixtures.
 
 ### TRA-4 · Partial transcripts — ⏳ Next
 

@@ -216,7 +216,17 @@ only explicitly provided settings override it. Without a profile, the
   "utterances": [],
   "reasoning": [],
   "actions": [],
-  "artifacts": []
+  "artifacts": [],
+  "audio": {
+    "available": false,
+    "url": "/api/sessions/s_…/audio",
+    "size_bytes": 0,
+    "duration_ms": 0,
+    "sample_rate": 16000,
+    "channels": 1,
+    "bits_per_sample": 16,
+    "mime": "audio/wav"
+  }
 }
 ```
 
@@ -255,6 +265,69 @@ reasoning returns `400`.
 
 `text/markdown` with transcript, reasoning, actions and artifacts.
 
+### `GET /api/sessions/{id}/audio`
+
+Streams the recorded session audio as a 16 kHz mono WAV. Supports a single
+`Range: bytes=…` request (including suffix ranges) so browser players can seek;
+the full response is `200`, partial responses are `206`, invalid ranges are
+`416`. A session without recorded audio returns `404`. Add `?download=true` to
+send `Content-Disposition: attachment`.
+
+### `GET /api/sessions/{id}/audio/info`
+
+```json
+{
+  "available": true,
+  "url": "/api/sessions/s_…/audio",
+  "size_bytes": 192000,
+  "duration_ms": 6000,
+  "sample_rate": 16000,
+  "channels": 1,
+  "bits_per_sample": 16,
+  "mime": "audio/wav"
+}
+```
+
+The same `audio` object is included in `GET /api/sessions/{id}` and the
+`session.snapshot` WebSocket event. While a session is listening, the server
+also emits `audio.progress` about once per second as the recording grows.
+
+### `POST /api/sessions/{id}/benchmark`
+
+Replays the stored recording through one or more ASR models and streams NDJSON
+events:
+
+```json
+{
+  "models": ["base", "small"],
+  "language": null,
+  "reference": "Optional ground-truth transcript"
+}
+```
+
+`models` is ordered, de-duplicated and capped at eight. Omit `language` to use
+the session's pinned language, or send `null`/`"auto"` to auto-detect. A
+reference transcript is optional and only used to compute word error rate.
+
+```json
+{"type": "start", "models": ["base", "small"], "segments": 12, "recording_ms": 61400, "language": null, "reference": true}
+{"type": "model.start", "model": "base", "engine": "faster-whisper", "effective_model": "base"}
+{"type": "progress", "model": "base", "segments": 12, "index": 1, "start_ms": 320, "end_ms": 2140, "text": "…", "language": "en", "latency_ms": 284}
+{"type": "model.done", "result": {"requested_model": "base", "avg_ms": 291.4, "p95_ms": 402.0, "realtime_factor": 8.1, "wer": 0.12, "…": "…"}}
+{"type": "done", "benchmark": {"id": "b_…", "results": ["…"]}}
+```
+
+Concurrent benchmarks are not queued; start one at a time per session. When
+faster-whisper is unavailable or the model is `mock`, the deterministic mock
+transcriber is used and labelled in `engine`. Unexpected failures arrive as
+`{"type": "error", "detail": "…"}`. Results are persisted under the session and
+can be read back with `GET /api/sessions/{id}/benchmarks`.
+
+### `GET /api/sessions/{id}/benchmarks`
+
+Returns benchmark records oldest-first, each with the model list, reference,
+recording duration, segment count, per-model results and `created_at`.
+
 ## WebSocket
 
 Connect to `ws://127.0.0.1:8787/ws/{session_id}`. The server accepts, then sends:
@@ -289,11 +362,12 @@ Control messages:
 
 | Event | Payload |
 | --- | --- |
-| `session.snapshot` | `session`, `utterances`, `reasoning`, `actions`, `artifacts` |
+| `session.snapshot` | `session`, `utterances`, `reasoning`, `actions`, `artifacts`, `audio` |
 | `session.state` | `status`, effective `engines`, `settings` (incl. `profile`) |
 | `session.settings` | `settings`, `engines` |
 | `presence` | `clients` |
 | `audio.level` | `rms` (0–1), `speaking` (bool) |
+| `audio.progress` | `audio` metadata (`available`, `size_bytes`, `duration_ms`, …) |
 | `utterance.final` | `utterance` (text, start/end ms, language, optional speaker, ASR latency) |
 | `reasoning.start` | `id`, `trigger`, `engine`, `model` |
 | `reasoning.delta` | `id`, `text` chunk |

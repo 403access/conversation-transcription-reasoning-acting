@@ -3,6 +3,7 @@ import { wsUrl } from "./api";
 import type {
   ActionRecord,
   Artifact,
+  AudioInfo,
   Engines,
   ReasoningRecord,
   ServerEvent,
@@ -58,6 +59,7 @@ export type SessionState = {
   actions: ActionRecord[];
   artifacts: Artifact[];
   engines: Engines | null;
+  audio: AudioInfo | null;
   status: string;
   level: number;
   speaking: boolean;
@@ -75,6 +77,7 @@ const initialState: SessionState = {
   actions: [],
   artifacts: [],
   engines: null,
+  audio: null,
   status: "idle",
   level: 0,
   speaking: false,
@@ -139,6 +142,7 @@ function reducer(state: SessionState, action: Action): SessionState {
         reasoning: event.reasoning.map(toEntry),
         actions: event.actions,
         artifacts: event.artifacts,
+        audio: event.audio ?? state.audio,
         status: event.session.status,
         lastError: null,
       };
@@ -159,6 +163,8 @@ function reducer(state: SessionState, action: Action): SessionState {
       return { ...state, clients: event.clients };
     case "audio.level":
       return { ...state, level: event.rms, speaking: event.speaking };
+    case "audio.progress":
+      return { ...state, audio: event.audio };
     case "utterance.final":
       return { ...state, utterances: [...state.utterances, event.utterance] };
     case "reasoning.start":

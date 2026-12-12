@@ -68,10 +68,15 @@ class Settings:
     max_utterance_ms: int = 15000
     silence_ms: int = 650
     vad_threshold: float = 0.012
+    record_audio: bool = True
 
     @property
     def db_path(self) -> Path:
         return self.data_dir / "ctra.db"
+
+    @property
+    def recordings_dir(self) -> Path:
+        return self.data_dir / "recordings"
 
 
 def load_settings() -> Settings:
@@ -106,4 +111,5 @@ def load_settings() -> Settings:
         max_utterance_ms=_env_int("CTRA_MAX_UTTERANCE_MS", 15000),
         silence_ms=_env_int("CTRA_SILENCE_MS", 650),
         vad_threshold=_env_float("CTRA_VAD_THRESHOLD", 0.012),
+        record_audio=_env_bool("CTRA_RECORD_AUDIO", True),
     )

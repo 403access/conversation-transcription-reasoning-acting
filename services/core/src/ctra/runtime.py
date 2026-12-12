@@ -29,6 +29,7 @@ from ctra.engines import (
 )
 from ctra.llm.base import Reasoner
 from ctra.llm.parse import split_actions
+from ctra.recordings import AudioRecorder, recording_info, recording_path
 from ctra.schemas import SessionSettings
 from ctra.store import Store, new_id
 from ctra.tts.base import SpeechSynthesizer, Voice
@@ -88,6 +89,12 @@ class SessionRuntime:
         self._speech_state = "idle"
         self._closed = False
         self._last_level_at = 0.0
+        self._last_audio_info_at = 0.0
+        self.recorder: AudioRecorder | None = (
+            AudioRecorder(recording_path(core_settings.data_dir, self.session_id))
+            if core_settings.record_audio
+            else None
+        )
 
     # --- lifecycle ----------------------------------------------------
     def _build_transcriber(self) -> Transcriber:
@@ -157,6 +164,9 @@ class SessionRuntime:
             "ollama_models": list(self.engines.ollama_models),
         }
 
+    def audio_info(self) -> dict[str, Any]:
+        return recording_info(self.core_settings.data_dir, self.session_id)
+
     async def start(self) -> None:
         if self._asr_task is None:
             self._asr_task = asyncio.create_task(self._asr_worker(), name=f"asr-{self.session_id}")
@@ -177,6 +187,9 @@ class SessionRuntime:
             await self.reasoner.close()
         with _suppress():
             await self.synthesizer.close()
+        if self.recorder is not None:
+            with _suppress():
+                self.recorder.close()
         self.store.update_session(self.session_id, status="idle")
 
     async def connect(self, websocket: WebSocket) -> Connection:
@@ -186,7 +199,13 @@ class SessionRuntime:
         await self.start()
         self.status = "listening"
         self.store.update_session(self.session_id, status="listening")
-        await connection.send({"type": "session.snapshot", **self.store.snapshot(self.session_id)})
+        await connection.send(
+            {
+                "type": "session.snapshot",
+                **self.store.snapshot(self.session_id),
+                "audio": self.audio_info(),
+            }
+        )
         await connection.send(
             {
                 "type": "session.state",
@@ -228,6 +247,21 @@ class SessionRuntime:
             return
         if len(data) % 2:
             data = data[:-1]
+
+        # Persist first: replay and benchmark data must survive an ASR failure.
+        if self.recorder is not None:
+            try:
+                self.recorder.write(data)
+            except Exception as exc:  # noqa: BLE001 - keep transcription alive
+                log.exception("Audio recording failed for %s: %s", self.session_id, exc)
+                self.recorder = None
+                await self.broadcast(
+                    {
+                        "type": "warning",
+                        "message": f"Audio recording stopped: {exc}",
+                    }
+                )
+
         pcm = np.frombuffer(data, dtype=np.int16)
         segments = self.segmenter.push(pcm)
 
@@ -241,6 +275,9 @@ class SessionRuntime:
                     "speaking": self.segmenter.speaking,
                 }
             )
+        if self.recorder is not None and now - self._last_audio_info_at >= 1.0:
+            self._last_audio_info_at = now
+            await self.broadcast({"type": "audio.progress", "audio": self.audio_info()})
 
         for segment in segments:
             await self._queue_segment(segment)

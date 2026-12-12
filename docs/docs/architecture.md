@@ -24,6 +24,8 @@ services/core       FastAPI service: audio, ASR, LLM, actions, SQLite
 | `ctra.main` | App factory, lifespan, CORS, engine detection |
 | `ctra.api` | REST routes and the `/ws/{session_id}` endpoint |
 | `ctra.runtime` | Per-session runtime, audio queue, debounce, fan-out |
+| `ctra.recordings` | Append-only PCM recordings, WAV range responses and metadata |
+| `ctra.benchmark` | Replay segmenter, multi-model ASR benchmark and WER |
 | `ctra.audio.segmenter` | Energy VAD with pre-roll, hangover and forced cuts |
 | `ctra.asr.*` | faster-whisper adapter and deterministic mock |
 | `ctra.llm.*` | Ollama streaming adapter, mock and action block parser |
@@ -42,8 +44,10 @@ sequenceDiagram
   participant A as ASR worker
   participant R as Reasoner
   participant D as SQLite
+  participant F as Recording file
 
   B->>W: binary PCM (configured interval, 100 ms default)
+  W->>F: append raw PCM first
   W->>S: push(int16)
   S-->>W: audio.level
   S->>A: Segment (on silence)
@@ -87,6 +91,17 @@ mock reasoning emits a fixed reply plus action blocks. The same code path,
 segmenter, store and event schema are exercised. The UI labels mocks, so they
 cannot be mistaken for real inference.
 
+### Record before transcribe
+
+The socket handler appends raw int16 PCM to the session file before it touches
+the segmenter or ASR queue. That ordering makes replay and benchmarking a
+property of the captured audio, not of whichever model happened to run live.
+Recordings are served as a seekable WAV with byte-range support and can be
+deleted with the session; `CTRA_RECORD_AUDIO=false` disables persistence.
+Benchmarks re-run the same segmenter over a fixed byte limit, then transcribe
+each segment with every requested model and record latency percentiles, realtime
+factor and optional WER.
+
 ### Lazy model loading with degradation
 
 Whisper models download on first use and Ollama may be down. Both engines are
@@ -126,6 +141,8 @@ truncated to `CTRA_TTS_MAX_CHARS` and never leaves the machine. See
 - Single process, in-memory hub; no horizontal scaling.
 - No authentication or multi-tenant isolation.
 - No diarization, no partial transcripts, no wake word.
+- Recordings are raw 16-bit PCM (about 32 KB/s per session) and are not
+  compressed or rotated automatically.
 - English-centric defaults, though whisper supports many languages.
 - Actions only write local artifacts; no external connectors.
 - Voice output is one WAV per reply, with explicit cancellation but no acoustic

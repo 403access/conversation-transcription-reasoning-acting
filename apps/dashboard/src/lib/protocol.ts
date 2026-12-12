@@ -259,7 +259,85 @@ export type Snapshot = {
   reasoning: ReasoningRecord[];
   actions: ActionRecord[];
   artifacts: Artifact[];
+  audio?: AudioInfo;
 };
+
+export type AudioInfo = {
+  available: boolean;
+  url: string;
+  size_bytes: number;
+  duration_ms: number;
+  sample_rate: number;
+  channels: number;
+  bits_per_sample: number;
+  mime: string;
+};
+
+export type BenchmarkSegment = {
+  index: number;
+  start_ms: number;
+  end_ms: number;
+  text: string;
+  language: string | null;
+  latency_ms: number;
+};
+
+export type BenchmarkModelResult = {
+  requested_model: string;
+  engine: string;
+  model: string;
+  segments: number;
+  speech_ms: number;
+  recording_ms: number;
+  total_ms: number;
+  elapsed_ms: number;
+  avg_ms: number;
+  p50_ms: number;
+  p95_ms: number;
+  min_ms: number;
+  max_ms: number;
+  realtime_factor: number | null;
+  chars: number;
+  words: number;
+  language: string | null;
+  languages: string[];
+  transcript: string;
+  segments_detail: BenchmarkSegment[];
+  error: string | null;
+  wer: number | null;
+};
+
+export type BenchmarkRecord = {
+  id: string;
+  session_id: string;
+  models: string[];
+  language: string | null;
+  reference: string | null;
+  recording_ms: number;
+  segments: number;
+  results: BenchmarkModelResult[];
+  created_at: string;
+};
+
+export type BenchmarkEvent =
+  | {
+      type: "start";
+      models: string[];
+      segments: number;
+      recording_ms: number;
+      language: string | null;
+      reference: boolean;
+    }
+  | {
+      type: "model.start";
+      model: string;
+      engine: string;
+      effective_model: string;
+    }
+  | ({ type: "progress"; model: string; segments: number } & BenchmarkSegment)
+  | { type: "model.done"; result: BenchmarkModelResult }
+  | { type: "done"; benchmark: BenchmarkRecord }
+  | { type: "error"; detail: string };
 
 export type ServerEvent =
   | ({ type: "session.snapshot" } & Snapshot)
@@ -272,6 +350,7 @@ export type ServerEvent =
   | { type: "session.settings"; settings: SessionSettings; engines: Engines }
   | { type: "presence"; clients: number }
   | { type: "audio.level"; rms: number; speaking: boolean }
+  | { type: "audio.progress"; audio: AudioInfo }
   | { type: "utterance.final"; utterance: Utterance }
   | { type: "reasoning.start"; id: string; trigger: string | null; engine: string; model: string }
   | { type: "reasoning.delta"; id: string; text: string }

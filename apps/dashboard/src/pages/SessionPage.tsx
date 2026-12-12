@@ -5,6 +5,7 @@ import { ConnectionDot, EngineBadge, StatusBadge } from "../components/Badges";
 import { ConversationCanvas } from "../components/ConversationCanvas";
 import { Icon } from "../components/Icon";
 import { ReasoningPanel } from "../components/ReasoningPanel";
+import { RecordingPanel } from "../components/RecordingPanel";
 import { SettingsPanel } from "../components/SettingsPanel";
 import { TimeRange, type TimeRangeValue } from "../components/TimeRange";
 import { TranscriptPanel } from "../components/TranscriptPanel";
@@ -38,7 +39,7 @@ export function SessionPage() {
   const [micActive, setMicActive] = useState(false);
   const [micBusy, setMicBusy] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"live" | "settings">("live");
+  const [tab, setTab] = useState<"live" | "recording" | "settings">("live");
   const [focus, setFocus] = useState<TimeRangeValue | null>(null);
 
   useEffect(() => {
@@ -234,6 +235,18 @@ export function SessionPage() {
         <button
           type="button"
           role="tab"
+          id="session-tab-recording"
+          className={`session-tab ${tab === "recording" ? "is-active" : ""}`.trim()}
+          aria-selected={tab === "recording"}
+          aria-controls="session-panel-recording"
+          onClick={() => setTab("recording")}
+        >
+          <Icon name="wave" size={15} />
+          {t("session.tabs.recording")}
+        </button>
+        <button
+          type="button"
+          role="tab"
           id="session-tab-settings"
           className={`session-tab ${tab === "settings" ? "is-active" : ""}`.trim()}
           aria-selected={tab === "settings"}
@@ -401,6 +414,20 @@ export function SessionPage() {
               <ActionsPanel actions={state.actions} artifacts={state.artifacts} />
             </div>
           </div>
+        </div>
+      ) : tab === "recording" ? (
+        <div
+          className="session-tabpanel"
+          id="session-panel-recording"
+          role="tabpanel"
+          aria-labelledby="session-tab-recording"
+        >
+          <RecordingPanel
+            sessionId={sessionId}
+            audio={state.audio}
+            language={state.session?.settings.asr_language ?? null}
+            currentModel={state.session?.settings.asr_model ?? "base"}
+          />
         </div>
       ) : (
         <div

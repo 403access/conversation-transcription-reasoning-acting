@@ -1,4 +1,7 @@
 import type {
+  AudioInfo,
+  BenchmarkEvent,
+  BenchmarkRecord,
   Engines,
   EstimateResponse,
   ModelsResponse,
@@ -237,6 +240,35 @@ export const api = {
       body: JSON.stringify({ prompt: prompt ?? null }),
     }),
   exportUrl: (id: string) => `${base}/api/sessions/${id}/export`,
+  audioUrl: (id: string, version?: number | string, download = false) => {
+    const params = new URLSearchParams();
+    if (version !== undefined) params.set("v", String(version));
+    if (download) params.set("download", "true");
+    const suffix = params.toString() ? `?${params.toString()}` : "";
+    return `${base}/api/sessions/${id}/audio${suffix}`;
+  },
+  audioInfo: (id: string) => request<AudioInfo>(`/api/sessions/${id}/audio/info`),
+  listBenchmarks: (id: string) =>
+    request<BenchmarkRecord[]>(`/api/sessions/${id}/benchmarks`),
+  benchmark: async (
+    id: string,
+    payload: {
+      models: string[];
+      language?: string | null;
+      reference?: string | null;
+    },
+    onEvent: (event: BenchmarkEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<void> => {
+    const response = await fetch(`${base}/api/sessions/${id}/benchmark`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal,
+    });
+    if (!response.ok) throw new Error(await readError(response));
+    await streamEvents(response, onEvent);
+  },
 };
 
 export function wsUrl(path: string): string {

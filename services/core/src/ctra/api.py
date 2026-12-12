@@ -6,11 +6,20 @@ from datetime import datetime
 from typing import Any
 
 import numpy as np
-from fastapi import APIRouter, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi import (
+    APIRouter,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.responses import PlainTextResponse, StreamingResponse
 
 from ctra import __version__
 from ctra.asr.mock import MockTranscriber
+from ctra.benchmark import run_benchmark
 from ctra.engines import (
     EngineStatus,
     fallback_reasoner,
@@ -25,9 +34,20 @@ from ctra.profiles import (
     ProfileRegistry,
     profile_payload,
 )
+from ctra.recordings import (
+    HEADER_SIZE,
+    MIME,
+    iter_wav_bytes,
+    parse_range,
+    recording_info,
+    recording_path,
+    recording_size,
+    remove_recording,
+)
 from ctra.resources import catalog_payload, detect_system, estimate_stack, profile_estimate
 from ctra.runtime import RuntimeHub, parse_control
 from ctra.schemas import (
+    BenchmarkRequest,
     HealthResponse,
     ModelChatRequest,
     ModelPullRequest,
@@ -84,6 +104,16 @@ def _get_session_or_404(request: Request, session_id: str) -> dict[str, Any]:
     if session is None:
         raise HTTPException(status_code=404, detail="Session not found")
     return session
+
+
+def _audio_info(
+    request: Request, session_id: str, *, size_bytes: int | None = None
+) -> dict[str, Any]:
+    return recording_info(
+        request.app.state.settings.data_dir,
+        session_id,
+        size_bytes=size_bytes,
+    )
 
 
 def _fallback_settings(core: Any) -> SessionSettings:
@@ -460,7 +490,10 @@ def create_session(request: Request, payload: SessionCreate) -> dict[str, Any]:
 @router.get("/sessions/{session_id}")
 def get_session(request: Request, session_id: str) -> dict[str, Any]:
     _get_session_or_404(request, session_id)
-    return _store(request).snapshot(session_id)
+    return {
+        **_store(request).snapshot(session_id),
+        "audio": _audio_info(request, session_id),
+    }
 
 
 @router.patch("/sessions/{session_id}")
@@ -486,6 +519,123 @@ async def delete_session(request: Request, session_id: str) -> None:
     _get_session_or_404(request, session_id)
     await _hub(request).close(session_id)
     _store(request).delete_session(session_id)
+    remove_recording(request.app.state.settings.data_dir, session_id)
+
+
+@router.get("/sessions/{session_id}/audio/info")
+def session_audio_info(request: Request, session_id: str) -> dict[str, Any]:
+    _get_session_or_404(request, session_id)
+    return _audio_info(request, session_id)
+
+
+@router.get("/sessions/{session_id}/audio")
+def session_audio(
+    request: Request,
+    session_id: str,
+    download: bool = Query(default=False),
+) -> Response:
+    """Serve the session recording as a seekable 16 kHz mono WAV."""
+    _get_session_or_404(request, session_id)
+    path = recording_path(request.app.state.settings.data_dir, session_id)
+    pcm_size = recording_size(path)
+    if pcm_size <= 0:
+        raise HTTPException(status_code=404, detail="No audio recorded for this session")
+
+    total = HEADER_SIZE + pcm_size
+    start, end = 0, total - 1
+    status_code = 200
+    headers = {
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "no-store",
+    }
+    range_header = request.headers.get("range")
+    if range_header:
+        try:
+            start, end = parse_range(range_header, total)
+        except ValueError:
+            return Response(
+                status_code=416,
+                headers={"Content-Range": f"bytes */{total}"},
+                media_type="text/plain",
+                content="Requested range not satisfiable",
+            )
+        status_code = 206
+        headers["Content-Range"] = f"bytes {start}-{end}/{total}"
+    headers["Content-Length"] = str(end - start + 1)
+    if download:
+        headers["Content-Disposition"] = f'attachment; filename="{session_id}.wav"'
+
+    return StreamingResponse(
+        iter_wav_bytes(path, pcm_size, start, end),
+        status_code=status_code,
+        headers=headers,
+        media_type=MIME,
+    )
+
+
+@router.get("/sessions/{session_id}/benchmarks")
+def list_benchmarks(request: Request, session_id: str) -> list[dict[str, Any]]:
+    _get_session_or_404(request, session_id)
+    return _store(request).list_benchmarks(session_id)
+
+
+@router.post("/sessions/{session_id}/benchmark")
+async def run_session_benchmark(
+    request: Request,
+    session_id: str,
+    payload: BenchmarkRequest,
+) -> StreamingResponse:
+    """Replay the recording through the requested ASR models as NDJSON events."""
+    session = _get_session_or_404(request, session_id)
+    settings = request.app.state.settings
+    store = _store(request)
+    info = _audio_info(request, session_id)
+    if not info["available"]:
+        raise HTTPException(status_code=400, detail="No recorded audio for this session")
+
+    language = (
+        payload.language
+        if "language" in payload.model_fields_set
+        else session["settings"].get("asr_language")
+    )
+    path = recording_path(settings.data_dir, session_id)
+    limit_bytes = int(info["size_bytes"])
+    models = payload.models
+    engines = _engines(request)
+
+    async def events():
+        try:
+            async for event in run_benchmark(
+                path,
+                models=models,
+                engines=engines,
+                language=language,
+                reference=payload.reference,
+                limit_bytes=limit_bytes,
+                vad_threshold=settings.vad_threshold,
+                silence_ms=settings.silence_ms,
+                max_utterance_ms=settings.max_utterance_ms,
+            ):
+                if event["type"] == "done":
+                    benchmark = event["benchmark"]
+                    event = {
+                        **event,
+                        "benchmark": store.add_benchmark(
+                            session_id,
+                            models=benchmark["models"],
+                            language=benchmark["language"],
+                            reference=benchmark["reference"],
+                            recording_ms=benchmark["recording_ms"],
+                            segments=benchmark["segments"],
+                            results=benchmark["results"],
+                        ),
+                    }
+                yield json.dumps(event) + "\n"
+        except Exception as exc:  # noqa: BLE001 - surfaced to the dashboard
+            detail = str(exc) or exc.__class__.__name__
+            yield json.dumps({"type": "error", "detail": detail}) + "\n"
+
+    return StreamingResponse(events(), media_type="application/x-ndjson")
 
 
 @router.post("/sessions/{session_id}/reason")

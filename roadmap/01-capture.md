@@ -73,7 +73,9 @@ utterances on the server, with bounded latency and honest backpressure.
 - [ ] Sequence audio frames and allow replay of the last N seconds after a
       reconnect.
 - [ ] Evaluate WebTransport as an alternative transport.
-- [ ] Decide whether to persist raw audio (privacy trade-off).
+- [x] Decide whether to persist raw audio: yes by default under
+      `CTRA_DATA_DIR/recordings`, deleted with the session and switchable with
+      `CTRA_RECORD_AUDIO=false`.
 
 ## Dependencies
 

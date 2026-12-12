@@ -49,6 +49,7 @@ action surface small enough to trust.
 | Ollama streaming reasoning with debounce and context window | Shipped |
 | Action parsing, validation and execution (notes, tasks) | Shipped |
 | SQLite persistence and Markdown export | Shipped |
+| Recorded audio replay (seekable WAV) and multi-model ASR benchmarks | Shipped |
 | Local voice output (`say`, `espeak`, mock) with replay and stop | Shipped |
 | Dashboard: sessions, live transcript, reasoning, artifacts, settings | Shipped |
 | Playwright end-to-end suite with a fake microphone and stubbed audio | Shipped |

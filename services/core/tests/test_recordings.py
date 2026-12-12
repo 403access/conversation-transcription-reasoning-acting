@@ -1,0 +1,168 @@
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from ctra.benchmark import word_error_rate
+from ctra.recordings import HEADER_SIZE, recording_path
+from tests.audio import pcm_silence, pcm_tone
+
+
+def stream_one_utterance(client: TestClient, session_id: str) -> dict:
+    with client.websocket_connect(f"/ws/{session_id}") as websocket:
+        websocket.receive_json()  # snapshot
+        websocket.receive_json()  # state
+        websocket.send_bytes(pcm_tone(1000))
+        websocket.send_bytes(pcm_silence(900))
+        for _ in range(80):
+            message = websocket.receive_json()
+            if message["type"] == "utterance.final":
+                return message["utterance"]
+    raise AssertionError("no utterance.final received")
+
+
+def test_recorded_audio_is_written_and_served_as_wav(client: TestClient) -> None:
+    session = client.post("/api/sessions", json={"title": "recording"}).json()
+    stream_one_utterance(client, session["id"])
+
+    data_dir: Path = client.app.state.settings.data_dir
+    path = recording_path(data_dir, session["id"])
+    expected = len(pcm_tone(1000)) + len(pcm_silence(900))
+    assert path.exists()
+    assert path.stat().st_size == expected
+
+    detail = client.get(f"/api/sessions/{session['id']}").json()
+    audio = detail["audio"]
+    assert audio["available"] is True
+    assert audio["duration_ms"] == round(expected / 32_000 * 1000)
+    assert audio["url"] == f"/api/sessions/{session['id']}/audio"
+
+    info = client.get(f"/api/sessions/{session['id']}/audio/info").json()
+    assert info["size_bytes"] == expected
+    assert info["sample_rate"] == 16_000
+
+    wav = client.get(f"/api/sessions/{session['id']}/audio")
+    assert wav.status_code == 200
+    assert wav.headers["content-type"].startswith("audio/wav")
+    assert wav.headers["accept-ranges"] == "bytes"
+    assert int(wav.headers["content-length"]) == HEADER_SIZE + expected
+    assert wav.content.startswith(b"RIFF")
+    assert wav.content[HEADER_SIZE:] == pcm_tone(1000) + pcm_silence(900)
+
+    ranged = client.get(f"/api/sessions/{session['id']}/audio", headers={"Range": "bytes=0-43"})
+    assert ranged.status_code == 206
+    assert ranged.headers["content-range"] == f"bytes 0-43/{HEADER_SIZE + expected}"
+    assert ranged.content == wav.content[:44]
+
+    download = client.get(f"/api/sessions/{session['id']}/audio?download=true")
+    assert "attachment" in download.headers["content-disposition"]
+
+    assert client.delete(f"/api/sessions/{session['id']}").status_code == 204
+    assert not path.exists()
+
+
+def test_audio_recording_can_be_disabled(client: TestClient) -> None:
+    client.app.state.settings = replace(client.app.state.settings, record_audio=False)
+    client.app.state.hub.settings = client.app.state.settings
+    session = client.post("/api/sessions", json={"title": "no recording"}).json()
+    stream_one_utterance(client, session["id"])
+
+    data_dir: Path = client.app.state.settings.data_dir
+    assert not recording_path(data_dir, session["id"]).exists()
+    info = client.get(f"/api/sessions/{session['id']}/audio/info").json()
+    assert info["available"] is False
+    assert client.get(f"/api/sessions/{session['id']}/audio").status_code == 404
+
+
+def test_benchmark_replays_recording_and_persists_results(client: TestClient) -> None:
+    session = client.post("/api/sessions", json={"title": "benchmark"}).json()
+    stream_one_utterance(client, session["id"])
+
+    response = client.post(
+        f"/api/sessions/{session['id']}/benchmark",
+        json={
+            "models": ["base", "small"],
+            "reference": "Remember to create a follow up task for the latency budget.",
+        },
+    )
+    assert response.status_code == 200
+    events = [json.loads(line) for line in response.text.splitlines() if line]
+    start = events[0]
+    assert start["type"] == "start"
+    assert start["segments"] >= 1
+    assert start["reference"] is True
+
+    completed = [event for event in events if event["type"] == "done"]
+    assert len(completed) == 1
+    benchmark = completed[0]["benchmark"]
+    assert benchmark["id"].startswith("b_")
+    assert benchmark["segments"] >= 1
+    assert benchmark["recording_ms"] > 0
+    assert len(benchmark["results"]) == 2
+    for result in benchmark["results"]:
+        assert result["engine"] == "mock"
+        assert result["model"] == "mock-asr-1"
+        assert result["segments"] >= 1
+        assert result["transcript"]
+        assert result["avg_ms"] >= 0
+        assert result["wer"] == 0.0
+        assert result["segments_detail"][0]["text"]
+
+    listed = client.get(f"/api/sessions/{session['id']}/benchmarks").json()
+    assert len(listed) == 1
+    assert listed[0]["id"] == benchmark["id"]
+    assert listed[0]["models"] == ["base", "small"]
+    assert listed[0]["results"][0]["requested_model"] == "base"
+
+
+def test_benchmark_requires_a_recording(client: TestClient) -> None:
+    session = client.post("/api/sessions", json={"title": "empty"}).json()
+    response = client.post(f"/api/sessions/{session['id']}/benchmark", json={"models": ["base"]})
+    assert response.status_code == 400
+
+
+def test_benchmark_language_can_override_the_session(client: TestClient) -> None:
+    session = client.post(
+        "/api/sessions",
+        json={"title": "language", "settings": {"asr_language": "de"}},
+    ).json()
+    stream_one_utterance(client, session["id"])
+
+    def run(body: dict) -> dict:
+        response = client.post(f"/api/sessions/{session['id']}/benchmark", json=body)
+        events = [json.loads(line) for line in response.text.splitlines() if line]
+        return next(event["benchmark"] for event in events if event["type"] == "done")
+
+    assert run({"models": ["base"]})["language"] == "de"
+    assert run({"models": ["base"], "language": None})["language"] is None
+    assert run({"models": ["base"], "language": "auto"})["language"] is None
+
+
+def test_word_error_rate() -> None:
+    assert word_error_rate("hello world", "hello world") == 0.0
+    assert word_error_rate("hello world", "hello there") == 0.5
+    assert word_error_rate("a b c", "a c") == 1 / 3
+    assert word_error_rate("", "anything") is None
+
+
+def test_audio_is_saved_before_asr_finishes(client: TestClient) -> None:
+    """The recorder flush happens in the socket handler, not after the queue."""
+    session = client.post("/api/sessions", json={"title": "ordered"}).json()
+    data_dir: Path = client.app.state.settings.data_dir
+    path = recording_path(data_dir, session["id"])
+
+    with client.websocket_connect(f"/ws/{session['id']}") as websocket:
+        websocket.receive_json()
+        websocket.receive_json()
+        websocket.send_bytes(pcm_tone(1000))
+        # The server writes the frame before segmenting; wait for the first
+        # audio.level event, which is produced in the same handler.
+        for _ in range(20):
+            message = websocket.receive_json()
+            if message["type"] == "audio.level":
+                break
+        assert path.exists()
+        assert path.stat().st_size == len(pcm_tone(1000))

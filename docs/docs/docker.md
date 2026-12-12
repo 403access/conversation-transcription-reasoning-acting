@@ -86,7 +86,8 @@ sessions; see [Pipeline profiles](./profiles.md).
 
 | Volume | Contents |
 | --- | --- |
-| `ctra-data` | `ctra.db` — sessions, utterances, reasoning, actions, artifacts |
+| `ctra-data` | `ctra.db` — sessions, utterances, reasoning, actions, artifacts, benchmarks |
+| `ctra-data/recordings` | Append-only 16 kHz mono PCM per session for replay and benchmarks |
 | `whisper-models` | Hugging Face cache (`HF_HOME=/models/hf`) |
 | `ollama-models` | Ollama weights (overlay only) |
 
@@ -95,8 +96,9 @@ make docker-down     # stop containers, keep volumes
 make docker-reset    # stop and delete all volumes
 ```
 
-The transcript is persisted; the audio is not. Nothing is written to disk before
-segmentation, so there is no recording to replay.
+The transcript and raw recording are persisted. The recording is served as a
+seekable WAV by `/api/sessions/{id}/audio`; set `CTRA_RECORD_AUDIO=false` if a
+deployment must keep only transcripts.
 
 ## Verifying a running stack
 

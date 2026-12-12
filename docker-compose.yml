@@ -37,6 +37,7 @@ services:
       CTRA_VAD_THRESHOLD: ${CTRA_VAD_THRESHOLD:-0.012}
       CTRA_SILENCE_MS: ${CTRA_SILENCE_MS:-650}
       CTRA_MAX_UTTERANCE_MS: ${CTRA_MAX_UTTERANCE_MS:-15000}
+      CTRA_RECORD_AUDIO: ${CTRA_RECORD_AUDIO:-true}
     volumes:
       - ctra-data:/data
       - whisper-models:/models/hf

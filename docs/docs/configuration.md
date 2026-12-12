@@ -21,7 +21,7 @@ make dev-core
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `CTRA_PROFILE` | `balanced` | Default pipeline profile for new sessions |
-| `CTRA_DATA_DIR` | `./data` | Directory for `ctra.db` and custom profiles (`profiles.json`) |
+| `CTRA_DATA_DIR` | `./data` | Directory for `ctra.db`, custom profiles and session recordings |
 | `CTRA_ASR_ENGINE` | `auto` | `auto`, `faster-whisper` or `mock` |
 | `CTRA_ASR_MODEL` | `base` | Multilingual faster-whisper model; use `small` for better German |
 | `CTRA_ASR_LANGUAGE` | `auto` | ISO code (`de`, `en`, …) or `auto` for detection |
@@ -39,6 +39,7 @@ make dev-core
 | `CTRA_VAD_THRESHOLD` | `0.012` | Normalised RMS threshold for speech |
 | `CTRA_SILENCE_MS` | `650` | Silence needed to close an utterance |
 | `CTRA_MAX_UTTERANCE_MS` | `15000` | Hard cut so latency stays bounded |
+| `CTRA_RECORD_AUDIO` | `true` | Persist raw PCM before segmentation for replay and benchmarks |
 | `CTRA_CORS_ORIGINS` | empty | Comma-separated extra origins |
 
 Local dev origins (`localhost` / `127.0.0.1` on any port) are always allowed.
@@ -127,10 +128,16 @@ SQLite lives at `$CTRA_DATA_DIR/ctra.db` with WAL enabled. Tables:
 | `reasoning` | model replies, engine/model, latency, trigger |
 | `actions` | proposed actions, status, execution result |
 | `artifacts` | notes and tasks created by actions |
+| `benchmarks` | replay results, model list, reference transcript and latency distribution |
 
-Deleting a session cascades to all child rows. There is no migration framework
-yet; the schema is created with `CREATE TABLE IF NOT EXISTS` and is considered
-pre-1.0.
+Raw session audio is an append-only PCM file under
+`$CTRA_DATA_DIR/recordings/<session_id>.pcm` (16 kHz mono int16). It is written
+before segmentation, served as a seekable WAV, and deleted with its session. Set
+`CTRA_RECORD_AUDIO=false` to keep only transcripts. Deleting a session cascades
+to all child rows and removes its recording.
+
+There is no migration framework yet; the schema is created with
+`CREATE TABLE IF NOT EXISTS` and is considered pre-1.0.
 
 Custom profiles created in the dashboard are stored separately in
 `$CTRA_DATA_DIR/profiles.json`; the file is optional and is read on startup. It
