@@ -11,6 +11,27 @@ export const links = {
   issues: `${REPO_URL}/issues`,
 };
 
+/**
+ * Returns the flag emoji for a locale such as `de_DE` or `en-GB` by turning
+ * the region subtag into regional indicator symbols. Locales without a
+ * two-letter region (`ar_001`, `en`, `es_419`) have no unambiguous flag and
+ * return an empty string.
+ */
+export function languageFlag(language: string | null | undefined): string {
+  if (!language) return "";
+  const parts = language.split(/[-_]/).filter(Boolean);
+  if (parts.length < 2) return "";
+  const region = [...parts.slice(1)]
+    .reverse()
+    .find((part) => /^[A-Za-z]{2}$/.test(part));
+  if (!region) return "";
+  return String.fromCodePoint(
+    ...[...region.toUpperCase()].map(
+      (char) => 0x1f1e6 + char.charCodeAt(0) - 65,
+    ),
+  );
+}
+
 export function formatClock(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const minutes = Math.floor(total / 60);

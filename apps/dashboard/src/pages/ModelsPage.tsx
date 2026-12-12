@@ -5,7 +5,7 @@ import { Dropdown, type DropdownOption } from "../components/Dropdown";
 import { Icon } from "../components/Icon";
 import { ModelPreview, type PreviewTarget } from "../components/ModelPreview";
 import { api } from "../lib/api";
-import { formatBytes } from "../lib/format";
+import { formatBytes, languageFlag } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import type { ModelsResponse, VoiceInfo } from "../lib/protocol";
 
@@ -291,6 +291,7 @@ export function ModelsPage() {
       value: language,
       label: language.toUpperCase(),
       icon: "globe" as const,
+      emoji: languageFlag(language),
       count: voices.filter((voice) => voice.language === language).length,
     })),
   ];
@@ -343,6 +344,7 @@ export function ModelsPage() {
   const voiceGroups: {
     key: string;
     label: string | null;
+    flag: string;
     voices: VoiceInfo[];
   }[] =
     ttsGroup === "language"
@@ -363,9 +365,10 @@ export function ModelsPage() {
           .map(([language, groupVoices]) => ({
             key: language || "default",
             label: language || t("runtime.voiceDefault"),
+            flag: languageFlag(language),
             voices: groupVoices,
           }))
-      : [{ key: "all", label: null, voices: visibleVoices }];
+      : [{ key: "all", label: null, flag: "", voices: visibleVoices }];
   const sttFiltered = Boolean(sttQuery.trim()) || sttFilter !== "all";
   const ttsFiltered = Boolean(ttsQuery.trim()) || ttsFilter !== "all";
 
@@ -714,6 +717,11 @@ export function ModelsPage() {
                               role="presentation"
                             >
                               <span className="model-list-group-label">
+                                {group.flag ? (
+                                  <span className="model-list-group-flag">
+                                    {group.flag}
+                                  </span>
+                                ) : null}
                                 {group.label}
                               </span>
                               <span className="model-list-group-count">
@@ -729,6 +737,11 @@ export function ModelsPage() {
                               <span className="model-tags">
                                 {ttsGroup === "language" ? null : (
                                   <span className="badge badge-muted">
+                                    {languageFlag(voice.language) ? (
+                                      <span className="model-flag">
+                                        {languageFlag(voice.language)}
+                                      </span>
+                                    ) : null}
                                     {voice.language ?? t("runtime.voiceDefault")}
                                   </span>
                                 )}

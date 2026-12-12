@@ -17,6 +17,7 @@ export type DropdownOption = {
   label: string;
   description?: string;
   icon?: IconName;
+  emoji?: string;
   count?: number;
   disabled?: boolean;
 };
@@ -375,6 +376,9 @@ export function Dropdown({
           <Icon name={triggerIcon} size={13} className="dropdown-trigger-icon" />
         ) : null}
         {prefix ? <span className="dropdown-prefix">{prefix}</span> : null}
+        {selected?.emoji ? (
+          <span className="dropdown-value-emoji">{selected.emoji}</span>
+        ) : null}
         <span className="dropdown-value">{selected?.label ?? value}</span>
         <Icon name="chevron" size={14} className="dropdown-chevron" />
       </button>
@@ -453,7 +457,11 @@ export function Dropdown({
                         onPointerMove={() => setActiveIndex(index)}
                         onClick={() => choose(option)}
                       >
-                        {option.icon ? (
+                        {option.emoji ? (
+                          <span className="dropdown-option-emoji">
+                            {option.emoji}
+                          </span>
+                        ) : option.icon ? (
                           <span className="dropdown-option-icon">
                             <Icon name={option.icon} size={14} />
                           </span>

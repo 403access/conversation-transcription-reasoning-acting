@@ -54,6 +54,12 @@
   white-space: nowrap;
 }
 
+.dropdown-value-emoji {
+  flex-shrink: 0;
+  font-size: 13px;
+  line-height: 1;
+}
+
 .dropdown-chevron {
   flex-shrink: 0;
   color: #6f8782;
@@ -216,6 +222,15 @@
   flex-shrink: 0;
   width: 16px;
   color: #6f8782;
+}
+
+.dropdown-option-emoji {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 16px;
+  font-size: 13px;
+  line-height: 1;
 }
 
 .dropdown-option.is-active .dropdown-option-icon,

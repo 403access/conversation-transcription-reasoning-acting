@@ -192,6 +192,18 @@
   color: var(--accent);
 }
 
+.model-list-group-flag {
+  margin-right: 6px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.model-flag {
+  margin-right: 4px;
+  font-size: 11px;
+  line-height: 1;
+}
+
 .model-tags {
   display: flex;
   align-items: center;
