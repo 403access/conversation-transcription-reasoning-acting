@@ -24,6 +24,7 @@ the documentation at `/roadmap/`. This file is the high-level index.
 | T-05 | Dashboard | Make the loop legible and controllable | ✅ | [`05-dashboard.md`](./roadmap/05-dashboard.md) |
 | T-06 | Quality | Deterministic tests and latency budgets | 🚧 | [`06-quality.md`](./roadmap/06-quality.md) |
 | T-07 | Ship | Docs, site, GitHub Pages, releases | 🚧 | [`07-ship.md`](./roadmap/07-ship.md) |
+| T-08 | Profiles | Named AI stacks and pipeline cadences | ✅ | [`08-profiles.md`](./roadmap/08-profiles.md) |
 
 ## What "next" means
 

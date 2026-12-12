@@ -1,6 +1,7 @@
 import type {
   Engines,
   ModelsResponse,
+  ProfilesResponse,
   Session,
   SessionSettings,
   Snapshot,
@@ -35,8 +36,13 @@ export const api = {
   health: () =>
     request<{ status: string; version: string; engines: Engines }>("/api/health"),
   models: () => request<ModelsResponse>("/api/models"),
+  profiles: () => request<ProfilesResponse>("/api/profiles"),
   listSessions: () => request<Session[]>("/api/sessions"),
-  createSession: (payload: { title?: string; settings?: Partial<SessionSettings> }) =>
+  createSession: (payload: {
+    title?: string;
+    profile?: string;
+    settings?: Partial<SessionSettings>;
+  }) =>
     request<Session>("/api/sessions", {
       method: "POST",
       body: JSON.stringify(payload),

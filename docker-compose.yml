@@ -17,6 +17,7 @@ services:
     image: ctra-core:local
     environment:
       CTRA_DATA_DIR: /data
+      CTRA_PROFILE: ${CTRA_PROFILE:-balanced}
       CTRA_ASR_ENGINE: ${CTRA_ASR_ENGINE:-auto}
       CTRA_ASR_MODEL: ${CTRA_ASR_MODEL:-base}
       CTRA_ASR_LANGUAGE: ${CTRA_ASR_LANGUAGE:-auto}

@@ -35,8 +35,49 @@ and `/ws` to it, so browser code uses relative URLs.
 
 ### `GET /api/models`
 
-Health payload plus `asr_models`, `llm_suggestions`, `asr_languages` and
-`tts_engines` for UI pickers. The active TTS voices are under `tts.voices`.
+Health payload plus `asr_models`, `llm_suggestions`, `asr_languages`,
+`tts_engines` and `default_profile` for UI pickers. The active TTS voices are
+under `tts.voices`.
+
+### `GET /api/profiles`
+
+Returns the curated pipeline profiles and the current default:
+
+```json
+{
+  "default": "balanced",
+  "profiles": [
+    {
+      "id": "german-office",
+      "name": "German Office",
+      "name_de": "Deutsches Büro",
+      "pipeline": "realtime",
+      "stack": {
+        "asr_engine": "auto",
+        "asr_model": "small",
+        "asr_language": "de",
+        "llm_engine": "auto",
+        "llm_model": "llama3.2:3b"
+      },
+      "pipeline_config": {
+        "reasoning_enabled": true,
+        "auto_reason": true,
+        "reason_every": 1,
+        "reason_debounce_ms": 1300,
+        "context_utterances": 10
+      },
+      "available": true,
+      "missing": []
+    }
+  ]
+}
+```
+
+`available` and `missing` are evaluated against the current process. Starting an
+unavailable profile is allowed; the session degrades per engine and reports the
+effective stack in `session.state`.
+
+See [Pipeline profiles](./profiles.md) for the catalog and pipeline modes.
 
 ### `GET /api/sessions`
 
@@ -48,12 +89,15 @@ Returns sessions newest-first with `utterance_count`, `reasoning_count` and
 ```json
 {
   "title": "Product sync",
-  "settings": { "auto_reason": true, "llm_model": "llama3.2:3b" }
+  "profile": "german-office",
+  "settings": { "asr_language": "de", "reason_every": 2 }
 }
 ```
 
-`title` and `settings` are optional; omitted fields use process defaults.
-Returns `201` with the session.
+`title`, `profile` and `settings` are optional. The profile supplies defaults;
+only explicitly provided settings override it. Without a profile, the
+`CTRA_PROFILE` default is used. Unknown profile ids return `400`. Returns
+`201` with the session.
 
 ### `GET /api/sessions/{id}`
 
@@ -84,6 +128,8 @@ pushed to any live runtime.
 
 Runs one reasoning pass synchronously (events still stream over the socket) and
 returns `{"status": "ok"}`. With no transcript and no prompt it is a no-op.
+Capture-only profiles (`reasoning_enabled: false`) emit a `warning` event and
+return without calling a model.
 
 ### `POST /api/sessions/{id}/speak`
 
@@ -135,7 +181,7 @@ Control messages:
 | Event | Payload |
 | --- | --- |
 | `session.snapshot` | `session`, `utterances`, `reasoning`, `actions`, `artifacts` |
-| `session.state` | `status`, `engines`, `settings` |
+| `session.state` | `status`, effective `engines`, `settings` (incl. `profile`) |
 | `session.settings` | `settings`, `engines` |
 | `presence` | `clients` |
 | `audio.level` | `rms` (0–1), `speaking` (bool) |

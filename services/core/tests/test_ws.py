@@ -1,10 +1,21 @@
 from __future__ import annotations
 
 import base64
+import time
 
 from fastapi.testclient import TestClient
 
 from tests.audio import pcm_silence, pcm_tone
+
+
+def push_utterance(websocket) -> dict:
+    websocket.send_bytes(pcm_tone(800))
+    websocket.send_bytes(pcm_silence(750))
+    for _ in range(80):
+        message = websocket.receive_json()
+        if message["type"] == "utterance.final":
+            return message["utterance"]
+    raise AssertionError("no utterance.final received")
 
 
 def test_stream_produces_transcript_reasoning_and_actions(client: TestClient) -> None:
@@ -252,3 +263,62 @@ def test_settings_update_via_socket(client: TestClient) -> None:
 
     stored = client.get(f"/api/sessions/{session['id']}").json()["session"]
     assert stored["settings"]["context_utterances"] == 4
+
+
+def test_capture_only_profile_disables_reasoning(client: TestClient) -> None:
+    session = client.post("/api/sessions", json={"profile": "capture-only"}).json()
+
+    with client.websocket_connect(f"/ws/{session['id']}") as websocket:
+        websocket.receive_json()  # snapshot
+        state = websocket.receive_json()
+        assert state["engines"]["llm"]["engine"] == "off"
+
+        utterance = push_utterance(websocket)
+        assert utterance["text"]
+
+        websocket.send_json({"type": "control.reason"})
+        warning = None
+        for _ in range(40):
+            message = websocket.receive_json()
+            if message["type"] == "warning":
+                warning = message
+                break
+        assert warning is not None
+        assert "disabled" in warning["message"]
+
+    snapshot = client.get(f"/api/sessions/{session['id']}").json()
+    assert snapshot["session"]["settings"]["profile"] == "capture-only"
+    assert len(snapshot["utterances"]) == 1
+    assert snapshot["reasoning"] == []
+
+
+def test_digest_profile_reasons_every_n_utterances(client: TestClient) -> None:
+    session = client.post(
+        "/api/sessions",
+        json={
+            "profile": "digest",
+            "settings": {"reason_every": 2, "reason_debounce_ms": 250},
+        },
+    ).json()
+
+    with client.websocket_connect(f"/ws/{session['id']}") as websocket:
+        websocket.receive_json()  # snapshot
+        websocket.receive_json()  # state
+
+        push_utterance(websocket)
+        time.sleep(0.6)
+        assert client.app.state.store.list_reasoning(session["id"]) == []
+
+        push_utterance(websocket)
+        reasoning = None
+        for _ in range(200):
+            message = websocket.receive_json()
+            if message["type"] == "reasoning.final":
+                reasoning = message["reasoning"]
+                break
+        assert reasoning is not None
+        assert reasoning["engine"] == "mock"
+
+    snapshot = client.get(f"/api/sessions/{session['id']}").json()
+    assert len(snapshot["utterances"]) == 2
+    assert len(snapshot["reasoning"]) == 1

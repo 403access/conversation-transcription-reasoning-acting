@@ -53,6 +53,7 @@ action surface small enough to trust.
 | Dashboard: sessions, live transcript, reasoning, artifacts, settings | Shipped |
 | Playwright end-to-end suite with a fake microphone and stubbed audio | Shipped |
 | German end-to-end: multilingual STT, reasoning, actions, voice and UI | Shipped |
+| Pipeline profiles for different model stacks and reasoning cadences | Shipped |
 | Partial transcripts, diarization, streaming voice chunks, multi-user | Roadmap |
 
 :::info Mock engines

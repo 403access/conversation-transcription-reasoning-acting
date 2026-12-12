@@ -22,6 +22,7 @@ export type IconName =
   | "volume"
   | "volumeOff"
   | "play"
+  | "layers"
   | "close";
 
 const paths: Record<IconName, ReactNode> = {
@@ -137,6 +138,13 @@ const paths: Record<IconName, ReactNode> = {
     </>
   ),
   play: <path d="M8 5l11 7-11 7z" />,
+  layers: (
+    <>
+      <path d="M12 3l9 5-9 5-9-5z" />
+      <path d="M3 12l9 5 9-5" />
+      <path d="M3 16l9 5 9-5" />
+    </>
+  ),
   close: <path d="M6 6l12 12M18 6L6 18" />,
 };
 

@@ -30,15 +30,56 @@ export type ModelsResponse = Engines & {
 };
 
 export type SessionSettings = {
+  profile: string;
+  asr_engine: "auto" | "faster-whisper" | "mock";
   asr_model: string;
   asr_language: string | null;
+  llm_engine: "auto" | "ollama" | "mock";
   llm_model: string;
+  reasoning_enabled: boolean;
   auto_reason: boolean;
+  reason_every: number;
   reason_debounce_ms: number;
   context_utterances: number;
   speak_replies: boolean;
   tts_voice: string | null;
   system_prompt: string;
+};
+
+export type PipelineMode = "realtime" | "digest" | "assist" | "capture";
+
+export type ProfileInfo = {
+  id: string;
+  name: string;
+  name_de: string;
+  tagline: string;
+  tagline_de: string;
+  description: string;
+  description_de: string;
+  pipeline: PipelineMode;
+  tags: string[];
+  requirements: string[];
+  stack: {
+    asr_engine: string;
+    asr_model: string;
+    asr_language: string | null;
+    llm_engine: string;
+    llm_model: string;
+  };
+  pipeline_config: {
+    reasoning_enabled: boolean;
+    auto_reason: boolean;
+    reason_every: number;
+    reason_debounce_ms: number;
+    context_utterances: number;
+  };
+  available: boolean;
+  missing: string[];
+};
+
+export type ProfilesResponse = {
+  default: string;
+  profiles: ProfileInfo[];
 };
 
 export type Session = {

@@ -73,12 +73,14 @@ differ inside Docker:
 | `CTRA_CORE_PORT` | `8787` | Core port on the host |
 | `CTRA_DOCKER_OLLAMA_URL` | `http://host.docker.internal:11434` | URL **inside** the container. `127.0.0.1` in `.env` refers to the container itself, so it is deliberately not reused. |
 
-Everything else (`CTRA_ASR_MODEL`, `CTRA_ASR_LANGUAGE`, `CTRA_LLM_MODEL`,
-`CTRA_TTS_ENGINE`, `CTRA_TTS_AUTO_SPEAK`, `CTRA_REASON_DEBOUNCE_MS`, VAD
-settings) is passed through unchanged. Set `CTRA_ASR_ENGINE=mock` for a fast
-deterministic demo without model downloads. The image bundles `espeak-ng`, so
-the default `CTRA_TTS_ENGINE=auto` resolves to real local speech; set it to
-`mock` only for a deterministic, tone-only demo.
+Everything else (`CTRA_PROFILE`, `CTRA_ASR_MODEL`, `CTRA_ASR_LANGUAGE`,
+`CTRA_LLM_MODEL`, `CTRA_TTS_ENGINE`, `CTRA_TTS_VOICE`, `CTRA_TTS_AUTO_SPEAK`,
+`CTRA_TTS_MAX_CHARS`, `CTRA_REASON_DEBOUNCE_MS`, VAD settings) is passed through
+unchanged. Set `CTRA_ASR_ENGINE=mock` for a fast deterministic demo without
+model downloads. The image bundles `espeak-ng`, so the default
+`CTRA_TTS_ENGINE=auto` resolves to real local speech; set it to `mock` only for a
+deterministic, tone-only demo. `CTRA_PROFILE` selects the default profile for new
+sessions; see [Pipeline profiles](./profiles.md).
 
 ## Data and cleanup
 

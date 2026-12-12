@@ -9,6 +9,12 @@ from fastapi.responses import PlainTextResponse
 
 from ctra import __version__
 from ctra.engines import EngineStatus
+from ctra.profiles import (
+    DEFAULT_PROFILE_ID,
+    PROFILES,
+    get_profile,
+    profile_payload,
+)
 from ctra.runtime import RuntimeHub, parse_control
 from ctra.schemas import (
     HealthResponse,
@@ -43,6 +49,47 @@ def _get_session_or_404(request: Request, session_id: str) -> dict[str, Any]:
     return session
 
 
+def _fallback_settings(core: Any) -> SessionSettings:
+    """Session defaults when no profile is available."""
+    return SessionSettings(
+        asr_model=core.asr_model,
+        asr_language=core.asr_language,
+        llm_model=core.llm_model,
+        auto_reason=core.auto_reason,
+        reason_debounce_ms=core.reason_debounce_ms,
+        context_utterances=core.context_utterances,
+        speak_replies=core.tts_auto_speak,
+        tts_voice=core.tts_voice,
+    )
+
+
+def _resolve_session_settings(request: Request, payload: SessionCreate) -> SessionSettings:
+    core = request.app.state.settings
+    requested = payload.profile or core.default_profile
+    profile = get_profile(requested)
+
+    if payload.profile is not None and profile is None:
+        raise HTTPException(status_code=400, detail=f"Unknown profile: {payload.profile}")
+    if profile is None and payload.profile is None:
+        profile = get_profile(DEFAULT_PROFILE_ID)
+
+    settings = (
+        SessionSettings(**profile.session_fields())
+        if profile is not None
+        else _fallback_settings(core)
+    )
+
+    # Process-level voice defaults apply to profile sessions too. Explicit
+    # settings from the request win, including speak_replies/tts_voice.
+    updates: dict[str, Any] = {
+        "speak_replies": core.tts_auto_speak,
+        "tts_voice": core.tts_voice,
+    }
+    if payload.settings is not None:
+        updates.update(payload.settings.model_dump(exclude_unset=True))
+    return settings.model_copy(update=updates)
+
+
 @router.get("/health", response_model=HealthResponse)
 def health(request: Request) -> HealthResponse:
     engines = _engines(request)
@@ -62,6 +109,19 @@ def models(request: Request) -> dict[str, Any]:
         "llm_suggestions": ["llama3.2:3b", "qwen2.5:7b", "gemma3:4b", "phi4-mini"],
         "asr_languages": [None, "en", "de", "fr", "es", "it", "nl", "pl"],
         "tts_engines": ["auto", "say", "espeak", "mock"],
+        "default_profile": request.app.state.settings.default_profile,
+    }
+
+
+@router.get("/profiles")
+def profiles(request: Request) -> dict[str, Any]:
+    engines = _engines(request)
+    default = request.app.state.settings.default_profile
+    if get_profile(default) is None:
+        default = DEFAULT_PROFILE_ID
+    return {
+        "default": default,
+        "profiles": [profile_payload(profile, engines) for profile in PROFILES],
     }
 
 
@@ -73,18 +133,7 @@ def list_sessions(request: Request) -> list[dict[str, Any]]:
 @router.post("/sessions", status_code=201)
 def create_session(request: Request, payload: SessionCreate) -> dict[str, Any]:
     store = _store(request)
-    core = request.app.state.settings
-    defaults = SessionSettings(
-        asr_model=core.asr_model,
-        asr_language=core.asr_language,
-        llm_model=core.llm_model,
-        auto_reason=core.auto_reason,
-        reason_debounce_ms=core.reason_debounce_ms,
-        context_utterances=core.context_utterances,
-        speak_replies=core.tts_auto_speak,
-        tts_voice=core.tts_voice,
-    )
-    settings = payload.settings or defaults
+    settings = _resolve_session_settings(request, payload)
     title = (payload.title or "").strip() or datetime.now().strftime("Session · %d %b %Y, %H:%M")
     return store.create_session(title, settings.model_dump())
 

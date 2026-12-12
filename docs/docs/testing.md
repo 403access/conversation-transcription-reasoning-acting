@@ -31,12 +31,14 @@ uv run --project services/core pytest -v
   parsing and malformed block preservation.
 - `test_api.py` — health, models, session lifecycle, export, 404s, no-op
   reasoning.
-- `test_ws.py` — audio → transcript → reasoning → two executed actions, plus
-  settings round-trip.
-- `test_tts.py` — mock WAV validity and duration scaling, macOS voice parsing,
-  engine detection/fallback, `/api/models` TTS metadata and `/speak` validation.
-- `test_ws.py` also covers automatic speech, manual speak + stop, the empty
-  speak warning and speech fan-out to two clients.
+- `test_ws.py` — audio → transcript → reasoning → two executed actions, settings
+  round-trip, capture-only reasoning-off, digest every-N cadence, automatic
+  speech, manual speak + stop, the empty speak warning and speech fan-out.
+- `test_tts.py` — mock WAV validity and duration scaling, macOS/eSpeak voice
+  parsing, engine detection/fallback, `/api/models` TTS metadata and `/speak`
+  validation.
+- `test_profiles.py` — registry invariants, localization, language pinning and
+  availability rules.
 
 Tests use
 `Settings(data_dir=tmp_path, asr_engine="mock", llm_engine="mock", tts_engine="mock")`,
@@ -72,6 +74,8 @@ What happens:
    persistence and speech fan-out to a second viewer tab.
 9. `time-range.spec.ts` drives the session range sliders from the keyboard,
    checks the filtered transcript badge and empty state, then resets the range.
+10. Profile specs cover the gallery, API availability, an offline-demo session
+    and capture-only sessions with reasoning disabled.
 
 The fake device loops the WAV, so the segmenter produces a new utterance every
 few seconds without a human in the loop. The e2e core is started with

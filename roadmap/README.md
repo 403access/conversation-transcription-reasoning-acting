@@ -6,7 +6,7 @@ description: Seven high-level tasks, each with its own task-level roadmap.
 
 # Roadmap
 
-This is the canonical roadmap. The seven high-level tasks below each own a
+This is the canonical roadmap. The eight high-level tasks below each own a
 sub-roadmap with task ids, checklists, acceptance criteria and dependencies.
 Documentation is published from this folder at `/roadmap/…`.
 
@@ -40,6 +40,7 @@ Documentation is published from this folder at `/roadmap/…`.
 | T-05 | [Dashboard](./05-dashboard.md) | A dashboard that makes the loop legible | ✅ |
 | T-06 | [Quality](./06-quality.md) | Deterministic tests and latency budgets | 🚧 |
 | T-07 | [Ship](./07-ship.md) | Docs, site and deployment on GitHub | 🚧 |
+| T-08 | [Profiles](./08-profiles.md) | Named model stacks and reasoning cadences | ✅ |
 
 ## Cross-cutting rules
 

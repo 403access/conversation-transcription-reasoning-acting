@@ -155,6 +155,9 @@ export function SessionPage() {
             <span className="muted small">
               {t("session.clients", { count: state.clients })}
             </span>
+            <span className="badge badge-muted">
+              {t("session.profile")}: {state.session?.settings.profile ?? "custom"}
+            </span>
             <code>{sessionId}</code>
           </div>
         </div>
@@ -177,7 +180,11 @@ export function SessionPage() {
             type="button"
             className="button ghost"
             onClick={() => reason()}
-            disabled={!state.utterances.length || state.connection !== "open"}
+            disabled={
+              !state.utterances.length ||
+              state.connection !== "open" ||
+              state.session?.settings.reasoning_enabled === false
+            }
           >
             <Icon name="sparkles" />
             {t("common.reasonNow")}
@@ -260,6 +267,16 @@ export function SessionPage() {
           >
             <Icon name="close" size={14} />
           </button>
+        </div>
+      ) : null}
+
+      {state.session?.settings.reasoning_enabled === false ? (
+        <div className="banner banner-info">
+          <Icon name="alert" />
+          <div>
+            <strong>{t("session.reasoningOff.title")}</strong>
+            <span>{t("session.reasoningOff.body")}</span>
+          </div>
         </div>
       ) : null}
 
