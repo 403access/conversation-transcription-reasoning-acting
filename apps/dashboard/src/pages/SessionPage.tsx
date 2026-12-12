@@ -37,7 +37,7 @@ export function SessionPage() {
   const [micActive, setMicActive] = useState(false);
   const [micBusy, setMicBusy] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
-  const [showSettings, setShowSettings] = useState(false);
+  const [tab, setTab] = useState<"live" | "settings">("live");
   const [focus, setFocus] = useState<TimeRangeValue | null>(null);
 
   useEffect(() => {
@@ -205,17 +205,35 @@ export function SessionPage() {
             <Icon name="download" />
             {t("common.export")}
           </a>
-          <button
-            type="button"
-            className="button ghost"
-            onClick={() => setShowSettings((value) => !value)}
-            aria-expanded={showSettings}
-          >
-            <Icon name="settings" />
-            {t("common.settings")}
-          </button>
         </div>
       </header>
+
+      <div className="session-tabs" role="tablist" aria-label={t("session.tabs.label")}>
+        <button
+          type="button"
+          role="tab"
+          id="session-tab-live"
+          className={`session-tab ${tab === "live" ? "is-active" : ""}`.trim()}
+          aria-selected={tab === "live"}
+          aria-controls="session-panel-live"
+          onClick={() => setTab("live")}
+        >
+          <Icon name="wave" size={15} />
+          {t("session.tabs.live")}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="session-tab-settings"
+          className={`session-tab ${tab === "settings" ? "is-active" : ""}`.trim()}
+          aria-selected={tab === "settings"}
+          aria-controls="session-panel-settings"
+          onClick={() => setTab("settings")}
+        >
+          <Icon name="settings" size={15} />
+          {t("session.tabs.settings")}
+        </button>
+      </div>
 
       <div className={`meter ${micActive ? "meter-live" : ""}`} aria-hidden="true">
         {Array.from({ length: levelBars }).map((_, index) => {
@@ -290,84 +308,101 @@ export function SessionPage() {
         </div>
       ) : null}
 
-      <section className="panel range-panel">
-        <header className="panel-head">
-          <div>
-            <h2>{t("range.title")}</h2>
-            <p>{t("range.subtitle")}</p>
-          </div>
-          <div className="range-actions">
-            <span className={`range-count${focus ? " is-active" : ""}`}>
-              {t(focus ? "range.count" : "range.countAll", {
-                count: visibleUtterances.length,
-              })}
-            </span>
-            <button
-              type="button"
-              className="button tiny ghost"
-              onClick={() => setFocus(null)}
-              disabled={!focus}
-            >
-              <Icon name="range" size={13} />
-              {t("range.reset")}
-            </button>
-          </div>
-        </header>
-        <div className="panel-body range-body">
-          <TimeRange
-            total={timelineTotal}
-            value={activeRange}
-            onChange={setFocus}
-            segments={state.utterances.map((utterance) => ({
-              id: utterance.id,
-              start: utterance.start_ms,
-              end: utterance.end_ms,
-            }))}
-            labels={{
-              group: t("range.group"),
-              startHandle: t("range.startHandle"),
-              endHandle: t("range.endHandle"),
-              startValue: t("range.in"),
-              spanValue: t("range.span"),
-              empty: t("range.emptyTimeline"),
-            }}
-          />
-          <p className="range-hint">
-            <Icon name="range" size={12} />
-            {t("range.hint")}
-          </p>
-        </div>
-      </section>
+      {tab === "live" ? (
+        <div
+          className="session-tabpanel"
+          id="session-panel-live"
+          role="tabpanel"
+          aria-labelledby="session-tab-live"
+        >
+          <section className="panel range-panel">
+            <header className="panel-head">
+              <div>
+                <h2>{t("range.title")}</h2>
+                <p>{t("range.subtitle")}</p>
+              </div>
+              <div className="range-actions">
+                <span className={`range-count${focus ? " is-active" : ""}`}>
+                  {t(focus ? "range.count" : "range.countAll", {
+                    count: visibleUtterances.length,
+                  })}
+                </span>
+                <button
+                  type="button"
+                  className="button tiny ghost"
+                  onClick={() => setFocus(null)}
+                  disabled={!focus}
+                >
+                  <Icon name="range" size={13} />
+                  {t("range.reset")}
+                </button>
+              </div>
+            </header>
+            <div className="panel-body range-body">
+              <TimeRange
+                total={timelineTotal}
+                value={activeRange}
+                onChange={setFocus}
+                segments={state.utterances.map((utterance) => ({
+                  id: utterance.id,
+                  start: utterance.start_ms,
+                  end: utterance.end_ms,
+                }))}
+                labels={{
+                  group: t("range.group"),
+                  startHandle: t("range.startHandle"),
+                  endHandle: t("range.endHandle"),
+                  startValue: t("range.in"),
+                  spanValue: t("range.span"),
+                  empty: t("range.emptyTimeline"),
+                }}
+              />
+              <p className="range-hint">
+                <Icon name="range" size={12} />
+                {t("range.hint")}
+              </p>
+            </div>
+          </section>
 
-      <div className="session-grid">
-        <div className="session-col">
-          <TranscriptPanel
-            utterances={visibleUtterances}
-            totalCount={state.utterances.length}
-            range={focus ? { start: activeRange.start, end: rangeEnd } : null}
-            speaking={state.speaking}
-            micActive={micActive}
-            connection={state.connection}
-          />
-          {showSettings && state.session ? (
+          <div className="session-grid">
+            <div className="session-col">
+              <TranscriptPanel
+                utterances={visibleUtterances}
+                totalCount={state.utterances.length}
+                range={focus ? { start: activeRange.start, end: rangeEnd } : null}
+                speaking={state.speaking}
+                micActive={micActive}
+                connection={state.connection}
+              />
+            </div>
+            <div className="session-col">
+              <ReasoningPanel
+                entries={state.reasoning}
+                speech={state.speech}
+                onSpeak={speakReasoning}
+                onStop={stopSpeech}
+              />
+              <ActionsPanel actions={state.actions} artifacts={state.artifacts} />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div
+          className="session-tabpanel session-tabpanel-settings"
+          id="session-panel-settings"
+          role="tabpanel"
+          aria-labelledby="session-tab-settings"
+        >
+          {state.session ? (
             <SettingsPanel
               settings={state.session.settings}
               engines={state.engines}
               onApply={updateSettings}
-              onClose={() => setShowSettings(false)}
+              onClose={() => setTab("live")}
             />
           ) : null}
         </div>
-        <div className="session-col">
-          <ReasoningPanel
-            entries={state.reasoning}
-            speech={state.speech}
-            onSpeak={speakReasoning}
-            onStop={stopSpeech}
-          />
-          <ActionsPanel actions={state.actions} artifacts={state.artifacts} />
-        </div>
-      </div>
+      )}
     </div>
   );
 }

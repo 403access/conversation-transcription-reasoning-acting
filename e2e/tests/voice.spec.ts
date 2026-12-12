@@ -174,7 +174,7 @@ test("voice settings round-trip through the settings panel", async ({ page, requ
   });
 
   await page.goto(`/sessions/${session.id}`);
-  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Settings" }).click();
 
   await page.getByLabel("Speak reasoning replies automatically").check();
   await page.getByLabel("Voice", { exact: true }).selectOption("mock");

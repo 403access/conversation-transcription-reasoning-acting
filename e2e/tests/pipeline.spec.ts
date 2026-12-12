@@ -72,7 +72,7 @@ test("session settings round-trip through the socket", async ({ page, request })
   await page.goto(`/sessions/${session.id}`);
   await expect(page.getByRole("heading", { name: "e2e settings" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Settings" }).click();
   const contextInput = page.getByLabel("Context utterances");
   await contextInput.fill("3");
   await page.getByRole("button", { name: "Apply" }).click();
