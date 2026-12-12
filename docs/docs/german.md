@@ -40,7 +40,10 @@ Then in the dashboard:
    switch in the sidebar).
 
 Or start from the **German Office** profile in the dashboard: `small` Whisper,
-German pinned, ten utterances of context and a slower debounce.
+German pinned, ten utterances of context and a slower debounce. For a Gemma
+stack with broader multilingual coverage, use **Gemma Local**
+(`base` + `gemma3:4b`) or **Gemma Quality** (`medium` + `gemma3:12b`, on-demand
+analysis); pull the checkpoints with `make models-gemma`.
 
 Prefer environment defaults?
 

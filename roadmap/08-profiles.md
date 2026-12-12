@@ -55,8 +55,8 @@ service.
 
 ### PRO-5 · Scenario coverage — ✅
 
-- [x] Seven shipped profiles: balanced, low-latency, german-office,
-      quality-review, digest, capture-only, offline-demo.
+- [x] Nine shipped profiles: balanced, low-latency, german-office, gemma-local,
+      quality-review, gemma-quality, digest, capture-only, offline-demo.
 - [x] Registry invariants, availability and language tests.
 - [x] Capture-only WebSocket test (no reasoning).
 - [x] Digest cadence test (every N utterances).

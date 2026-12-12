@@ -15,6 +15,8 @@ def test_health(client: TestClient) -> None:
 def test_models(client: TestClient) -> None:
     body = client.get("/api/models").json()
     assert "tiny.en" in body["asr_models"]
+    assert "gemma3:4b" in body["llm_suggestions"]
+    assert "gemma3:12b" in body["llm_suggestions"]
     assert body["llm"]["mock"] is True
 
 

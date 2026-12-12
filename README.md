@@ -66,6 +66,7 @@ Enable real local models:
 
 ```bash
 make models   # uv extra stt + ollama pull llama3.2:3b
+make models-gemma   # optional: gemma3:4b and gemma3:12b
 ```
 
 Then restart the core. The startup log reports `asr=faster-whisper/…` and
@@ -78,7 +79,9 @@ Then restart the core. The startup log reports `asr=faster-whisper/…` and
 | `balanced` | Realtime | base + llama3.2:3b | Everyday local sessions |
 | `low-latency` | Realtime | tiny + llama3.2:3b | Fast demos, slow CPUs |
 | `german-office` | Realtime | small, German + llama3.2:3b | German meetings |
+| `gemma-local` | Realtime | base + gemma3:4b | Multilingual local sessions |
 | `quality-review` | Assist | medium + qwen2.5:7b | Manual review of recordings |
+| `gemma-quality` | Assist | medium + gemma3:12b | Gemma review of recordings |
 | `digest` | Every 4th utterance | base + llama3.2:3b | Long meetings |
 | `capture-only` | Capture | base, no LLM | Transcripts without reasoning |
 | `offline-demo` | Realtime | mocks | Demos, CI, air-gapped machines |

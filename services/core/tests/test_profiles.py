@@ -63,7 +63,9 @@ def test_all_profiles_are_registered_and_localized() -> None:
         "balanced",
         "low-latency",
         "german-office",
+        "gemma-local",
         "quality-review",
+        "gemma-quality",
         "digest",
         "capture-only",
         "offline-demo",
@@ -80,6 +82,21 @@ def test_german_office_pins_language_and_small_model() -> None:
     assert profile is not None
     assert profile.asr_language == "de"
     assert profile.asr_model == "small"
+
+
+def test_gemma_profiles_use_gemma_models() -> None:
+    local = get_profile("gemma-local")
+    quality = get_profile("gemma-quality")
+    assert local is not None
+    assert quality is not None
+    assert local.llm_model == "gemma3:4b"
+    assert local.pipeline == "realtime"
+    assert local.auto_reason is True
+    assert quality.llm_model == "gemma3:12b"
+    assert quality.pipeline == "assist"
+    assert quality.auto_reason is False
+    assert "ollama:gemma3:4b" in local.requirements
+    assert "ollama:gemma3:12b" in quality.requirements
 
 
 def test_offline_demo_needs_no_engines() -> None:

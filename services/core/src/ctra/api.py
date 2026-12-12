@@ -106,7 +106,13 @@ def models(request: Request) -> dict[str, Any]:
     return {
         **engines.to_dict(),
         "asr_models": ["tiny", "base", "small", "medium", "large-v3", "tiny.en", "base.en"],
-        "llm_suggestions": ["llama3.2:3b", "qwen2.5:7b", "gemma3:4b", "phi4-mini"],
+        "llm_suggestions": [
+            "llama3.2:3b",
+            "qwen2.5:7b",
+            "gemma3:4b",
+            "gemma3:12b",
+            "phi4-mini",
+        ],
         "asr_languages": [None, "en", "de", "fr", "es", "it", "nl", "pl"],
         "tts_engines": ["auto", "say", "espeak", "mock"],
         "default_profile": request.app.state.settings.default_profile,

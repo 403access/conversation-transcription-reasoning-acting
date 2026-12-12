@@ -13,6 +13,8 @@ from ctra.profiles.balanced import PROFILE as BALANCED
 from ctra.profiles.base import PipelineMode, Profile
 from ctra.profiles.capture_only import PROFILE as CAPTURE_ONLY
 from ctra.profiles.digest import PROFILE as DIGEST
+from ctra.profiles.gemma_local import PROFILE as GEMMA_LOCAL
+from ctra.profiles.gemma_quality import PROFILE as GEMMA_QUALITY
 from ctra.profiles.german_office import PROFILE as GERMAN_OFFICE
 from ctra.profiles.low_latency import PROFILE as LOW_LATENCY
 from ctra.profiles.offline_demo import PROFILE as OFFLINE_DEMO
@@ -35,7 +37,9 @@ PROFILES: tuple[Profile, ...] = (
     BALANCED,
     LOW_LATENCY,
     GERMAN_OFFICE,
+    GEMMA_LOCAL,
     QUALITY_REVIEW,
+    GEMMA_QUALITY,
     DIGEST,
     CAPTURE_ONLY,
     OFFLINE_DEMO,

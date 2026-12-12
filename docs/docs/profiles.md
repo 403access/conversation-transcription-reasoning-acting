@@ -25,10 +25,16 @@ for and how aggressively it reasons.
 | `balanced` *(default)* | Realtime | `base` | `llama3.2:3b` | Auto | Everyday local sessions |
 | `low-latency` | Realtime | `tiny` | `llama3.2:3b` | Auto | Fast demos, slow CPUs |
 | `german-office` | Realtime | `small` | `llama3.2:3b` | **de** | German meetings |
+| `gemma-local` | Realtime | `base` | `gemma3:4b` | Auto | Multilingual local sessions |
 | `quality-review` | Assist | `medium` | `qwen2.5:7b` | Auto | Recorded reviews, interviews |
+| `gemma-quality` | Assist | `medium` | `gemma3:12b` | Auto | Gemma review of recordings |
 | `digest` | Digest (every 4) | `base` | `llama3.2:3b` | Auto | Long meetings |
 | `capture-only` | Capture | `base` | — | Auto | Transcripts only, no LLM |
 | `offline-demo` | Realtime | mock | mock | Auto | Demos, CI, air-gapped machines |
+
+The two Gemma profiles use Ollama's `gemma3` tags. Pull both checkpoints at once
+with `make models-gemma` (or individually with `ollama pull gemma3:4b` and
+`ollama pull gemma3:12b`).
 
 ## Pipeline modes
 
@@ -115,10 +121,12 @@ new sessions.
 | Scenario | Recommended profile |
 | --- | --- |
 | German team stand-up | `german-office` |
+| Multilingual stand-up on a Gemma stack | `gemma-local` |
 | Live note-taking on a laptop | `balanced` |
 | Demo on a machine without models | `offline-demo` |
 | One-hour workshop | `digest` |
 | Post-interview review with the operator in control | `quality-review` |
+| Deeper review on a Gemma stack | `gemma-quality` |
 | Compliance recording, no LLM allowed | `capture-only` |
 | Constrained CPU / instant feedback | `low-latency` |
 

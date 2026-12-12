@@ -219,7 +219,7 @@ const en = {
   "table.default": "Default",
   "table.purpose": "Purpose",
 
-  "env.profile": "Default profile for new sessions (balanced, low-latency, german-office, quality-review, digest, capture-only, offline-demo)",
+  "env.profile": "Default profile for new sessions (balanced, low-latency, german-office, gemma-local, quality-review, gemma-quality, digest, capture-only, offline-demo)",
   "env.dataDir": "SQLite location for sessions and artifacts",
   "env.asrEngine": "auto · faster-whisper · mock",
   "env.asrModel": "Whisper model size (downloaded on first use); base is multilingual",
@@ -452,7 +452,7 @@ const de: Record<TranslationKey, string> = {
   "table.default": "Standard",
   "table.purpose": "Zweck",
 
-  "env.profile": "Standardprofil für neue Sitzungen (balanced, low-latency, german-office, quality-review, digest, capture-only, offline-demo)",
+  "env.profile": "Standardprofil für neue Sitzungen (balanced, low-latency, german-office, gemma-local, quality-review, gemma-quality, digest, capture-only, offline-demo)",
   "env.dataDir": "Ablageort der SQLite-Datei für Sitzungen und Artefakte",
   "env.asrEngine": "auto · faster-whisper · mock",
   "env.asrModel": "Whisper-Modellgröße (Download beim ersten Einsatz); base ist mehrsprachig",

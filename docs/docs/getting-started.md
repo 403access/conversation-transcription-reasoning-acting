@@ -78,6 +78,15 @@ first utterance triggers a download and may take noticeably longer. The default
 `base` checkpoint is multilingual and includes German. Failures
 degrade the session to mock ASR and surface the reason in the dashboard.
 
+To use the Gemma profiles, pull their reasoning checkpoints too:
+
+```bash
+make models-gemma
+```
+
+That runs `ollama pull gemma3:4b` and `ollama pull gemma3:12b`. The
+[profile catalog](./profiles.md) lists which profile uses which checkpoint.
+
 ## German conversations
 
 The default `base` model is multilingual and the language defaults to

@@ -131,7 +131,9 @@ test("profiles endpoint describes the full stack lineup", async ({ request }) =>
     "balanced",
     "low-latency",
     "german-office",
+    "gemma-local",
     "quality-review",
+    "gemma-quality",
     "digest",
     "capture-only",
     "offline-demo",
@@ -149,7 +151,7 @@ test("profiles endpoint describes the full stack lineup", async ({ request }) =>
 test("starts an offline demo session from the profiles page", async ({ page }) => {
   await page.goto("/profiles");
   await expect(page.getByRole("heading", { level: 1, name: "Profiles" })).toBeVisible();
-  await expect(page.getByTestId("profile-card")).toHaveCount(7);
+  await expect(page.getByTestId("profile-card")).toHaveCount(9);
 
   const card = page.getByTestId("profile-card").filter({ hasText: "Offline Demo" });
   await card.getByRole("button", { name: "Start session" }).click();

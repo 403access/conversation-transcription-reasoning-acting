@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help setup models dev dev-core dev-dashboard dev-docs dev-site test test-py test-e2e build lint format clean docker-up docker-up-ollama docker-down docker-logs docker-reset
+.PHONY: help setup models models-gemma dev dev-core dev-dashboard dev-docs dev-site test test-py test-e2e build lint format clean docker-up docker-up-ollama docker-down docker-logs docker-reset
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -12,6 +12,10 @@ setup: ## Install Node workspaces and the Python environment
 models: ## Install the optional real STT engine and pull the default LLM
 	uv sync --project services/core --group dev --extra stt
 	ollama pull llama3.2:3b
+
+models-gemma: ## Pull the Gemma reasoning models used by the gemma profiles
+	ollama pull gemma3:4b
+	ollama pull gemma3:12b
 
 dev: ## Run core API + dashboard together
 	$(MAKE) -j2 dev-core dev-dashboard
