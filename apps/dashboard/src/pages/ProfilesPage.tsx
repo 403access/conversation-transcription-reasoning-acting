@@ -222,8 +222,10 @@ export function ProfilesPage() {
         </div>
       </header>
 
-      {showForm ? (
-        <section className="panel profile-form-panel">
+      <div className={`profiles-layout ${showForm ? "has-sidebar" : ""}`}>
+        {showForm ? (
+          <aside className="profile-sidebar" aria-label={t("profiles.newTitle")}>
+            <section className="panel profile-form-panel">
           <header className="panel-head">
             <div>
               <h2>{t("profiles.newTitle")}</h2>
@@ -440,18 +442,20 @@ export function ProfilesPage() {
               </button>
             </div>
           </div>
-        </section>
-      ) : null}
+            </section>
+          </aside>
+        ) : null}
 
-      {error ? (
-        <div className="banner banner-error">
-          <Icon name="alert" />
-          <div>
-            <strong>{t("sessions.coreDown.title")}</strong>
-            <span>{error}</span>
-          </div>
-        </div>
-      ) : null}
+        <div className="profiles-main">
+          {error ? (
+            <div className="banner banner-error">
+              <Icon name="alert" />
+              <div>
+                <strong>{t("sessions.coreDown.title")}</strong>
+                <span>{error}</span>
+              </div>
+            </div>
+          ) : null}
 
       <div className="profile-grid">
         {(data?.profiles ?? []).map((profile) => {
@@ -594,6 +598,8 @@ export function ProfilesPage() {
             </article>
           );
         })}
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -186,6 +186,14 @@ test("creates a local profile and removes it again", async ({ page, request }) =
   try {
     await page.goto("/profiles");
     await page.getByRole("button", { name: "New profile" }).click();
+
+    const gridBox = await page.locator(".profile-grid").boundingBox();
+    const sidebarBox = await page.locator(".profile-sidebar").boundingBox();
+    expect(gridBox).not.toBeNull();
+    expect(sidebarBox).not.toBeNull();
+    // The sidebar is laid out beside the gallery and pushes it, not covers it.
+    expect(sidebarBox!.x).toBeGreaterThanOrEqual(gridBox!.x + gridBox!.width);
+
     await page.getByLabel("Name", { exact: true }).fill("E2E Stack");
     await page.getByPlaceholder("interview-stack").fill(id);
     await page.getByLabel("Reasoning model").fill("gemma3:4b");

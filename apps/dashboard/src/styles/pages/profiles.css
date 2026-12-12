@@ -2,6 +2,65 @@
 
 /* ---------------------------------------------------------------- profiles */
 
+.profiles-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.profiles-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 16px;
+  order: 1;
+  min-width: 0;
+}
+
+/* The create form lives in a sidebar that pushes the gallery instead of
+   covering it. */
+.profile-sidebar {
+  align-self: flex-start;
+  flex: 0 0 380px;
+  order: 2;
+  animation: sidebar-in 200ms ease both;
+}
+
+.profile-sidebar .profile-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.profile-sidebar .field-wide {
+  grid-column: auto;
+}
+
+@keyframes sidebar-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 980px) {
+  .profiles-layout {
+    flex-direction: column;
+  }
+
+  .profile-sidebar {
+    flex: 0 0 auto;
+    order: 0;
+    width: 100%;
+  }
+
+  .profiles-main {
+    width: 100%;
+  }
+}
+
 .profile-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
