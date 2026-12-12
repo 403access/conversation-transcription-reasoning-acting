@@ -39,6 +39,7 @@ class SessionSettings(BaseModel):
     reason_every: int = Field(default=1, ge=1, le=10)
     reason_debounce_ms: int = Field(default=1500, ge=250, le=15000)
     context_utterances: int = Field(default=8, ge=1, le=50)
+    audio_chunk_ms: int = Field(default=100, ge=10, le=1000)
     speak_replies: bool = False
     tts_voice: str | None = None
     system_prompt: str = DEFAULT_SYSTEM_PROMPT

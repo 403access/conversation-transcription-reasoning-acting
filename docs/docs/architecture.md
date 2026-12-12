@@ -43,7 +43,7 @@ sequenceDiagram
   participant R as Reasoner
   participant D as SQLite
 
-  B->>W: binary PCM (100 ms chunks)
+  B->>W: binary PCM (configured interval, 100 ms default)
   W->>S: push(int16)
   S-->>W: audio.level
   S->>A: Segment (on silence)

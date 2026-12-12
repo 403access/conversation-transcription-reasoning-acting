@@ -269,7 +269,7 @@ Unknown session ids close with code `4404`.
 
 | Frame | Payload |
 | --- | --- |
-| Binary | Mono int16 little-endian PCM at 16 kHz. Any chunk size; 100 ms is typical. |
+| Binary | Mono int16 little-endian PCM at 16 kHz. Any chunk size; 100 ms is typical. The dashboard uses the session’s `audio_chunk_ms` setting (10–1000 ms, default 100). |
 | Text | JSON control message |
 
 Control messages:

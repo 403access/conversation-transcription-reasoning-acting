@@ -140,6 +140,20 @@ export function SettingsPanel({
               ))}
             </select>
           </label>
+          <label className="field">
+            <span>{t("settings.audioChunk")}</span>
+            <input
+              type="number"
+              min={10}
+              max={1000}
+              step={10}
+              value={draft.audio_chunk_ms}
+              onChange={(event) =>
+                update("audio_chunk_ms", Number(event.target.value) || 100)
+              }
+            />
+            <em>{t("settings.audioChunkHint")}</em>
+          </label>
         </div>
 
         {draft.asr_model.endsWith(".en") ? (

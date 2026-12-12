@@ -1,5 +1,12 @@
 export type ChunkHandler = (pcm: Int16Array, level: number) => void;
 
+export type MicStreamOptions = {
+  /** Microphone audio is posted in chunks of this length. Defaults to 100 ms. */
+  chunkMs?: number;
+};
+
+const DEFAULT_CHUNK_MS = 100;
+
 /**
  * Microphone -> 16 kHz mono PCM chunks, handled entirely off the React tree.
  * The worklet resamples and packs; the server only ever sees raw int16 PCM.
@@ -10,13 +17,15 @@ export class MicStream {
   private source: MediaStreamAudioSourceNode | null = null;
   private node: AudioWorkletNode | null = null;
   private sink: GainNode | null = null;
+  private chunkMs = DEFAULT_CHUNK_MS;
 
   get active(): boolean {
     return this.context !== null;
   }
 
-  async start(onChunk: ChunkHandler): Promise<void> {
+  async start(onChunk: ChunkHandler, options: MicStreamOptions = {}): Promise<void> {
     if (this.context) return;
+    this.chunkMs = options.chunkMs ?? this.chunkMs;
 
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
@@ -36,6 +45,7 @@ export class MicStream {
       numberOfInputs: 1,
       numberOfOutputs: 1,
       channelCount: 1,
+      processorOptions: { chunkMs: this.chunkMs },
     });
     const sink = context.createGain();
     sink.gain.value = 0;
@@ -56,6 +66,12 @@ export class MicStream {
     this.source = source;
     this.node = node;
     this.sink = sink;
+  }
+
+  /** Change the chunk interval, applying immediately when a stream is running. */
+  setChunkMs(chunkMs: number): void {
+    this.chunkMs = chunkMs;
+    this.node?.port.postMessage({ type: "config", chunkMs });
   }
 
   async stop(): Promise<void> {

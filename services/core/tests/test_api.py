@@ -216,6 +216,7 @@ def test_create_session_from_profile(client: TestClient) -> None:
     assert settings["asr_model"] == "base"
     assert settings["reasoning_enabled"] is True
     assert settings["reason_every"] == 1
+    assert settings["audio_chunk_ms"] == 100
 
 
 def test_profile_accepts_explicit_overrides(client: TestClient) -> None:
@@ -223,13 +224,14 @@ def test_profile_accepts_explicit_overrides(client: TestClient) -> None:
         "/api/sessions",
         json={
             "profile": "balanced",
-            "settings": {"asr_language": "de", "reason_every": 3},
+            "settings": {"asr_language": "de", "reason_every": 3, "audio_chunk_ms": 40},
         },
     ).json()
     settings = created["settings"]
     assert settings["profile"] == "balanced"
     assert settings["asr_language"] == "de"
     assert settings["reason_every"] == 3
+    assert settings["audio_chunk_ms"] == 40
 
 
 def test_unknown_profile_is_rejected(client: TestClient) -> None:

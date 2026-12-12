@@ -27,7 +27,7 @@ utterances on the server, with bounded latency and honest backpressure.
 - [x] Request microphone with echo cancellation, noise suppression and AGC.
 - [x] Run capture in an `AudioWorklet`, not the React tree.
 - [x] Resample to 16 kHz with linear interpolation when the context rate differs.
-- [x] Emit 100 ms int16 chunks plus a peak level.
+- [x] Emit int16 chunks at a configurable interval (100 ms default) plus a peak level.
 - [x] Keep the worklet silent (gain 0) to avoid feedback.
 
 ### CAP-2 · Session socket — ✅

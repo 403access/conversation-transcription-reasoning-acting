@@ -207,8 +207,8 @@ export const STAGES: Stage[] = [
     },
     technical: {
       body: {
-        en: "MicStream requests a mono stream with echo cancellation, noise suppression and AGC, opens an AudioContext at 16 kHz and loads the ctra-pcm AudioWorklet. The worklet resamples when the browser ignores the requested rate, packs 1600-sample int16 chunks (100 ms) and posts them off the React tree. The socket sends each chunk as a binary frame.",
-        de: "MicStream fordert einen Mono-Stream mit Echounterdrückung, Rauschunterdrückung und AGC an, öffnet einen AudioContext mit 16 kHz und lädt das ctra-pcm-AudioWorklet. Das Worklet resampelt, wenn der Browser die angeforderte Rate ignoriert, packt 1600-Sample-Int16-Chunks (100 ms) und postet sie außerhalb des React-Baums. Der Socket sendet jeden Chunk als Binärframe.",
+        en: "MicStream requests a mono stream with echo cancellation, noise suppression and AGC, opens an AudioContext at 16 kHz and loads the ctra-pcm AudioWorklet. The worklet resamples when the browser ignores the requested rate and packs int16 chunks at the session’s configured interval (100 ms by default), posting them off the React tree. The socket sends each chunk as a binary frame.",
+        de: "MicStream fordert einen Mono-Stream mit Echounterdrückung, Rauschunterdrückung und AGC an, öffnet einen AudioContext mit 16 kHz und lädt das ctra-pcm-AudioWorklet. Das Worklet resampelt, wenn der Browser die angeforderte Rate ignoriert, und packt Int16-Chunks im konfigurierten Sitzungsintervall (standardmäßig 100 ms), die es außerhalb des React-Baums postet. Der Socket sendet jeden Chunk als Binärframe.",
       },
       module: "apps/dashboard/src/lib/audio.ts · public/pcm-worklet.js · useSession.ts",
       inbound: { en: "getUserMedia → AudioWorkletNode", de: "getUserMedia → AudioWorkletNode" },

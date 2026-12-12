@@ -41,6 +41,7 @@ export type SessionSettings = {
   reason_every: number;
   reason_debounce_ms: number;
   context_utterances: number;
+  audio_chunk_ms: number;
   speak_replies: boolean;
   tts_voice: string | null;
   system_prompt: string;

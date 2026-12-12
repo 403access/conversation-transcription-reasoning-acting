@@ -75,6 +75,8 @@ test("session settings round-trip through the socket", async ({ page, request })
   await page.getByRole("tab", { name: "Settings" }).click();
   const contextInput = page.getByLabel("Context utterances");
   await contextInput.fill("3");
+  const chunkInput = page.getByLabel("Audio chunk interval (ms)");
+  await chunkInput.fill("50");
   await page.getByRole("button", { name: "Apply" }).click();
 
   await expect
@@ -84,6 +86,14 @@ test("session settings round-trip through the socket", async ({ page, request })
       return body.session.settings.context_utterances;
     })
     .toBe(3);
+
+  await expect
+    .poll(async () => {
+      const detail = await request.get(`${CORE}/api/sessions/${session.id}`);
+      const body = await detail.json();
+      return body.session.settings.audio_chunk_ms;
+    })
+    .toBe(50);
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });

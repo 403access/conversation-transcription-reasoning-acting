@@ -51,6 +51,12 @@ export function SessionPage() {
     setFocus(null);
   }, [sessionId]);
 
+  const audioChunkMs = state.session?.settings.audio_chunk_ms ?? 100;
+
+  useEffect(() => {
+    micRef.current.setChunkMs(audioChunkMs);
+  }, [audioChunkMs]);
+
   useEffect(() => {
     if (state.connection === "closed" && micRef.current.active) {
       void micRef.current.stop();
@@ -68,10 +74,13 @@ export function SessionPage() {
     setMicBusy(true);
     setMicError(null);
     try {
-      await micRef.current.start((pcm, level) => {
-        sendAudio(pcm);
-        setLocalLevel(level);
-      });
+      await micRef.current.start(
+        (pcm, level) => {
+          sendAudio(pcm);
+          setLocalLevel(level);
+        },
+        { chunkMs: audioChunkMs },
+      );
       setMicActive(true);
     } catch (err) {
       setMicError(

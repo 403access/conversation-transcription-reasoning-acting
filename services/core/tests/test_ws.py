@@ -249,7 +249,11 @@ def test_settings_update_via_socket(client: TestClient) -> None:
         websocket.send_json(
             {
                 "type": "control.update_settings",
-                "settings": {"context_utterances": 4, "auto_reason": False},
+                "settings": {
+                    "context_utterances": 4,
+                    "auto_reason": False,
+                    "audio_chunk_ms": 60,
+                },
             }
         )
         for _ in range(10):
@@ -257,12 +261,14 @@ def test_settings_update_via_socket(client: TestClient) -> None:
             if message["type"] == "session.settings":
                 assert message["settings"]["context_utterances"] == 4
                 assert message["settings"]["auto_reason"] is False
+                assert message["settings"]["audio_chunk_ms"] == 60
                 break
         else:
             raise AssertionError("settings were not acknowledged")
 
     stored = client.get(f"/api/sessions/{session['id']}").json()["session"]
     assert stored["settings"]["context_utterances"] == 4
+    assert stored["settings"]["audio_chunk_ms"] == 60
 
 
 def test_capture_only_profile_disables_reasoning(client: TestClient) -> None:
