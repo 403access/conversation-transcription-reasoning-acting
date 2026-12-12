@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { EngineBadge } from "../components/Badges";
 import { Dropdown, type DropdownOption } from "../components/Dropdown";
@@ -7,7 +7,7 @@ import { ModelPreview, type PreviewTarget } from "../components/ModelPreview";
 import { api } from "../lib/api";
 import { formatBytes } from "../lib/format";
 import { useI18n } from "../lib/i18n";
-import type { ModelsResponse } from "../lib/protocol";
+import type { ModelsResponse, VoiceInfo } from "../lib/protocol";
 
 type PullState = {
   model: string;
@@ -17,6 +17,8 @@ type PullState = {
 };
 
 type SortMode = "name" | "name-desc" | "active" | "language";
+
+type GroupMode = "none" | "language";
 
 function sortItems<T>(
   items: T[],
@@ -63,6 +65,7 @@ function ModelToolbar({
   filter,
   onFilter,
   filterOptions,
+  group,
 }: {
   query: string;
   onQuery: (value: string) => void;
@@ -72,6 +75,11 @@ function ModelToolbar({
   filter: string;
   onFilter: (value: string) => void;
   filterOptions: DropdownOption[];
+  group?: {
+    value: string;
+    onChange: (value: string) => void;
+    options: DropdownOption[];
+  };
 }) {
   const { t } = useI18n();
   return (
@@ -102,6 +110,19 @@ function ModelToolbar({
         align="end"
         searchable
       />
+      {group ? (
+        <div className="model-toolbar-group">
+          <Dropdown
+            label={t("models.groupBy")}
+            menuTitle={t("models.groupBy")}
+            prefix={t("models.groupBy")}
+            value={group.value}
+            options={group.options}
+            onChange={group.onChange}
+            triggerIcon="layers"
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -124,6 +145,7 @@ export function ModelsPage() {
   const [ttsQuery, setTtsQuery] = useState("");
   const [ttsSort, setTtsSort] = useState<SortMode>("name");
   const [ttsFilter, setTtsFilter] = useState("all");
+  const [ttsGroup, setTtsGroup] = useState<GroupMode>("language");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -272,6 +294,10 @@ export function ModelsPage() {
       count: voices.filter((voice) => voice.language === language).length,
     })),
   ];
+  const ttsGroupOptions: DropdownOption[] = [
+    { value: "none", label: t("models.group.none"), icon: "layers" },
+    { value: "language", label: t("models.group.language"), icon: "globe" },
+  ];
 
   const visibleAsrModels = sortItems(
     asrChoices.filter((model) => {
@@ -314,6 +340,32 @@ export function ModelsPage() {
     () => false,
     (voice) => voice.language ?? "",
   );
+  const voiceGroups: {
+    key: string;
+    label: string | null;
+    voices: VoiceInfo[];
+  }[] =
+    ttsGroup === "language"
+      ? Array.from(
+          visibleVoices.reduce((groups, voice) => {
+            const key = voice.language ?? "";
+            const bucket = groups.get(key);
+            if (bucket) bucket.push(voice);
+            else groups.set(key, [voice]);
+            return groups;
+          }, new Map<string, VoiceInfo[]>()),
+        )
+          .sort(([a], [b]) => {
+            if (!a && b) return 1;
+            if (a && !b) return -1;
+            return a.localeCompare(b, undefined, { sensitivity: "base" });
+          })
+          .map(([language, groupVoices]) => ({
+            key: language || "default",
+            label: language || t("runtime.voiceDefault"),
+            voices: groupVoices,
+          }))
+      : [{ key: "all", label: null, voices: visibleVoices }];
   const sttFiltered = Boolean(sttQuery.trim()) || sttFilter !== "all";
   const ttsFiltered = Boolean(ttsQuery.trim()) || ttsFilter !== "all";
 
@@ -641,6 +693,11 @@ export function ModelsPage() {
                   filter={ttsFilter}
                   onFilter={setTtsFilter}
                   filterOptions={ttsFilterOptions}
+                  group={{
+                    value: ttsGroup,
+                    onChange: (value) => setTtsGroup(value as GroupMode),
+                    options: ttsGroupOptions,
+                  }}
                 />
                 <div className="model-scroll">
                   <div className="model-subhead">
@@ -649,33 +706,52 @@ export function ModelsPage() {
                   </div>
                   {visibleVoices.length ? (
                     <ul className="model-list">
-                      {visibleVoices.map((voice) => (
-                        <li key={voice.name} className="model-row">
-                          <div className="model-row-main">
-                            <code>{voice.name}</code>
-                          </div>
-                          <span className="model-tags">
-                            <span className="badge badge-muted">
-                              {voice.language ?? t("runtime.voiceDefault")}
-                            </span>
-                            <button
-                              type="button"
-                              className="button ghost tiny"
-                              data-testid={`preview-tts-${voice.name}`}
-                              onClick={() =>
-                                setPreview({
-                                  kind: "tts",
-                                  model: voice.name,
-                                  voice: voice.name,
-                                  language: voice.language,
-                                })
-                              }
+                      {voiceGroups.map((group) => (
+                        <Fragment key={group.key}>
+                          {group.label ? (
+                            <li
+                              className="model-list-group"
+                              role="presentation"
                             >
-                              <Icon name="volume" />
-                              {t("models.preview")}
-                            </button>
-                          </span>
-                        </li>
+                              <span className="model-list-group-label">
+                                {group.label}
+                              </span>
+                              <span className="model-list-group-count">
+                                {group.voices.length}
+                              </span>
+                            </li>
+                          ) : null}
+                          {group.voices.map((voice) => (
+                            <li key={voice.name} className="model-row">
+                              <div className="model-row-main">
+                                <code>{voice.name}</code>
+                              </div>
+                              <span className="model-tags">
+                                {ttsGroup === "language" ? null : (
+                                  <span className="badge badge-muted">
+                                    {voice.language ?? t("runtime.voiceDefault")}
+                                  </span>
+                                )}
+                                <button
+                                  type="button"
+                                  className="button ghost tiny"
+                                  data-testid={`preview-tts-${voice.name}`}
+                                  onClick={() =>
+                                    setPreview({
+                                      kind: "tts",
+                                      model: voice.name,
+                                      voice: voice.name,
+                                      language: voice.language,
+                                    })
+                                  }
+                                >
+                                  <Icon name="volume" />
+                                  {t("models.preview")}
+                                </button>
+                              </span>
+                            </li>
+                          ))}
+                        </Fragment>
                       ))}
                     </ul>
                   ) : (

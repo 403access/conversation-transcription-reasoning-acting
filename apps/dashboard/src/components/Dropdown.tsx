@@ -76,6 +76,7 @@ export function Dropdown({
   options,
   onChange,
   triggerIcon,
+  prefix,
   align = "start",
   searchable = false,
   disabled = false,
@@ -86,6 +87,7 @@ export function Dropdown({
   options: DropdownOption[];
   onChange: (value: string) => void;
   triggerIcon?: IconName;
+  prefix?: string;
   align?: "start" | "end";
   searchable?: boolean;
   disabled?: boolean;
@@ -372,6 +374,7 @@ export function Dropdown({
         {triggerIcon ? (
           <Icon name={triggerIcon} size={13} className="dropdown-trigger-icon" />
         ) : null}
+        {prefix ? <span className="dropdown-prefix">{prefix}</span> : null}
         <span className="dropdown-value">{selected?.label ?? value}</span>
         <Icon name="chevron" size={14} className="dropdown-chevron" />
       </button>
