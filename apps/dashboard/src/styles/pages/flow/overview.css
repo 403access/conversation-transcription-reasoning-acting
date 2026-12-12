@@ -1,0 +1,213 @@
+/* Flow page header, controls, stats and the step rail. */
+
+/* ---------------------------------------------------------------- flow page */
+
+.flow-page {
+  gap: 18px;
+}
+
+.flow-hero {
+  align-items: flex-start;
+}
+
+.flow-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.flow-controls-note {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  color: #6f8782;
+}
+
+.flow-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(142px, 1fr));
+  gap: 10px;
+}
+
+.flow-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.flow-stat strong {
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--accent);
+}
+
+.flow-stat span {
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.flow-progress {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(92, 242, 182, 0.2);
+  background: rgba(92, 242, 182, 0.05);
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- flow rail */
+
+.flow-rail {
+  list-style: none;
+  margin: 0;
+  padding: 22px 18px 8px;
+  display: grid;
+  grid-template-columns: repeat(9, minmax(104px, 1fr));
+  overflow-x: auto;
+}
+
+.flow-rail li {
+  position: relative;
+  min-width: 104px;
+}
+
+.flow-rail li::before {
+  content: "";
+  position: absolute;
+  top: 26px;
+  left: -50%;
+  width: 100%;
+  height: 1px;
+  background: var(--line);
+  z-index: 0;
+}
+
+.flow-rail li:first-child::before {
+  display: none;
+}
+
+.flow-rail li.is-passed::before {
+  background: linear-gradient(90deg, rgba(92, 242, 182, 0.45), rgba(92, 242, 182, 0.18));
+}
+
+.flow-node-button {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 12px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.flow-node-button:focus-visible {
+  outline: none;
+}
+
+.flow-node {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #111d21, #0a1215);
+  color: #8aa29c;
+  transition: color 150ms ease, border-color 150ms ease, background 150ms ease,
+    transform 150ms ease, box-shadow 150ms ease;
+}
+
+.flow-node-button:hover .flow-node {
+  color: var(--text);
+  border-color: #2b4046;
+  transform: translateY(-1px);
+}
+
+.flow-node-button:focus-visible .flow-node {
+  outline: 2px solid rgba(92, 242, 182, 0.65);
+  outline-offset: 3px;
+}
+
+.flow-rail li.is-active .flow-node {
+  color: #04120d;
+  border-color: transparent;
+  background: linear-gradient(135deg, #6cf7c0, #3ed9a7);
+  box-shadow: 0 8px 24px rgba(92, 242, 182, 0.22);
+  animation: flow-node-pulse 2.6s ease-in-out infinite;
+}
+
+@keyframes flow-node-pulse {
+  0%,
+  100% {
+    box-shadow: 0 8px 24px rgba(92, 242, 182, 0.18), 0 0 0 0 rgba(92, 242, 182, 0.22);
+  }
+  50% {
+    box-shadow: 0 8px 24px rgba(92, 242, 182, 0.3), 0 0 0 6px rgba(92, 242, 182, 0);
+  }
+}
+
+.flow-node-index {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #0a1215;
+  color: #7c948e;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.04em;
+}
+
+.flow-rail li.is-active .flow-node-index {
+  color: var(--accent);
+  border-color: rgba(92, 242, 182, 0.4);
+}
+
+.flow-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #b9cec9;
+  line-height: 1.2;
+}
+
+.flow-rail li.is-active .flow-label {
+  color: var(--text);
+}
+
+.flow-module {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.02em;
+  color: #627a75;
+  line-height: 1.2;
+}
+
+.flow-rail li.is-active .flow-module {
+  color: var(--accent-dim);
+}

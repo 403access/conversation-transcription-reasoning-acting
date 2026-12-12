@@ -1,0 +1,21 @@
+/* Quickstart steps. */
+
+
+.steps {
+  margin: 22px 0 20px;
+  padding: 0 0 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #c5d8d3;
+}
+
+.steps code {
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(92, 242, 182, 0.06);
+  border: 1px solid rgba(92, 242, 182, 0.12);
+}

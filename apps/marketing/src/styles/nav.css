@@ -1,0 +1,85 @@
+/* Sticky site navigation. */
+
+/* ------------------------------------------------------------- nav */
+
+.site-nav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  width: min(100% - 40px, var(--max));
+  margin: 0 auto;
+  padding: 16px 0;
+  background: linear-gradient(180deg, rgba(6, 10, 12, 0.92), rgba(6, 10, 12, 0.65) 70%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(92, 242, 182, 0.35);
+  border-radius: 10px;
+  background: radial-gradient(circle at 35% 30%, rgba(92, 242, 182, 0.24), transparent 70%);
+}
+
+.brand-mark::before,
+.brand-mark::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(92, 242, 182, 0.26);
+  border-radius: 50%;
+}
+
+.brand-mark::after {
+  inset: 11px;
+  border-style: dashed;
+}
+
+.brand-mark span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 12px rgba(92, 242, 182, 0.9);
+}
+
+.brand-mark.small {
+  width: 26px;
+  height: 26px;
+}
+
+.brand-name {
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.22em;
+}
+
+.nav-links {
+  display: flex;
+  gap: 22px;
+  margin-left: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.nav-links a:hover {
+  color: var(--text);
+}
+
+.nav-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}

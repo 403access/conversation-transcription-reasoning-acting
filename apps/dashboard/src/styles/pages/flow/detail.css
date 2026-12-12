@@ -1,0 +1,192 @@
+/* Flow stage detail: panes, facts, wire format, events and guard note. */
+
+/* ---------------------------------------------------------------- flow detail */
+
+.flow-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 20px 22px;
+  border-top: 1px solid var(--line-soft);
+  background: radial-gradient(900px 220px at 90% 0%, rgba(92, 242, 182, 0.05), transparent 70%);
+}
+
+.flow-stage-tag {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.flow-detail h2 {
+  font-size: clamp(20px, 2vw, 26px);
+  font-weight: 640;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.flow-detail-lede {
+  margin-top: 8px;
+  max-width: 86ch;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.flow-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.flow-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 15px 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.015);
+  overflow: hidden;
+}
+
+.flow-watermark {
+  position: absolute;
+  right: 10px;
+  bottom: -26px;
+  font-family: var(--mono);
+  font-size: 112px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.06em;
+  color: rgba(92, 242, 182, 0.05);
+  pointer-events: none;
+  user-select: none;
+}
+
+.flow-pane .subhead {
+  margin: 0 0 12px;
+}
+
+.flow-pane-tech {
+  border-color: rgba(92, 242, 182, 0.1);
+  background: rgba(92, 242, 182, 0.018);
+}
+
+.flow-facts {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.flow-facts div {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.flow-facts dt {
+  padding-top: 2px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6f8782;
+}
+
+.flow-facts dd {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #cfe0db;
+  overflow-wrap: anywhere;
+}
+
+.flow-tech-body {
+  margin: 0 0 13px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #c4d7d2;
+}
+
+.flow-wire {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.flow-wire div {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.flow-wire dt {
+  padding-top: 2px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6f8782;
+}
+
+.flow-wire dd {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #b9cec9;
+  overflow-wrap: anywhere;
+}
+
+.flow-wire code {
+  white-space: normal;
+  font-size: 10px;
+}
+
+.flow-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 13px 0;
+}
+
+.flow-event {
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(92, 242, 182, 0.18);
+  background: rgba(92, 242, 182, 0.05);
+  color: #a9e6cf;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.02em;
+}
+
+.flow-guard {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 209, 102, 0.18);
+  border-radius: 10px;
+  background: rgba(255, 209, 102, 0.05);
+  color: #d8c38f;
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.flow-guard svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--warn);
+}
+
+.flow-guard strong {
+  color: var(--warn);
+}

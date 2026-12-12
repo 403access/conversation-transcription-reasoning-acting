@@ -1,0 +1,92 @@
+/* Empty states and their decorative orbit animation. */
+
+/* ---------------------------------------------------------------- empty states */
+
+.empty-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 56px 28px;
+  text-align: center;
+}
+
+.empty-board h2 {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+
+.empty-board p {
+  max-width: 54ch;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 48px 22px;
+  text-align: center;
+}
+
+.empty.compact {
+  padding: 28px 18px;
+}
+
+.empty h3 {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.empty p {
+  max-width: 46ch;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.empty-orbit {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border: 1px dashed rgba(92, 242, 182, 0.3);
+  border-radius: 50%;
+  animation: spin 18s linear infinite;
+}
+
+.empty-orbit.large {
+  width: 84px;
+  height: 84px;
+}
+
+.empty-orbit span {
+  position: absolute;
+  border: 1px solid rgba(92, 242, 182, 0.22);
+  border-radius: 50%;
+}
+
+.empty-orbit span:nth-child(1) {
+  inset: 9px;
+  border-style: dotted;
+}
+
+.empty-orbit span:nth-child(2) {
+  inset: 20px;
+  border-color: rgba(92, 242, 182, 0.35);
+}
+
+.empty-orbit span:nth-child(3) {
+  inset: 27px;
+  border: none;
+  background: radial-gradient(circle, rgba(92, 242, 182, 0.85), rgba(92, 242, 182, 0.1) 70%);
+  box-shadow: 0 0 22px rgba(92, 242, 182, 0.4);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

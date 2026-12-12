@@ -1,0 +1,87 @@
+/* Technical layer map. */
+
+/* ---------------------------------------------------------------- technical map */
+
+.flow-map-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 18px 20px 20px;
+}
+
+.flow-layer {
+  position: relative;
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(17, 29, 33, 0.5), rgba(10, 17, 20, 0.5));
+}
+
+.flow-layer:nth-child(3) {
+  border-color: rgba(92, 242, 182, 0.16);
+}
+
+.flow-layer:not(:last-child)::after {
+  content: "↓";
+  position: absolute;
+  left: 50%;
+  bottom: -21px;
+  transform: translateX(-50%);
+  color: rgba(92, 242, 182, 0.55);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.flow-layer-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.flow-layer-label > span {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--accent-dim);
+}
+
+.flow-layer-label strong {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.flow-layer-label em {
+  font-style: normal;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: #6f8782;
+  overflow-wrap: anywhere;
+}
+
+.flow-layer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.flow-chip {
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #0a1215;
+  color: #b9cec9;
+  font-size: 11.5px;
+}
+
+.flow-chip-state {
+  border-color: rgba(255, 209, 102, 0.18);
+  background: rgba(255, 209, 102, 0.04);
+  color: #d8c38f;
+  font-family: var(--mono);
+  font-size: 10.5px;
+}

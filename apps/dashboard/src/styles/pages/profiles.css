@@ -1,0 +1,124 @@
+/* Profiles overview page. */
+
+/* ---------------------------------------------------------------- profiles */
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 16px;
+}
+
+.profile-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, rgba(17, 29, 33, 0.72), rgba(9, 15, 18, 0.85));
+}
+
+.profile-card.is-default {
+  border-color: rgba(92, 242, 182, 0.32);
+  box-shadow: inset 0 0 0 1px rgba(92, 242, 182, 0.06);
+}
+
+.profile-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.profile-card h2 {
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+
+.profile-tagline {
+  color: #d3e5e0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.profile-description {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.profile-pipeline-hint {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.profile-stack {
+  display: grid;
+  gap: 7px;
+  margin: 2px 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.profile-stack div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 12px;
+}
+
+.profile-stack dt {
+  color: var(--muted);
+}
+
+.profile-stack dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+  justify-content: flex-end;
+  margin: 0;
+  text-align: right;
+}
+
+.profile-stack code {
+  font-size: 11px;
+}
+
+.profile-missing {
+  padding: 9px 11px;
+  border: 1px solid rgba(255, 209, 102, 0.24);
+  border-radius: 9px;
+  background: rgba(255, 209, 102, 0.05);
+  color: #d9c58a;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.profile-missing strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--warn);
+}
+
+.profile-missing ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.profile-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.profile-foot .button {
+  flex-shrink: 0;
+}

@@ -1,0 +1,94 @@
+/* Breakpoint overrides for the marketing site. */
+
+/* ------------------------------------------------------------- responsive */
+
+@media (max-width: 1000px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 48px;
+    padding-top: 48px;
+  }
+
+  .hero-visual {
+    max-width: 640px;
+  }
+
+  .pipeline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .split {
+    grid-template-columns: 1fr;
+    gap: 34px;
+  }
+
+  .nav-links {
+    display: none;
+  }
+
+  .local-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 26px;
+  }
+}
+
+@media (max-width: 700px) {
+  .site-nav {
+    width: min(100% - 28px, var(--max));
+    gap: 12px;
+  }
+
+  .hero,
+  .section,
+  .local-banner,
+  .site-footer {
+    width: min(100% - 28px, var(--max));
+  }
+
+  .hero h1 {
+    font-size: clamp(38px, 12vw, 56px);
+  }
+
+  .hero-stats {
+    gap: 22px;
+  }
+
+  .window-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .mock-side {
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .pipeline,
+  .feature-grid,
+  .roadmap {
+    grid-template-columns: 1fr;
+  }
+
+  .section {
+    padding: 64px 0;
+  }
+
+  .roadmap-item {
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+  }
+
+  .local-banner {
+    padding: 30px 24px;
+  }
+
+  .nav-actions .ghost {
+    display: none;
+  }
+
+  .site-footer {
+    grid-template-columns: 1fr;
+  }
+}

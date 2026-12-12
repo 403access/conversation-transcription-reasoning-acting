@@ -1,0 +1,33 @@
+/* Local-first callout banner. */
+
+/* ------------------------------------------------------------- banner */
+
+.local-banner {
+  display: flex;
+  align-items: center;
+  gap: 48px;
+  width: min(100% - 40px, var(--max));
+  margin: 0 auto 96px;
+  padding: 44px 44px;
+  border: 1px solid rgba(92, 242, 182, 0.22);
+  border-radius: 20px;
+  background:
+    radial-gradient(700px 300px at 12% 0%, rgba(92, 242, 182, 0.1), transparent 60%),
+    linear-gradient(180deg, rgba(17, 30, 33, 0.85), rgba(8, 14, 16, 0.9));
+}
+
+.local-banner div {
+  flex: 1;
+}
+
+.local-banner p {
+  max-width: 66ch;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+.local-banner h2 {
+  font-size: clamp(24px, 2.6vw, 34px);
+  max-width: 28ch;
+}

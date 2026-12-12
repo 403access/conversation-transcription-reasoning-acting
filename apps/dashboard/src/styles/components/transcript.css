@@ -1,0 +1,64 @@
+/* Transcript list and its metadata. */
+
+.transcript-tags {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------------------------------------------------------------- transcript */
+
+.transcript-list {
+  list-style: none;
+  margin: 0;
+  padding: 2px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.transcript-line {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 8px;
+  border-radius: 10px;
+  transition: background 120ms ease;
+}
+
+.transcript-line:hover {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.transcript-time {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: #627a75;
+  padding-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.transcript-copy p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #dbeae6;
+}
+
+.transcript-meta {
+  display: flex;
+  gap: 12px;
+  margin-top: 5px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: #5d746f;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+@media (max-width: 640px) {
+  .transcript-line {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,42 @@
+/* Code and terminal card. */
+
+.code-card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #081014;
+  overflow: hidden;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.4);
+}
+
+.code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: #6d8580;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.code-dots {
+  color: #2f454b;
+  letter-spacing: 3px;
+}
+
+.code-card pre {
+  margin: 0;
+  padding: 20px;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.75;
+  color: #aed0c7;
+}
+
+.code-card.terminal pre {
+  color: #b9e6d8;
+}

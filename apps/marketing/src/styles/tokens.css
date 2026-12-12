@@ -1,0 +1,18 @@
+/* Design tokens for the marketing site. */
+
+:root {
+  --bg: #060a0c;
+  --bg-soft: #0a1114;
+  --panel: #0d1619;
+  --line: #1c2b30;
+  --line-soft: #162227;
+  --text: #e9f4f0;
+  --muted: #93aaa4;
+  --accent: #5cf2b6;
+  --accent-2: #67c7ff;
+  --danger: #ff8080;
+  --warn: #ffd166;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  --max: 1180px;
+}

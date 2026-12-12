@@ -1,0 +1,129 @@
+/* Session cards in the sessions overview, including loading skeletons. */
+
+/* ---------------------------------------------------------------- sessions */
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.session-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 17px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, rgba(17, 29, 33, 0.75), rgba(10, 17, 20, 0.85));
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.session-card:hover {
+  border-color: #2a4046;
+  transform: translateY(-1px);
+}
+
+.session-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #556b66;
+}
+
+.status-listening {
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(92, 242, 182, 0.7);
+}
+
+.session-card h2 {
+  font-size: 16.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+}
+
+.session-card h2 a:hover {
+  color: var(--accent);
+}
+
+.session-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.session-stats strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.session-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.session-card-foot code {
+  font-size: 10px;
+  color: #6d8580;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.skeleton-card {
+  min-height: 168px;
+}
+
+.skeleton-line {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #132025, #1a2b30, #132025);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+  width: 70%;
+}
+
+.skeleton-line.wide {
+  width: 88%;
+  height: 16px;
+}
+
+.skeleton-line.short {
+  width: 42%;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.session-card-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

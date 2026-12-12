@@ -1,0 +1,31 @@
+/* Shared section layout and headings. */
+
+/* ------------------------------------------------------------- sections */
+
+.section {
+  width: min(100% - 40px, var(--max));
+  margin: 0 auto;
+  padding: 96px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.section-head {
+  max-width: 66ch;
+  margin-bottom: 44px;
+}
+
+.section-head h2,
+.split h2,
+.local-banner h2 {
+  margin: 14px 0 14px;
+  font-size: clamp(28px, 3.4vw, 42px);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  font-weight: 640;
+}
+
+.section-head p {
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.7;
+}

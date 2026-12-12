@@ -1,0 +1,59 @@
+/* Two-column split section, check list and text link. */
+
+/* ------------------------------------------------------------- split */
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: 56px;
+  align-items: center;
+}
+
+.split-copy p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.72;
+  max-width: 52ch;
+}
+
+.check-list {
+  list-style: none;
+  padding: 0;
+  margin: 22px 0 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.check-list li {
+  position: relative;
+  padding-left: 22px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #c5d8d3;
+}
+
+.check-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(92, 242, 182, 0.6);
+}
+
+.text-link {
+  display: inline-flex;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.text-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
