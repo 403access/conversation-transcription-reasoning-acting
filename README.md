@@ -8,6 +8,8 @@ inference and state stay on your machine.
 - **Local STT** with faster-whisper (CTranslate2) and a deterministic mock
   fallback.
 - **Local reasoning** through Ollama, streamed token by token.
+- **German and multilingual** — multilingual Whisper by default, language-locked
+  reasoning, German action payloads and a complete EN/DE dashboard.
 - **Validated actions** — notes and tasks written to SQLite, never shell access.
 - **Live dashboard** for sessions, transcripts, reasoning traces and artifacts.
 - **End-to-end tests** driven by a fake microphone in Playwright.
@@ -28,7 +30,7 @@ flowchart LR
 
 ## Quickstart
 
-Requirements: Node 22+, Python 3.10+, [uv](https://docs.astral.sh/uv/).
+Requirements: Node 22+, Python 3.12+, [uv](https://docs.astral.sh/uv/).
 Ollama and faster-whisper are optional.
 
 ```bash
@@ -72,6 +74,7 @@ Then restart the core. The startup log reports `asr=faster-whisper/…` and
 - **Marketing site:** <https://403access.github.io/conversation-transcription-reasoning-acting/>
 - **Roadmap:** [`roadmap/`](./roadmap) — seven tasks with checklists and
   acceptance criteria.
+- **German guide:** [`docs/docs/german.md`](./docs/docs/german.md)
 - **Protocol:** [`docs/docs/protocol.md`](./docs/docs/protocol.md)
 
 ## Testing
@@ -95,7 +98,10 @@ Everything has a working default. See [`.env.example`](./.env.example) and
 | --- | --- |
 | `CTRA_ASR_ENGINE` | `auto` (`faster-whisper` or `mock`) |
 | `CTRA_LLM_ENGINE` | `auto` (`ollama` or `mock`) |
+| `CTRA_ASR_MODEL` | `base` (multilingual) |
+| `CTRA_ASR_LANGUAGE` | `auto` |
 | `CTRA_LLM_MODEL` | `llama3.2:3b` |
+| `CTRA_LLM_NUM_CTX` | `4096` |
 | `CTRA_DATA_DIR` | `./data` |
 | `CTRA_REASON_DEBOUNCE_MS` | `1500` |
 

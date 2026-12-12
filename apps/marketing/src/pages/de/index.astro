@@ -1,0 +1,329 @@
+---
+import BaseDe from "../../layouts/BaseDe.astro";
+
+const base = import.meta.env.BASE_URL;
+const docs = `${base}docs/`;
+const germanDocs = `${base}docs/german/`;
+const roadmap = `${base}docs/roadmap/`;
+const repo = "https://github.com/403access/conversation-transcription-reasoning-acting";
+
+const pipeline = [
+  {
+    step: "01",
+    name: "Hören",
+    copy: "Mikrofon → AudioWorklet → 16-kHz-PCM über einen einzigen WebSocket.",
+  },
+  {
+    step: "02",
+    name: "Segmentieren",
+    copy: "Energie-VAD schneidet Äußerungen mit Vorlauf und Stille-Nachlauf.",
+  },
+  {
+    step: "03",
+    name: "Transkribieren",
+    copy: "faster-whisper läuft lokal auf jeder abgeschlossenen Äußerung.",
+  },
+  {
+    step: "04",
+    name: "Analysieren",
+    copy: "Ein entprellter Ollama-Durchlauf liest den aktuellen Kontext und streamt zurück.",
+  },
+  {
+    step: "05",
+    name: "Handeln",
+    copy: "Geprüfte Aktionen werden zu Notizen und Aufgaben im Sitzungsspeicher.",
+  },
+];
+
+const features = [
+  {
+    title: "Streaming statt Batch",
+    copy: "Audio wartet nicht auf das Ende einer Aufnahme. Der Segmenter schließt Äußerungen bei Stille, damit Transkripte entstehen, während gesprochen wird.",
+  },
+  {
+    title: "Lokale Spracherkennung",
+    copy: "faster-whisper mit CTranslate2 und mehrsprachigen Modellen. Einmal geladen, läuft die Transkription ohne API-Keys auf deinem Rechner.",
+  },
+  {
+    title: "Deutsch als Standardfall",
+    copy: "Mehrsprachiges Whisper-Modell, Sprache pro Sitzung oder automatisch, und Reasoning antwortet in der Sprache des Transkripts.",
+  },
+  {
+    title: "Kleiner Aktionsvertrag",
+    copy: "Das Modell darf Notizen und Aufgaben vorschlagen — sonst nichts. Der Executor prüft jede Payload, bevor sie den Speicher erreicht.",
+  },
+  {
+    title: "Alles bleibt erhalten",
+    copy: "Sitzungen, Äußerungen, Analysen, Aktionen und Artefakte liegen in SQLite. Jede Sitzung lässt sich als Markdown exportieren.",
+  },
+  {
+    title: "Deterministisch testbar",
+    copy: "Mock-STT und Mock-Reasoning machen die Pipeline offline demonstrierbar und halten die Playwright-Suite schnell und stabil.",
+  },
+];
+
+const roadmapItems = [
+  { id: "T-01", name: "Erfassen", state: "shipped", copy: "Worklet-Aufnahme, WebSocket-Transport, VAD-Segmentierung." },
+  { id: "T-02", name: "Transkribieren", state: "shipped", copy: "faster-whisper, mehrsprachig, Lazy Loading, Mock-Fallback." },
+  { id: "T-03", name: "Analysieren", state: "shipped", copy: "Ollama-Streaming, Kontextfenster, Sprachbindung, Aktionsparser." },
+  { id: "T-04", name: "Handeln", state: "shipped", copy: "Notizen, Aufgaben, Ausführungsbelege, Artefaktspeicher." },
+  { id: "T-05", name: "Dashboard", state: "shipped", copy: "Sitzungen, Live-Transkript, Analyse, Artefakte, EN/DE-Oberfläche." },
+  { id: "T-06", name: "Qualität", state: "next", copy: "Latenzbudgets, Teiltranskripte, Lasttests, CI-Gates." },
+  { id: "T-07", name: "Auslieferung", state: "next", copy: "Doku, Marketing-Seite, GitHub Pages, Releases." },
+];
+
+const quickstart = `git clone ${repo}.git
+cd conversation-transcription-reasoning-acting
+npm install
+uv sync --project services/core
+make dev
+
+# echte lokale Modelle
+make models          # faster-whisper + ollama pull llama3.2:3b
+
+# Deutsch optimieren
+CTRA_ASR_MODEL=small CTRA_ASR_LANGUAGE=de make dev`;
+---
+
+<BaseDe lang="de">
+  <header class="site-nav">
+    <a class="brand" href={`${base}de/`} aria-label="CTRA Startseite">
+      <span class="brand-mark" aria-hidden="true"><span /></span>
+      <span class="brand-name">CTRA</span>
+    </a>
+    <nav class="nav-links" aria-label="Hauptnavigation">
+      <a href="#pipeline">So funktioniert's</a>
+      <a href="#funktionen">Funktionen</a>
+      <a href="#roadmap">Roadmap</a>
+      <a href={germanDocs}>Deutsch</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="button ghost small" href={repo} rel="noreferrer">GitHub ↗</a>
+      <a class="button primary small" href={germanDocs}>Loslegen</a>
+      <a class="button ghost small" href={base} lang="en" hreflang="en">EN</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="hero-copy">
+        <span class="eyebrow"><span class="pulse" /> Lokale Sprachintelligenz</span>
+        <h1>
+          Den Raum hören.<br />
+          Verstehen.<br />
+          <em>Handeln.</em>
+        </h1>
+        <p class="hero-sub">
+          CTRA macht aus einem Live-Mikrofonstream ein Transkript, lokale
+          Modell-Analysen und ausgeführte Aktionen. Audio, Inferenz und Zustand
+          bleiben auf deinem Rechner — keine Cloud-Keys, keine Uploads.
+        </p>
+        <div class="hero-actions">
+          <a class="button primary" href={germanDocs}>Deutsche Anleitung</a>
+          <a class="button ghost" href={repo} rel="noreferrer">Auf GitHub</a>
+        </div>
+        <dl class="hero-stats">
+          <div><dt>100%</dt><dd>lokale Inferenz</dd></div>
+          <div><dt>16 kHz</dt><dd>PCM über einen Socket</dd></div>
+          <div><dt>DE/EN</dt><dd>Oberfläche &amp; Modelle</dd></div>
+        </dl>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="app-window">
+          <div class="window-bar">
+            <span class="dot dot-red" /><span class="dot dot-amber" /><span class="dot dot-green" />
+            <span class="window-title">Sitzung · Produkt-Sync</span>
+            <span class="live-pill"><span /> live</span>
+          </div>
+          <div class="window-grid">
+            <div class="mock-main">
+              <div class="mock-wave">
+                {Array.from({ length: 36 }).map((_, i) => (
+                  <span style={`--i:${i}; --h:${18 + ((i * 29) % 62)}`} />
+                ))}
+              </div>
+              <div class="mock-line">
+                <span class="mock-time">00:04</span>
+                <p>Erinnere mich, das Latenzbudget vor Freitag festzuzurren.</p>
+              </div>
+              <div class="mock-line">
+                <span class="mock-time">00:09</span>
+                <p>Wir sollten das Live-Transkript zeigen, keine Aufnahme.</p>
+              </div>
+              <div class="mock-line fading">
+                <span class="mock-time">00:15</span>
+                <p>Die Analyse soll vollständig lokal laufen.</p>
+              </div>
+            </div>
+            <div class="mock-side">
+              <div class="card-tag">Analyse · Ollama</div>
+              <p class="mock-reason">
+                Zwei Entscheidungen: Latenzbudget deckeln und Streaming demonstrieren.
+                Ich habe eine Folgeaufgabe angelegt.
+              </p>
+              <div class="action-chip"><span class="chip-icon">✓</span> task.create</div>
+              <div class="action-chip"><span class="chip-icon">✎</span> note.add</div>
+            </div>
+          </div>
+        </div>
+        <div class="local-badge">
+          <span class="local-dot" />
+          Audio verlässt diesen Rechner nicht
+        </div>
+      </div>
+    </section>
+
+    <section id="pipeline" class="section">
+      <div class="section-head">
+        <span class="eyebrow">Die Pipeline</span>
+        <h2>Fünf Stufen, ein WebSocket</h2>
+        <p>
+          Jede Stufe ist nachvollziehbar und austauschbar. Das Dashboard sieht
+          denselben Event-Stream, den die Pipeline erzeugt — kein Polling, keine
+          versteckten Warteschlangen.
+        </p>
+      </div>
+      <ol class="pipeline">
+        {pipeline.map((item) => (
+          <li>
+            <span class="pipeline-step">{item.step}</span>
+            <h3>{item.name}</h3>
+            <p>{item.copy}</p>
+          </li>
+        ))}
+      </ol>
+      <div class="flowline" aria-hidden="true">
+        <span>Mikrofon</span><i /><span>PCM</span><i /><span>VAD</span><i /><span>Whisper</span><i /><span>Ollama</span><i /><span>Aktionen</span>
+      </div>
+    </section>
+
+    <section id="funktionen" class="section">
+      <div class="section-head">
+        <span class="eyebrow">Für den echten Einsatz</span>
+        <h2>Lokale Modelle, ehrliche Technik</h2>
+        <p>
+          CTRA ist ein funktionierender vertikaler Slice, kein Mockup:
+          Streaming-Audio, echte Engines sobald installiert, und ein
+          deterministischer Fallback, wenn nicht.
+        </p>
+      </div>
+      <div class="feature-grid">
+        {features.map((feature, index) => (
+          <article class="feature">
+            <span class="feature-num">{String(index + 1).padStart(2, "0")}</span>
+            <h3>{feature.title}</h3>
+            <p>{feature.copy}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="section split">
+      <div class="split-copy">
+        <span class="eyebrow">Architektur</span>
+        <h2>Kleine Oberfläche, klare Kanten</h2>
+        <p>
+          Ein Python-Dienst besitzt Segmentierung, Inferenz und Speicherung. Ein
+          React-Dashboard besitzt Mikrofon und Ansicht. Ein binärer WebSocket
+          trägt PCM nach oben und JSON-Events nach unten.
+        </p>
+        <ul class="check-list">
+          <li>Energie-VAD mit Vorlauf, Stille-Nachlauf und hartem Schnitt bei 15 s.</li>
+          <li>Mehrsprachige Whisper-Modelle; Deutsch funktioniert mit dem Standard.</li>
+          <li>Mock-Engines halten CI und Offline-Demos deterministisch.</li>
+          <li>Playwright treibt ein Fake-Mikrofon durch den gesamten Ablauf.</li>
+        </ul>
+        <a class="text-link" href={germanDocs}>Deutsche Anleitung →</a>
+      </div>
+      <div class="code-card">
+        <div class="code-head"><span>pipeline.txt</span><span class="code-dots">● ● ●</span></div>
+        <pre><code>Mikrofon
+  └─ AudioWorklet ── 16 kHz int16 ──▶ WebSocket
+       └─ Energie-VAD (Vorlauf + Nachlauf)
+            └─ faster-whisper ──▶ utterance.final
+                 └─ Debounce ──▶ Ollama ──▶ reasoning.delta
+                      └─ ```actions parsen
+                           └─ Executor ──▶ Notizen / Aufgaben
+                                └─ SQLite ──▶ Dashboard</code></pre>
+      </div>
+    </section>
+
+    <section id="roadmap" class="section">
+      <div class="section-head">
+        <span class="eyebrow">Roadmap</span>
+        <h2>Was als Nächstes kommt</h2>
+        <p>
+          Die öffentliche Roadmap ist in sieben Hauptaufgaben geteilt, jede mit
+          eigener Aufgabenliste und Abnahmekriterien in der Doku.
+        </p>
+      </div>
+      <div class="roadmap">
+        {roadmapItems.map((item) => (
+          <a class:list={["roadmap-item", `state-${item.state}`]} href={roadmap}>
+            <span class="roadmap-id">{item.id}</span>
+            <div>
+              <h3>{item.name}</h3>
+              <p>{item.copy}</p>
+            </div>
+            <span class="roadmap-state">{item.state === "shipped" ? "fertig" : "als Nächstes"}</span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="section quickstart" id="quickstart">
+      <div class="split-copy">
+        <span class="eyebrow">Schnellstart</span>
+        <h2>Vom Klon zum Live-Transkript</h2>
+        <p>
+          Node 22+, Python 3.10+ und uv sind die einzigen harten
+          Voraussetzungen. Ollama und faster-whisper sind optional — CTRA startet
+          mit deterministischen Mocks und kennzeichnet sie in der Oberfläche.
+        </p>
+        <ol class="steps">
+          <li><strong>Installieren</strong> mit npm und uv.</li>
+          <li><strong>Starten</strong> mit <code>make dev</code> für API und Dashboard.</li>
+          <li><strong>Sprechen</strong> nach „Zuhören starten“ auf Port 5173.</li>
+          <li><strong>Aufwerten</strong> mit <code>make models</code> für echte Modelle.</li>
+        </ol>
+        <a class="text-link" href={germanDocs}>Vollständige Anleitung →</a>
+      </div>
+      <div class="code-card terminal">
+        <div class="code-head"><span>Terminal</span><span class="code-dots">● ● ●</span></div>
+        <pre><code>{quickstart}</code></pre>
+      </div>
+    </section>
+
+    <section class="local-banner">
+      <div>
+        <span class="eyebrow">Datenschutz ist die Architektur</span>
+        <h2>Wenn das Modell auf deinem Laptop läuft, bleibt das Audio dort.</h2>
+        <p>
+          CTRA ist für Räume gedacht, in denen Audio nicht an einen Anbieter gehen
+          darf: Besprechungen, Praxen, Werkstätten, Studios. Prüfe jede Anfrage,
+          arbeite im Flugzeug oder tausche Engines, ohne den UI-Vertrag zu ändern.
+        </p>
+      </div>
+      <a class="button primary" href={germanDocs}>Deutsche Doku</a>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-brand">
+      <span class="brand-mark small" aria-hidden="true"><span /></span>
+      <div>
+        <strong>CTRA</strong>
+        <span>Gespräch · Transkription · Analyse · Aktionen</span>
+      </div>
+    </div>
+    <nav aria-label="Fußzeile">
+      <a href={germanDocs}>Deutsche Doku</a>
+      <a href={docs}>Docs (EN)</a>
+      <a href={roadmap}>Roadmap</a>
+      <a href={repo} rel="noreferrer">GitHub</a>
+      <a href={`${repo}/blob/main/LICENSE`} rel="noreferrer">MIT-Lizenz</a>
+    </nav>
+    <p class="footer-note">Lokal gebaut. Ausgeliefert mit GitHub Pages.</p>
+  </footer>
+</BaseDe>

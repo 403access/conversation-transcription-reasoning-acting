@@ -59,6 +59,55 @@ def test_stream_produces_transcript_reasoning_and_actions(client: TestClient) ->
     assert len(persisted["artifacts"]) == 2
 
 
+def test_german_session_answers_in_german(client: TestClient) -> None:
+    session = client.post(
+        "/api/sessions",
+        json={
+            "title": "deutsch",
+            "settings": {"auto_reason": False, "asr_language": "de"},
+        },
+    ).json()
+
+    with client.websocket_connect(f"/ws/{session['id']}") as websocket:
+        websocket.receive_json()  # snapshot
+        websocket.receive_json()  # state
+
+        websocket.send_bytes(pcm_tone(1000))
+        websocket.send_bytes(pcm_silence(900))
+
+        utterance = None
+        for _ in range(40):
+            message = websocket.receive_json()
+            if message["type"] == "utterance.final":
+                utterance = message["utterance"]
+                break
+        assert utterance is not None
+        assert utterance["language"] == "de"
+        assert "Erinnere mich" in utterance["text"]
+
+        websocket.send_json({"type": "control.reason"})
+
+        reasoning = None
+        actions = []
+        for _ in range(200):
+            message = websocket.receive_json()
+            if message["type"] == "reasoning.final":
+                reasoning = message["reasoning"]
+            elif message["type"] == "action.executed":
+                actions.append(message)
+            if reasoning is not None and len(actions) >= 2:
+                break
+
+        assert reasoning is not None
+        assert "Unterhaltung bleibt lokal" in reasoning["text"]
+        assert "Kernpunkt" in reasoning["text"] or any(
+            "Kernpunkt" in str(item["action"]["payload"]) for item in actions
+        )
+        payloads = [item["action"]["payload"] for item in actions]
+        assert any("Kernpunkt" in str(payload) for payload in payloads)
+        assert any("Folgeaufgabe" in str(payload) for payload in payloads)
+
+
 def test_settings_update_via_socket(client: TestClient) -> None:
     session = client.post("/api/sessions", json={}).json()
     with client.websocket_connect(f"/ws/{session['id']}") as websocket:

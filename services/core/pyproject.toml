@@ -3,7 +3,7 @@ name = "ctra-core"
 version = "0.1.0"
 description = "Local-first streaming pipeline: microphone audio -> transcript -> reasoning -> actions."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 license = { text = "MIT" }
 dependencies = [
   "fastapi>=0.115",

@@ -15,8 +15,14 @@ class OllamaReasoner:
 
     engine = "ollama"
 
-    def __init__(self, model: str, base_url: str = "http://127.0.0.1:11434") -> None:
+    def __init__(
+        self,
+        model: str,
+        base_url: str = "http://127.0.0.1:11434",
+        num_ctx: int = 4096,
+    ) -> None:
         self.model = model
+        self.num_ctx = num_ctx
         self._client = httpx.AsyncClient(
             base_url=base_url.rstrip("/"),
             timeout=httpx.Timeout(connect=3.0, read=None, write=15.0, pool=5.0),
@@ -27,7 +33,13 @@ class OllamaReasoner:
             "model": self.model,
             "messages": messages,
             "stream": True,
-            "options": {"temperature": 0.3, "num_predict": 320},
+            "options": {
+                "temperature": 0.3,
+                "num_predict": 320,
+                # Keep Ollama's KV cache small. Its default (131k) allocates
+                # ~17 GB for a 3B model; 4096 tokens needs ~2.6 GB.
+                "num_ctx": self.num_ctx,
+            },
         }
         async with self._client.stream("POST", "/api/chat", json=payload) as response:
             response.raise_for_status()

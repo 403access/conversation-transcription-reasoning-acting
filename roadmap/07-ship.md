@@ -73,6 +73,15 @@ author, and publish docs and marketing from `main` automatically.
 - [ ] A one-click "demo with mock engines" path for evaluation.
 - [ ] Measure time-to-first-transcript in manual QA.
 
+### SHIP-8 · German documentation and site — ✅
+
+- [x] German and multilingual setup guide in Docusaurus.
+- [x] German marketing landing page with an EN/DE switch.
+- [x] README, configuration and testing docs reflect German defaults.
+- [x] German end-to-end test documented.
+- [ ] Full docs translation through Docusaurus i18n.
+- [ ] German screenshots/GIF in the quickstart.
+
 ### SHIP-7 · Community — 💭 Exploring
 
 - [ ] Discussion category for engine/GPU reports.

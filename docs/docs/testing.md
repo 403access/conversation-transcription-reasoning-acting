@@ -12,7 +12,7 @@ description: Unit, integration and end-to-end coverage, plus the fake microphone
 | --- | --- | --- |
 | Unit | pytest | Segmenter, action parsing/execution, store |
 | Integration | pytest + TestClient | REST contract, full WebSocket pipeline |
-| End-to-end | Playwright | Real browser, fake microphone, dashboard UI |
+| End-to-end | Playwright | Real browser, fake microphone, English + German UI |
 | Build | CI | Python lint, TypeScript typecheck, three production builds |
 
 ## Python tests
@@ -47,8 +47,8 @@ What happens:
 
 1. `e2e/scripts/make_fixture.py` regenerates a WAV with alternating
    speech-like energy and silence.
-2. Playwright starts the core on `:8787` with mock engines and fast debounce.
-3. Playwright starts the dashboard dev server on `:4173`.
+2. Playwright starts a dedicated core on `:8790` with mock engines and fast debounce.
+3. Playwright builds the dashboard and starts `vite preview` on `:4175`.
 4. Chromium launches with:
 
    ```
@@ -60,6 +60,8 @@ What happens:
 5. The spec clicks **New session**, **Start listening**, and waits for
    transcript, reasoning, action and artifact test ids.
 6. A second spec verifies settings persistence through the REST API.
+7. A German spec switches the UI to German, uses `asr_language: de`, and asserts
+   German mock transcription, reasoning and action payloads.
 
 The fake device loops the WAV, so the segmenter produces a new utterance every
 few seconds without a human in the loop.

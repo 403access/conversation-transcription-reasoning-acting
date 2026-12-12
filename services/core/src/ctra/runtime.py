@@ -83,7 +83,11 @@ class SessionRuntime:
 
     def _build_reasoner(self) -> Reasoner:
         if self.engines.llm_engine == "ollama":
-            return make_reasoner(self.settings.llm_model, self.core_settings.ollama_url)
+            return make_reasoner(
+                self.settings.llm_model,
+                self.core_settings.ollama_url,
+                self.core_settings.llm_num_ctx,
+            )
         return fallback_reasoner()
 
     async def start(self) -> None:
@@ -236,7 +240,9 @@ class SessionRuntime:
     async def _swap_reasoner(self, model: str) -> None:
         old = self.reasoner
         if self.engines.llm_engine == "ollama":
-            self.reasoner = make_reasoner(model, self.core_settings.ollama_url)
+            self.reasoner = make_reasoner(
+                model, self.core_settings.ollama_url, self.core_settings.llm_num_ctx
+            )
             self.engines.llm_model = model
             with _suppress():
                 await old.close()
@@ -362,7 +368,11 @@ class SessionRuntime:
                 f"[{utterance['start_ms'] / 1000:.1f}s] {utterance['text']}"
                 for utterance in utterances
             )
-            user_content = f"Live transcript (oldest first):\n{transcript}\n\n"
+            language = self._response_language(utterances)
+            user_content = (
+                f"Live transcript (oldest first):\n{transcript}\n\n"
+                f"Response language: {language}\n\n"
+            )
             if prompt:
                 user_content += f"Operator question: {prompt}\n\n"
             user_content += "What matters now, and what should happen next?"
@@ -412,6 +422,16 @@ class SessionRuntime:
             )
             for proposed_action in proposed[:4]:
                 await self._execute_action(proposed_action, reasoning_id=record["id"])
+
+    def _response_language(self, utterances: list[dict[str, Any]]) -> str:
+        """Prefer the explicit session language, then what ASR detected."""
+        if self.settings.asr_language:
+            return self.settings.asr_language
+        for utterance in reversed(utterances):
+            language = utterance.get("language")
+            if language:
+                return str(language)
+        return "en"
 
     async def _execute_action(self, proposed: dict[str, Any], *, reasoning_id: str) -> None:
         action_type = str(proposed.get("type", ""))

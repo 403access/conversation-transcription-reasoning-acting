@@ -35,5 +35,8 @@ the documentation at `/roadmap/`. This file is the high-level index.
 - **T-07:** release packaging, first-run checklist, issue templates, security
   policy.
 
+German is supported end-to-end and tracked under T-02 (multilingual STT),
+T-05 (German dashboard) and T-07 (German docs and landing page).
+
 Each sub-roadmap lists tasks with checkboxes and explicit acceptance criteria.
 Checkboxes are only ticked when the behaviour is in `main` and tested.

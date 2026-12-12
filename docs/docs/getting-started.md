@@ -12,7 +12,7 @@ description: Run the core service, the dashboard and the optional local models.
 | --- | --- | --- |
 | Node.js | 22+ | Dashboard, docs, marketing site, Playwright |
 | npm | 10+ | Workspaces at the repository root |
-| Python | 3.10+ | Core service |
+| Python | 3.12+ | Core service (real STT wheels) |
 | [uv](https://docs.astral.sh/uv/) | any recent | Python environment and runner |
 | [Ollama](https://ollama.com) | optional | Real local reasoning |
 | faster-whisper | optional extra | Real local speech-to-text |
@@ -68,12 +68,25 @@ ollama pull llama3.2:3b
 Restart the core. On startup the log line reports what was detected:
 
 ```
-CTRA 0.1.0 ready · asr=faster-whisper/tiny.en · llm=ollama/llama3.2:3b
+CTRA 0.1.0 ready · asr=faster-whisper/base · llm=ollama/llama3.2:3b
 ```
 
 If faster-whisper is installed but the model has not been downloaded yet, the
-first utterance triggers a download and may take noticeably longer. Failures
+first utterance triggers a download and may take noticeably longer. The default
+`base` checkpoint is multilingual and includes German. Failures
 degrade the session to mock ASR and surface the reason in the dashboard.
+
+## German conversations
+
+The default `base` model is multilingual and the language defaults to
+auto-detect. For better German accuracy use `small`:
+
+```bash
+CTRA_ASR_MODEL=small CTRA_ASR_LANGUAGE=de make dev
+```
+
+Choose **Deutsch** per session in the dashboard, and switch the UI language with
+the EN/DE toggle in the sidebar. Details: [German & multilingual](./german.md).
 
 ## Verify the installation
 

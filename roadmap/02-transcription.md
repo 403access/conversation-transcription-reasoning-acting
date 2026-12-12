@@ -68,6 +68,16 @@ latency predictable, and never take the session down when a model fails.
 - [ ] Show speaker colours in the transcript.
 - [ ] Decide whether diarization is per-utterance or session-wide.
 
+### TRA-8 · German and multilingual — ✅
+
+- [x] Default to the multilingual `base` checkpoint instead of `tiny.en`.
+- [x] Per-session language including German and auto-detect.
+- [x] Persist the detected language on every utterance for reasoning.
+- [x] German mock phrases and German mock reasoning for deterministic tests.
+- [x] Warn in the UI when an English-only model is chosen.
+- [ ] Per-language WER fixtures for German (extends TRA-3).
+- [ ] Language-aware punctuation/capitalisation review for German.
+
 ### TRA-7 · Model manager — ⏳ Next
 
 - [ ] `ctra models list|pull|remove` CLI for whisper checkpoints.

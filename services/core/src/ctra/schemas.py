@@ -7,6 +7,9 @@ DEFAULT_SYSTEM_PROMPT = (
     "You see only the recent transcript. Respond in at most 80 words: name what matters now "
     "and what should happen next. Be concrete, never invent facts that are not in the "
     "transcript, and prefer silence over filler.\n\n"
+    "Always reply in the language of the most recent transcript line. A German "
+    "transcript gets a German reply; an English transcript gets an English reply. "
+    "Keep action payloads in the same language as the conversation.\n\n"
     "You may propose actions. When you do, end your reply with a fenced block exactly like:\n"
     "```actions\n"
     '[{"type": "note.add", "payload": {"text": "..."}}]\n'
@@ -19,8 +22,8 @@ DEFAULT_SYSTEM_PROMPT = (
 
 
 class SessionSettings(BaseModel):
-    asr_model: str = Field(default="tiny.en", min_length=1)
-    asr_language: str | None = "en"
+    asr_model: str = Field(default="base", min_length=1)
+    asr_language: str | None = None
     llm_model: str = Field(default="llama3.2:3b", min_length=1)
     auto_reason: bool = True
     reason_debounce_ms: int = Field(default=1500, ge=250, le=15000)

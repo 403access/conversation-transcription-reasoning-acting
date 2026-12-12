@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const CORE = process.env.CTRA_CORE_URL ?? "http://127.0.0.1:8787";
+const CORE = process.env.CTRA_E2E_CORE_URL ?? "http://127.0.0.1:8790";
 
 test("health reports deterministic mock engines", async ({ request }) => {
   const response = await request.get(`${CORE}/api/health`);
@@ -83,5 +83,38 @@ test("session settings round-trip through the socket", async ({ page, request })
     })
     .toBe(3);
 
+  await request.delete(`${CORE}/api/sessions/${session.id}`);
+});
+
+test("German UI and German reasoning end-to-end", async ({ page, request }) => {
+  const created = await request.post(`${CORE}/api/sessions`, {
+    data: {
+      title: "Deutsch testen",
+      settings: { asr_language: "de", auto_reason: true },
+    },
+  });
+  const session = await created.json();
+
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "de"));
+  await page.goto(`/sessions/${session.id}`);
+
+  await expect(page.getByRole("heading", { name: "Deutsch testen" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zuhören starten" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Zuhören starten" }).click();
+  await expect(page.getByRole("button", { name: "Zuhören stoppen" })).toBeVisible();
+
+  const transcript = page.getByTestId("transcript-item").first();
+  await expect(transcript).toBeVisible({ timeout: 25_000 });
+  await expect(transcript).toContainText("Erinnere mich");
+
+  const reasoning = page.getByTestId("reasoning-entry").first();
+  await expect(reasoning).toBeVisible({ timeout: 25_000 });
+  await expect(reasoning).toContainText("Unterhaltung bleibt lokal");
+
+  await expect(page.getByTestId("action-item").first()).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByTestId("artifact-item").first()).toBeVisible({ timeout: 25_000 });
+
+  await page.getByRole("button", { name: "Zuhören stoppen" }).click();
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });

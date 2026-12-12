@@ -22,10 +22,11 @@ make dev-core
 | --- | --- | --- |
 | `CTRA_DATA_DIR` | `./data` | Directory containing `ctra.db` |
 | `CTRA_ASR_ENGINE` | `auto` | `auto`, `faster-whisper` or `mock` |
-| `CTRA_ASR_MODEL` | `tiny.en` | faster-whisper model name or local path |
-| `CTRA_ASR_LANGUAGE` | `en` | ISO language code; `auto` enables detection |
+| `CTRA_ASR_MODEL` | `base` | Multilingual faster-whisper model; use `small` for better German |
+| `CTRA_ASR_LANGUAGE` | `auto` | ISO code (`de`, `en`, …) or `auto` for detection |
 | `CTRA_LLM_ENGINE` | `auto` | `auto`, `ollama` or `mock` |
 | `CTRA_LLM_MODEL` | `llama3.2:3b` | Ollama model tag |
+| `CTRA_LLM_NUM_CTX` | `4096` | Ollama KV-cache window; keeps memory bounded |
 | `CTRA_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama base URL |
 | `CTRA_AUTO_REASON` | `true` | Default auto-reasoning for new sessions |
 | `CTRA_REASON_DEBOUNCE_MS` | `1500` | Quiet window before an automatic pass |
@@ -36,6 +37,22 @@ make dev-core
 | `CTRA_CORS_ORIGINS` | empty | Comma-separated extra origins |
 
 Local dev origins (`localhost` / `127.0.0.1` on any port) are always allowed.
+
+## Language defaults
+
+`base` is a multilingual Whisper checkpoint, so German works out of the box
+with `CTRA_ASR_LANGUAGE=auto`. Pin the language per session in the dashboard, or
+set it globally:
+
+```bash
+export CTRA_ASR_MODEL=small
+export CTRA_ASR_LANGUAGE=de
+```
+
+Reasoning replies follow the session language (or the language detected on the
+latest utterance), and action payloads are written in that language. The
+dashboard itself switches between English and German from the sidebar. See
+[German & multilingual](./german.md) for model recommendations.
 
 ## Engine selection
 

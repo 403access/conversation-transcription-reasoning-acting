@@ -57,7 +57,7 @@ def models(request: Request) -> dict[str, Any]:
     engines = _engines(request)
     return {
         **engines.to_dict(),
-        "asr_models": ["tiny.en", "base.en", "small.en", "medium.en"],
+        "asr_models": ["tiny", "base", "small", "medium", "large-v3", "tiny.en", "base.en"],
         "llm_suggestions": ["llama3.2:3b", "qwen2.5:7b", "gemma3:4b", "phi4-mini"],
         "asr_languages": [None, "en", "de", "fr", "es", "it", "nl", "pl"],
     }

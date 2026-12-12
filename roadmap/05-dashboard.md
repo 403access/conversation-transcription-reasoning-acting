@@ -79,6 +79,16 @@ touching a terminal.
 - [ ] Read-only mode indicator.
 - [ ] Optional "follow the active session" board view.
 
+### DSH-10 · German interface — ✅
+
+- [x] EN/DE dictionaries for every dashboard string.
+- [x] Sidebar language switch persisted in `localStorage`.
+- [x] German date, time and relative-time formatting.
+- [x] Document `lang` attribute updated for accessibility.
+- [x] English-only Whisper model warning in session settings.
+- [x] German default session titles.
+- [ ] Additional locales on the same dictionary structure.
+
 ### DSH-9 · Waveform history — 💭 Exploring
 
 - [ ] Requires deciding whether raw audio is retained (privacy).

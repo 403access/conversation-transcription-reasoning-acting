@@ -85,6 +85,12 @@ async def detect_engines(settings: Settings) -> EngineStatus:
         notes.append(f"Unknown LLM engine '{llm_engine}', using mock reasoning")
         llm_engine = "mock"
 
+    if asr_engine == "faster-whisper" and settings.asr_model.endswith(".en"):
+        notes.append(
+            "The selected Whisper model is English-only; choose tiny/base/small "
+            "for German or other languages."
+        )
+
     asr_model = settings.asr_model if asr_engine == "faster-whisper" else "mock-asr-1"
     llm_model = settings.llm_model if llm_engine == "ollama" else "mock-reasoner-1"
 
@@ -102,8 +108,8 @@ def make_transcriber(model: str) -> Transcriber:
     return FasterWhisperTranscriber(model=model)
 
 
-def make_reasoner(model: str, ollama_url: str) -> Reasoner:
-    return OllamaReasoner(model=model, base_url=ollama_url)
+def make_reasoner(model: str, ollama_url: str, num_ctx: int = 4096) -> Reasoner:
+    return OllamaReasoner(model=model, base_url=ollama_url, num_ctx=num_ctx)
 
 
 def fallback_transcriber() -> Transcriber:

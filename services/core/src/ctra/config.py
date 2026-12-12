@@ -50,10 +50,11 @@ class Settings:
 
     data_dir: Path
     asr_engine: str = "auto"
-    asr_model: str = "tiny.en"
-    asr_language: str | None = "en"
+    asr_model: str = "base"
+    asr_language: str | None = None
     llm_engine: str = "auto"
     llm_model: str = "llama3.2:3b"
+    llm_num_ctx: int = 4096
     ollama_url: str = "http://127.0.0.1:11434"
     cors_origins: tuple[str, ...] = DEFAULT_CORS_ORIGINS
     auto_reason: bool = True
@@ -69,7 +70,7 @@ class Settings:
 
 
 def load_settings() -> Settings:
-    language = _env("CTRA_ASR_LANGUAGE", "en")
+    language = _env("CTRA_ASR_LANGUAGE", "auto")
     if language is not None and language.strip().lower() == "auto":
         language = None
 
@@ -82,10 +83,11 @@ def load_settings() -> Settings:
     return Settings(
         data_dir=Path(_env("CTRA_DATA_DIR", "./data") or "./data").expanduser(),
         asr_engine=(_env("CTRA_ASR_ENGINE", "auto") or "auto").strip().lower(),
-        asr_model=_env("CTRA_ASR_MODEL", "tiny.en") or "tiny.en",
+        asr_model=_env("CTRA_ASR_MODEL", "base") or "base",
         asr_language=language,
         llm_engine=(_env("CTRA_LLM_ENGINE", "auto") or "auto").strip().lower(),
         llm_model=_env("CTRA_LLM_MODEL", "llama3.2:3b") or "llama3.2:3b",
+        llm_num_ctx=_env_int("CTRA_LLM_NUM_CTX", 4096),
         ollama_url=_env("CTRA_OLLAMA_URL", "http://127.0.0.1:11434") or "http://127.0.0.1:11434",
         cors_origins=DEFAULT_CORS_ORIGINS + extra_origins,
         auto_reason=_env_bool("CTRA_AUTO_REASON", True),

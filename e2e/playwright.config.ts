@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
-const coreUrl = "http://127.0.0.1:8787";
+const coreUrl = process.env.CTRA_E2E_CORE_URL ?? "http://127.0.0.1:8790";
+const dashboardUrl = process.env.CTRA_E2E_DASHBOARD_URL ?? "http://127.0.0.1:4175";
 
 export default defineConfig({
   testDir: "./tests",
@@ -17,7 +18,7 @@ export default defineConfig({
     ? [["github"], ["html", { open: "never" }]]
     : [["list"], ["html", { open: "never" }]],
   use: {
-    baseURL: "http://127.0.0.1:4173",
+    baseURL: dashboardUrl,
     trace: "retain-on-failure",
     video: process.env.CI ? "retain-on-failure" : "off",
     launchOptions: {
@@ -37,7 +38,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `uv run uvicorn ctra.main:app --host 127.0.0.1 --port 8787`,
+      command: `uv run uvicorn ctra.main:app --host 127.0.0.1 --port 8790`,
       cwd: path.join(root, "services", "core"),
       url: `${coreUrl}/api/health`,
       reuseExistingServer: !process.env.CI,
@@ -52,11 +53,16 @@ export default defineConfig({
       },
     },
     {
-      command: "npm run dev --workspace @ctra/dashboard -- --port 4173 --strictPort",
+      command:
+        "npm run build --workspace @ctra/dashboard && " +
+        "npm run preview --workspace @ctra/dashboard -- --port 4175 --strictPort",
       cwd: root,
-      url: "http://127.0.0.1:4173",
+      url: dashboardUrl,
       reuseExistingServer: !process.env.CI,
-      timeout: 120_000,
+      timeout: 180_000,
+      env: {
+        CTRA_CORE_URL: coreUrl,
+      },
     },
   ],
 });
