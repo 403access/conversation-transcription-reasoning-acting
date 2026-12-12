@@ -17,6 +17,28 @@ export function ReasoningPanel({
   const { t } = useI18n();
   const endRef = useRef<HTMLDivElement>(null);
   const speechActive = speech.status === "synthesizing" || speech.status === "playing";
+  const speechTiming =
+    speech.latencyMs != null
+      ? speech.latencyMs < 1000
+        ? `${speech.latencyMs} ms`
+        : `${(speech.latencyMs / 1000).toFixed(1)} s`
+      : null;
+  const speechLabel =
+    speech.status === "synthesizing"
+      ? t("common.synthesizing")
+      : speechTiming
+        ? `${t("common.speaking")} · ${speechTiming}`
+        : t("common.speaking");
+  const speechTitle = [
+    speech.text,
+    speechTiming ? t("reasoning.tts", { ms: speech.latencyMs ?? 0 }) : null,
+    speech.durationMs != null
+      ? t("reasoning.audioLength", { seconds: (speech.durationMs / 1000).toFixed(1) })
+      : null,
+    speech.chars != null ? t("reasoning.chars", { count: speech.chars }) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -38,12 +60,12 @@ export function ReasoningPanel({
               data-text={speech.text}
               data-language={speech.language ?? ""}
               data-engine={speech.engine}
-              title={speech.text}
+              data-latency={speech.latencyMs ?? ""}
+              data-duration={speech.durationMs ?? ""}
+              title={speechTitle}
             >
               <span className="speech-dot" />
-              {speech.status === "synthesizing"
-                ? t("common.synthesizing")
-                : t("common.speaking")}
+              {speechLabel}
             </span>
           ) : null}
           {speech.status === "playing" ? (
@@ -71,6 +93,21 @@ export function ReasoningPanel({
           <ol className="reasoning-list">
             {entries.map((entry) => {
               const speaking = speech.trigger === entry.id && speechActive;
+              const tokensPerSecond =
+                entry.completionTokens != null && entry.latency_ms
+                  ? (entry.completionTokens / (entry.latency_ms / 1000)).toFixed(1)
+                  : null;
+              const tokenBreakdown =
+                entry.promptTokens != null || entry.completionTokens != null
+                  ? t("reasoning.tokenBreakdown", {
+                      prompt: entry.promptTokens ?? 0,
+                      completion: entry.completionTokens ?? 0,
+                    })
+                  : undefined;
+              const ttsLatency =
+                speech.trigger === entry.id && speech.latencyMs != null
+                  ? speech.latencyMs
+                  : null;
               return (
                 <li
                   key={entry.id}
@@ -88,6 +125,21 @@ export function ReasoningPanel({
                     ) : (
                       <span className="muted">{t("reasoning.streaming")}</span>
                     )}
+                    {entry.totalTokens != null ? (
+                      <span className="muted" title={tokenBreakdown}>
+                        {t("reasoning.tokens", { count: entry.totalTokens })}
+                      </span>
+                    ) : null}
+                    {tokensPerSecond ? (
+                      <span className="muted">
+                        {t("reasoning.tps", { value: tokensPerSecond })}
+                      </span>
+                    ) : null}
+                    {ttsLatency != null ? (
+                      <span className="muted">
+                        {t("reasoning.tts", { ms: ttsLatency })}
+                      </span>
+                    ) : null}
                     {entry.pendingActions > 0 ? (
                       <span className="muted">
                         {t("reasoning.actions", { count: entry.pendingActions })}

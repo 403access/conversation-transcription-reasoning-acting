@@ -104,6 +104,12 @@ def test_chat_preview_streams_with_mock_engine(client: TestClient) -> None:
     assert events[0]["engine"] == "mock"
     assert "".join(event["text"] for event in events if event["type"] == "delta")
     assert events[-1]["type"] == "done"
+    assert events[-1]["elapsed_ms"] >= 0
+    assert events[-1]["first_token_ms"] is not None
+    usage = events[-1]["usage"]
+    assert usage["prompt_tokens"] > 0
+    assert usage["completion_tokens"] > 0
+    assert usage["total_tokens"] == usage["prompt_tokens"] + usage["completion_tokens"]
 
 
 def test_transcribe_preview_uses_mock_pcm(client: TestClient) -> None:
@@ -118,6 +124,11 @@ def test_transcribe_preview_uses_mock_pcm(client: TestClient) -> None:
     payload = response.json()
     assert payload["engine"] == "mock"
     assert payload["text"]
+    assert payload["audio_ms"] == 1000
+    assert payload["latency_ms"] >= 0
+    assert payload["realtime_factor"] is not None
+    assert payload["words"] >= 1
+    assert payload["chars"] >= payload["words"]
 
 
 def test_transcribe_preview_rejects_invalid_pcm(client: TestClient) -> None:
@@ -139,6 +150,11 @@ def test_speak_preview_returns_wav(client: TestClient) -> None:
     payload = response.json()
     assert payload["engine"] == "mock"
     assert payload["mime"] == "audio/wav"
+    assert payload["latency_ms"] >= 0
+    assert payload["duration_ms"] > 0
+    assert payload["chars"] == len("Hello from the local voice")
+    assert payload["words"] == 5
+    assert payload["realtime_factor"] is not None
     assert base64.b64decode(payload["audio"]).startswith(b"RIFF")
 
 

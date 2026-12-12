@@ -19,6 +19,9 @@ export type ReasoningEntry = {
   engine: string;
   model: string;
   latency_ms: number | null;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  totalTokens: number | null;
   pendingActions: number;
 };
 
@@ -34,6 +37,10 @@ export type SpeechView = {
   language: string | null;
   trigger: string | null;
   durationMs: number | null;
+  latencyMs: number | null;
+  realtimeFactor: number | null;
+  chars: number | null;
+  words: number | null;
   error: string | null;
 };
 
@@ -47,7 +54,25 @@ export const idleSpeech: SpeechView = {
   language: null,
   trigger: null,
   durationMs: null,
+  latencyMs: null,
+  realtimeFactor: null,
+  chars: null,
+  words: null,
   error: null,
+};
+
+export type ActivityKind = "asr" | "reasoning" | "tts" | "action" | "system";
+
+export type ActivityEntry = {
+  id: string;
+  kind: ActivityKind;
+  at: number;
+  status: "running" | "done" | "error";
+  detail: string;
+  latencyMs: number | null;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  totalTokens: number | null;
 };
 
 export type SessionState = {
@@ -65,6 +90,7 @@ export type SessionState = {
   speaking: boolean;
   clients: number;
   speech: SpeechView;
+  activity: ActivityEntry[];
   lastError: string | null;
 };
 
@@ -83,6 +109,7 @@ const initialState: SessionState = {
   speaking: false,
   clients: 0,
   speech: idleSpeech,
+  activity: [],
   lastError: null,
 };
 
@@ -103,8 +130,76 @@ function toEntry(record: ReasoningRecord): ReasoningEntry {
     engine: record.engine,
     model: record.model,
     latency_ms: record.latency_ms,
+    promptTokens: record.prompt_tokens ?? null,
+    completionTokens: record.completion_tokens ?? null,
+    totalTokens: record.total_tokens ?? null,
     pendingActions: 0,
   };
+}
+
+const MAX_ACTIVITY = 60;
+
+function activityAt(iso: string): number {
+  const value = Date.parse(iso);
+  return Number.isFinite(value) ? value : Date.now();
+}
+
+function upsertActivity(
+  activity: ActivityEntry[],
+  entry: ActivityEntry,
+): ActivityEntry[] {
+  return [...activity.filter((item) => item.id !== entry.id), entry].slice(-MAX_ACTIVITY);
+}
+
+function patchActivity(
+  activity: ActivityEntry[],
+  id: string,
+  patch: Partial<ActivityEntry>,
+): ActivityEntry[] {
+  return activity.map((item) => (item.id === id ? { ...item, ...patch } : item));
+}
+
+function snapshotActivity(
+  utterances: Utterance[],
+  reasoning: ReasoningRecord[],
+  actions: ActionRecord[],
+): ActivityEntry[] {
+  const entries: ActivityEntry[] = [
+    ...utterances.map((utterance) => ({
+      id: utterance.id,
+      kind: "asr" as const,
+      at: activityAt(utterance.created_at),
+      status: "done" as const,
+      detail: utterance.text,
+      latencyMs: utterance.latency_ms,
+      promptTokens: null,
+      completionTokens: null,
+      totalTokens: null,
+    })),
+    ...reasoning.map((record) => ({
+      id: record.id,
+      kind: "reasoning" as const,
+      at: activityAt(record.created_at),
+      status: "done" as const,
+      detail: `${record.engine}/${record.model}`,
+      latencyMs: record.latency_ms,
+      promptTokens: record.prompt_tokens ?? null,
+      completionTokens: record.completion_tokens ?? null,
+      totalTokens: record.total_tokens ?? null,
+    })),
+    ...actions.map((action) => ({
+      id: action.id,
+      kind: "action" as const,
+      at: activityAt(action.created_at),
+      status: action.status === "proposed" ? ("running" as const) : ("done" as const),
+      detail: action.type,
+      latencyMs: action.latency_ms ?? null,
+      promptTokens: null,
+      completionTokens: null,
+      totalTokens: null,
+    })),
+  ];
+  return entries.sort((a, b) => a.at - b.at).slice(-MAX_ACTIVITY);
 }
 
 function reducer(state: SessionState, action: Action): SessionState {
@@ -142,6 +237,11 @@ function reducer(state: SessionState, action: Action): SessionState {
         reasoning: event.reasoning.map(toEntry),
         actions: event.actions,
         artifacts: event.artifacts,
+        activity: snapshotActivity(
+          event.utterances,
+          event.reasoning,
+          event.actions,
+        ),
         audio: event.audio ?? state.audio,
         status: event.session.status,
         lastError: null,
@@ -166,7 +266,21 @@ function reducer(state: SessionState, action: Action): SessionState {
     case "audio.progress":
       return { ...state, audio: event.audio };
     case "utterance.final":
-      return { ...state, utterances: [...state.utterances, event.utterance] };
+      return {
+        ...state,
+        utterances: [...state.utterances, event.utterance],
+        activity: upsertActivity(state.activity, {
+          id: event.utterance.id,
+          kind: "asr",
+          at: activityAt(event.utterance.created_at),
+          status: "done",
+          detail: event.utterance.text,
+          latencyMs: event.utterance.latency_ms,
+          promptTokens: null,
+          completionTokens: null,
+          totalTokens: null,
+        }),
+      };
     case "reasoning.start":
       return {
         ...state,
@@ -179,9 +293,23 @@ function reducer(state: SessionState, action: Action): SessionState {
             engine: event.engine,
             model: event.model,
             latency_ms: null,
+            promptTokens: null,
+            completionTokens: null,
+            totalTokens: null,
             pendingActions: 0,
           },
         ],
+        activity: upsertActivity(state.activity, {
+          id: event.id,
+          kind: "reasoning",
+          at: Date.now(),
+          status: "running",
+          detail: `${event.engine}/${event.model}`,
+          latencyMs: null,
+          promptTokens: null,
+          completionTokens: null,
+          totalTokens: null,
+        }),
       };
     case "reasoning.delta":
       return {
@@ -200,15 +328,29 @@ function reducer(state: SessionState, action: Action): SessionState {
                 text: event.reasoning.text,
                 status: "done",
                 latency_ms: event.reasoning.latency_ms,
+                promptTokens: event.reasoning.prompt_tokens ?? null,
+                completionTokens: event.reasoning.completion_tokens ?? null,
+                totalTokens: event.reasoning.total_tokens ?? null,
                 pendingActions: event.pending_actions,
               }
             : entry,
         ),
+        activity: patchActivity(state.activity, event.reasoning.id, {
+          status: "done",
+          latencyMs: event.reasoning.latency_ms,
+          promptTokens: event.reasoning.prompt_tokens ?? null,
+          completionTokens: event.reasoning.completion_tokens ?? null,
+          totalTokens: event.reasoning.total_tokens ?? null,
+        }),
       };
     case "reasoning.failed":
       return {
         ...state,
         reasoning: state.reasoning.filter((entry) => entry.id !== event.id),
+        activity: patchActivity(state.activity, event.id, {
+          status: "error",
+          detail: event.message,
+        }),
         lastError: event.message,
       };
     case "action.proposed":
@@ -217,6 +359,17 @@ function reducer(state: SessionState, action: Action): SessionState {
         actions: state.actions.some((item) => item.id === event.action.id)
           ? state.actions
           : [...state.actions, event.action],
+        activity: upsertActivity(state.activity, {
+          id: event.action.id,
+          kind: "action",
+          at: activityAt(event.action.created_at),
+          status: "running",
+          detail: event.action.type,
+          latencyMs: null,
+          promptTokens: null,
+          completionTokens: null,
+          totalTokens: null,
+        }),
       };
     case "action.executed": {
       const exists = state.actions.some((item) => item.id === event.action.id);
@@ -225,6 +378,11 @@ function reducer(state: SessionState, action: Action): SessionState {
         actions: exists
           ? state.actions.map((item) => (item.id === event.action.id ? event.action : item))
           : [...state.actions, event.action],
+        activity: patchActivity(state.activity, event.action.id, {
+          status: event.action.status === "rejected" ? "error" : "done",
+          latencyMs: event.action.latency_ms ?? null,
+          detail: event.action.type,
+        }),
         artifacts: event.artifact
           ? state.artifacts.some((item) => item.id === event.artifact?.id)
             ? state.artifacts
@@ -283,8 +441,23 @@ function reducer(state: SessionState, action: Action): SessionState {
           language: event.language,
           trigger: event.trigger,
           durationMs: null,
+          latencyMs: null,
+          realtimeFactor: null,
+          chars: event.chars ?? event.text.length,
+          words: event.words ?? event.text.split(/\s+/).filter(Boolean).length,
           error: null,
         },
+        activity: upsertActivity(state.activity, {
+          id: event.id,
+          kind: "tts",
+          at: Date.now(),
+          status: "running",
+          detail: event.voice || event.engine,
+          latencyMs: null,
+          promptTokens: null,
+          completionTokens: null,
+          totalTokens: null,
+        }),
       };
     case "speech.final":
       return {
@@ -299,17 +472,39 @@ function reducer(state: SessionState, action: Action): SessionState {
           language: event.language,
           trigger: event.trigger,
           durationMs: event.duration_ms,
+          latencyMs: event.latency_ms ?? null,
+          realtimeFactor: event.realtime_factor ?? null,
+          chars: event.chars ?? null,
+          words: event.words ?? null,
           error: null,
         },
+        activity: patchActivity(state.activity, event.id, {
+          status: "done",
+          latencyMs: event.latency_ms ?? null,
+          detail: event.voice || event.engine,
+        }),
       };
     case "speech.failed":
       return {
         ...state,
         speech: { ...state.speech, status: "error", error: event.message },
+        activity: patchActivity(state.activity, event.id, {
+          status: "error",
+          detail: event.message,
+        }),
         lastError: event.message,
       };
     case "speech.stopped":
-      return { ...state, speech: { ...state.speech, status: "idle" } };
+      return {
+        ...state,
+        speech: { ...state.speech, status: "idle" },
+        activity: event.id
+          ? patchActivity(state.activity, event.id, {
+              status: "done",
+              detail: `${state.speech.voice || state.speech.engine} · ${event.reason}`,
+            })
+          : state.activity,
+      };
     case "tts.status":
       return {
         ...state,
@@ -331,9 +526,37 @@ function reducer(state: SessionState, action: Action): SessionState {
         lastError: event.degraded ? (event.reason ?? state.lastError) : state.lastError,
       };
     case "warning":
-      return { ...state, lastError: event.message };
+      return {
+        ...state,
+        lastError: event.message,
+        activity: upsertActivity(state.activity, {
+          id: `sys-${Date.now()}-${state.activity.length}`,
+          kind: "system",
+          at: Date.now(),
+          status: "error",
+          detail: event.message,
+          latencyMs: null,
+          promptTokens: null,
+          completionTokens: null,
+          totalTokens: null,
+        }),
+      };
     case "error":
-      return { ...state, lastError: event.message };
+      return {
+        ...state,
+        lastError: event.message,
+        activity: upsertActivity(state.activity, {
+          id: `sys-${Date.now()}-${state.activity.length}`,
+          kind: "system",
+          at: Date.now(),
+          status: "error",
+          detail: event.message,
+          latencyMs: null,
+          promptTokens: null,
+          completionTokens: null,
+          totalTokens: null,
+        }),
+      };
     case "pong":
       return state;
     default:

@@ -12,6 +12,7 @@ import type {
   SessionSettings,
   Snapshot,
   SystemResponse,
+  TokenUsage,
   Utterance,
 } from "./protocol";
 
@@ -68,7 +69,12 @@ export type ChatMessage = {
 export type ChatPreviewEvent =
   | { type: "start"; engine: string; model: string }
   | { type: "delta"; text: string }
-  | { type: "done" }
+  | {
+      type: "done";
+      elapsed_ms: number;
+      first_token_ms: number | null;
+      usage: TokenUsage | null;
+    }
   | { type: "error"; detail: string };
 
 export type TranscribePreviewResult = {
@@ -76,6 +82,11 @@ export type TranscribePreviewResult = {
   language: string | null;
   engine: string;
   model: string;
+  latency_ms: number;
+  audio_ms: number;
+  realtime_factor: number | null;
+  chars: number;
+  words: number;
 };
 
 export type SpeakPreviewResult = {
@@ -84,6 +95,10 @@ export type SpeakPreviewResult = {
   voice: string | null;
   mime: string;
   duration_ms: number;
+  latency_ms: number;
+  realtime_factor: number | null;
+  chars: number;
+  words: number;
   audio: string;
 };
 

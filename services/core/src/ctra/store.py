@@ -43,6 +43,9 @@ CREATE TABLE IF NOT EXISTS reasoning (
   engine TEXT NOT NULL,
   model TEXT NOT NULL,
   latency_ms INTEGER NOT NULL,
+  prompt_tokens INTEGER,
+  completion_tokens INTEGER,
+  total_tokens INTEGER,
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_reasoning_session ON reasoning(session_id, created_at);
@@ -55,6 +58,7 @@ CREATE TABLE IF NOT EXISTS actions (
   payload TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'proposed',
   result TEXT,
+  latency_ms INTEGER,
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_actions_session ON actions(session_id, created_at);
@@ -124,11 +128,24 @@ class Store:
 
     def _migrate(self) -> None:
         """Add columns introduced after the first schema revision."""
-        columns = {
+        utterance_columns = {
             row["name"] for row in self._conn.execute("PRAGMA table_info(utterances)").fetchall()
         }
-        if "speaker" not in columns:
+        if "speaker" not in utterance_columns:
             self._conn.execute("ALTER TABLE utterances ADD COLUMN speaker TEXT")
+
+        reasoning_columns = {
+            row["name"] for row in self._conn.execute("PRAGMA table_info(reasoning)").fetchall()
+        }
+        for column in ("prompt_tokens", "completion_tokens", "total_tokens"):
+            if column not in reasoning_columns:
+                self._conn.execute(f"ALTER TABLE reasoning ADD COLUMN {column} INTEGER")
+
+        action_columns = {
+            row["name"] for row in self._conn.execute("PRAGMA table_info(actions)").fetchall()
+        }
+        if "latency_ms" not in action_columns:
+            self._conn.execute("ALTER TABLE actions ADD COLUMN latency_ms INTEGER")
 
     def close(self) -> None:
         with self._lock:
@@ -275,6 +292,9 @@ class Store:
         trigger: str | None = None,
         prompt: str | None = None,
         reasoning_id: str | None = None,
+        prompt_tokens: int | None = None,
+        completion_tokens: int | None = None,
+        total_tokens: int | None = None,
     ) -> dict[str, Any]:
         row = {
             "id": reasoning_id or new_id("r_"),
@@ -285,12 +305,16 @@ class Store:
             "engine": engine,
             "model": model,
             "latency_ms": latency_ms,
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "total_tokens": total_tokens,
             "created_at": utc_now(),
         }
         with self._lock:
             self._conn.execute(
                 "INSERT INTO reasoning (id, session_id, trigger, prompt, text, engine, model, "
-                "latency_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "latency_ms, prompt_tokens, completion_tokens, total_tokens, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     row["id"],
                     session_id,
@@ -300,6 +324,9 @@ class Store:
                     engine,
                     model,
                     latency_ms,
+                    prompt_tokens,
+                    completion_tokens,
+                    total_tokens,
                     row["created_at"],
                 ),
             )
@@ -335,6 +362,7 @@ class Store:
             "payload": payload,
             "status": "proposed",
             "result": None,
+            "latency_ms": None,
             "created_at": utc_now(),
         }
         with self._lock:
@@ -356,12 +384,22 @@ class Store:
         return row
 
     def update_action(
-        self, action_id: str, status: str, result: dict[str, Any] | None
+        self,
+        action_id: str,
+        status: str,
+        result: dict[str, Any] | None,
+        *,
+        latency_ms: int | None = None,
     ) -> dict[str, Any] | None:
         with self._lock:
             self._conn.execute(
-                "UPDATE actions SET status = ?, result = ? WHERE id = ?",
-                (status, json.dumps(result) if result is not None else None, action_id),
+                "UPDATE actions SET status = ?, result = ?, latency_ms = ? WHERE id = ?",
+                (
+                    status,
+                    json.dumps(result) if result is not None else None,
+                    latency_ms,
+                    action_id,
+                ),
             )
             self._conn.commit()
             row = self._conn.execute("SELECT * FROM actions WHERE id = ?", (action_id,)).fetchone()

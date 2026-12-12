@@ -61,9 +61,16 @@ def test_stream_produces_transcript_reasoning_and_actions(client: TestClient) ->
         assert reasoning is not None
         assert len(stream_ids) == 1, "streaming and stored reasoning ids must match"
         assert reasoning["engine"] == "mock"
+        assert reasoning["latency_ms"] >= 0
+        assert reasoning["prompt_tokens"] > 0
+        assert reasoning["completion_tokens"] > 0
+        assert reasoning["total_tokens"] == (
+            reasoning["prompt_tokens"] + reasoning["completion_tokens"]
+        )
         assert "```" not in reasoning["text"]
         assert {item["action"]["type"] for item in actions} == {"note.add", "task.create"}
         assert all(item["action"]["status"] == "executed" for item in actions)
+        assert all(item["action"]["latency_ms"] is not None for item in actions)
         assert all(item["artifact"] for item in actions)
 
     persisted = client.get(f"/api/sessions/{session['id']}").json()
@@ -166,6 +173,11 @@ def test_auto_speech_speaks_reasoning_as_local_wav(client: TestClient) -> None:
         assert speech["source"] == "auto"
         assert speech["text"] == reasoning["text"]
         assert speech["language"] == "en"
+        assert speech["latency_ms"] >= 0
+        assert speech["duration_ms"] > 0
+        assert speech["chars"] == len(reasoning["text"])
+        assert speech["words"] > 0
+        assert speech["realtime_factor"] is not None
         assert base64.b64decode(speech["audio"]).startswith(b"RIFF")
 
 

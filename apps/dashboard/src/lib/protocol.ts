@@ -221,6 +221,16 @@ export type Utterance = {
   created_at: string;
 };
 
+export type TokenUsage = {
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  total_tokens: number | null;
+  load_ms?: number | null;
+  prompt_eval_ms?: number | null;
+  eval_ms?: number | null;
+  total_ms?: number | null;
+};
+
 export type ReasoningRecord = {
   id: string;
   session_id: string;
@@ -230,6 +240,9 @@ export type ReasoningRecord = {
   engine: string;
   model: string;
   latency_ms: number;
+  prompt_tokens?: number | null;
+  completion_tokens?: number | null;
+  total_tokens?: number | null;
   created_at: string;
 };
 
@@ -241,6 +254,7 @@ export type ActionRecord = {
   payload: Record<string, unknown>;
   status: string;
   result: Record<string, unknown> | string | null;
+  latency_ms?: number | null;
   created_at: string;
 };
 
@@ -372,6 +386,8 @@ export type ServerEvent =
       language: string | null;
       trigger: string | null;
       source: string;
+      chars?: number;
+      words?: number;
     }
   | {
       type: "speech.final";
@@ -383,6 +399,10 @@ export type ServerEvent =
       language: string | null;
       mime: string;
       duration_ms: number;
+      latency_ms?: number;
+      realtime_factor?: number | null;
+      chars?: number;
+      words?: number;
       audio: string;
       trigger: string | null;
       source: string;

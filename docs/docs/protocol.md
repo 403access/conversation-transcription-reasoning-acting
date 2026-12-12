@@ -79,8 +79,11 @@ JSON:
 ```
 
 Events are `start` (effective engine/model), `delta` (text chunk), `done`, or
-`error`. Messages may carry up to four base64 `images` for vision models. When
-the process runs with mock reasoning, the preview uses the deterministic mock
+`error`. The `done` event carries `elapsed_ms`, `first_token_ms` and a `usage`
+object with `prompt_tokens`, `completion_tokens` and `total_tokens` (plus
+Ollama’s `load_ms`, `prompt_eval_ms`, `eval_ms` and `total_ms` when available).
+Messages may carry up to four base64 `images` for vision models. When the
+process runs with mock reasoning, the preview uses the deterministic mock
 reasoner instead.
 
 ### `POST /api/models/transcribe?model=…&language=…`
@@ -89,7 +92,17 @@ Accepts raw mono **int16 PCM at 16 kHz** as the request body, capped at two
 minutes, and returns:
 
 ```json
-{"text": "…", "language": "en", "engine": "faster-whisper", "model": "base"}
+{
+  "text": "…",
+  "language": "en",
+  "engine": "faster-whisper",
+  "model": "base",
+  "latency_ms": 412,
+  "audio_ms": 3000,
+  "realtime_factor": 7.28,
+  "chars": 94,
+  "words": 16
+}
 ```
 
 The browser records through the existing AudioWorklet, so no server-side audio
@@ -104,8 +117,8 @@ Synthesizes a short preview with the configured local TTS engine:
 {"text": "Hello", "voice": "Samantha", "language": "en"}
 ```
 
-Returns base64 WAV audio plus `engine`, `model`, `voice`, `mime` and
-`duration_ms`.
+Returns base64 WAV audio plus `engine`, `model`, `voice`, `mime`,
+`duration_ms`, `latency_ms`, `realtime_factor`, `chars` and `words`.
 
 ### `GET /api/profiles`
 
@@ -371,12 +384,12 @@ Control messages:
 | `utterance.final` | `utterance` (text, start/end ms, language, optional speaker, ASR latency) |
 | `reasoning.start` | `id`, `trigger`, `engine`, `model` |
 | `reasoning.delta` | `id`, `text` chunk |
-| `reasoning.final` | `reasoning` record, `pending_actions` |
+| `reasoning.final` | `reasoning` record (latency, prompt/completion/total tokens), `pending_actions` |
 | `reasoning.failed` | `id`, `message` |
 | `action.proposed` | `action` |
-| `action.executed` | `action`, `artifact` or `null` |
-| `speech.start` | `id`, `text`, `engine`, `model`, `voice`, `language`, `trigger`, `source` |
-| `speech.final` | `id`, `text`, `engine`, `model`, `voice`, `language`, `mime`, `duration_ms`, `audio` (base64), `trigger`, `source` |
+| `action.executed` | `action` (with `latency_ms`), `artifact` or `null` |
+| `speech.start` | `id`, `text`, `engine`, `model`, `voice`, `language`, `trigger`, `source`, `chars`, `words` |
+| `speech.final` | `id`, `text`, `engine`, `model`, `voice`, `language`, `mime`, `duration_ms`, `latency_ms`, `realtime_factor`, `chars`, `words`, `audio` (base64), `trigger`, `source` |
 | `speech.failed` | `id`, `message` |
 | `speech.stopped` | `id`, `reason` |
 | `tts.status` | `engine`, `model`, `voices`, optional `degraded`, `reason` |

@@ -61,6 +61,11 @@ export function ActionsPanel({
                     </span>
                   </div>
                   <p>{actionSummary(action) || "—"}</p>
+                  {action.latency_ms != null ? (
+                    <span className="muted small action-timing">
+                      {t("action.executedIn", { ms: action.latency_ms })}
+                    </span>
+                  ) : null}
                 </div>
               </li>
             ))}

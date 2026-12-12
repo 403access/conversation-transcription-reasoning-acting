@@ -17,6 +17,7 @@
 @import "./styles/components/transcript.css";
 @import "./styles/components/reasoning.css";
 @import "./styles/components/actions.css";
+@import "./styles/components/processing.css";
 @import "./styles/components/recording.css";
 @import "./styles/pages/session.css";
 @import "./styles/pages/settings.css";

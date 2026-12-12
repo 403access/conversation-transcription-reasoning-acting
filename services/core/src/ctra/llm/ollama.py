@@ -8,7 +8,16 @@ from typing import Any
 
 import httpx
 
+from ctra.llm.base import TokenUsage
+
 log = logging.getLogger(__name__)
+
+
+def _ns_to_ms(value: Any) -> int | None:
+    try:
+        return int(int(value) / 1_000_000)
+    except (TypeError, ValueError):
+        return None
 
 
 class OllamaReasoner:
@@ -24,12 +33,14 @@ class OllamaReasoner:
     ) -> None:
         self.model = model
         self.num_ctx = num_ctx
+        self.last_usage: TokenUsage | None = None
         self._client = httpx.AsyncClient(
             base_url=base_url.rstrip("/"),
             timeout=httpx.Timeout(connect=3.0, read=None, write=15.0, pool=5.0),
         )
 
     async def stream_chat(self, messages: list[dict[str, Any]]) -> AsyncIterator[str]:
+        self.last_usage = None
         payload = {
             "model": self.model,
             "messages": messages,
@@ -54,6 +65,27 @@ class OllamaReasoner:
                 if chunk:
                     yield chunk
                 if data.get("done"):
+                    prompt_tokens = data.get("prompt_eval_count")
+                    completion_tokens = data.get("eval_count")
+                    total_tokens = None
+                    if prompt_tokens is not None or completion_tokens is not None:
+                        total_tokens = int(prompt_tokens or 0) + int(completion_tokens or 0)
+                    self.last_usage = TokenUsage(
+                        prompt_tokens=prompt_tokens,
+                        completion_tokens=completion_tokens,
+                        total_tokens=total_tokens,
+                        load_ms=_ns_to_ms(data.get("load_duration")),
+                        prompt_eval_ms=_ns_to_ms(data.get("prompt_eval_duration")),
+                        eval_ms=_ns_to_ms(data.get("eval_duration")),
+                        total_ms=_ns_to_ms(data.get("total_duration")),
+                    )
+                    log.info(
+                        "ollama chat model=%s prompt_tokens=%s completion_tokens=%s total_ms=%s",
+                        self.model,
+                        prompt_tokens,
+                        completion_tokens,
+                        self.last_usage.total_ms,
+                    )
                     break
 
     async def close(self) -> None:

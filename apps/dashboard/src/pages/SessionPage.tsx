@@ -4,6 +4,7 @@ import { ActionsPanel } from "../components/ActionsPanel";
 import { ConnectionDot, EngineBadge, StatusBadge } from "../components/Badges";
 import { ConversationCanvas } from "../components/ConversationCanvas";
 import { Icon } from "../components/Icon";
+import { ProcessingLog } from "../components/ProcessingLog";
 import { ReasoningPanel } from "../components/ReasoningPanel";
 import { RecordingPanel } from "../components/RecordingPanel";
 import { SettingsPanel } from "../components/SettingsPanel";
@@ -412,6 +413,7 @@ export function SessionPage() {
                 onStop={stopSpeech}
               />
               <ActionsPanel actions={state.actions} artifacts={state.artifacts} />
+              <ProcessingLog activity={state.activity} />
             </div>
           </div>
         </div>

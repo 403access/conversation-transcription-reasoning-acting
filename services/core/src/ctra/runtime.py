@@ -482,6 +482,9 @@ class SessionRuntime:
         voice = voice or self.settings.tts_voice
         self._speech_current_id = speech_id
         self._speech_state = "synthesizing"
+        chars = len(clean)
+        words = len(clean.split())
+        started = time.perf_counter()
 
         await self.broadcast(
             {
@@ -494,6 +497,8 @@ class SessionRuntime:
                 "language": language,
                 "trigger": trigger,
                 "source": source,
+                "chars": chars,
+                "words": words,
             }
         )
 
@@ -517,6 +522,25 @@ class SessionRuntime:
         if generation != self._speech_generation:
             return
 
+        latency_ms = int((time.perf_counter() - started) * 1000)
+        realtime = (
+            round(speech.duration_ms / latency_ms, 2)
+            if latency_ms and speech.duration_ms
+            else None
+        )
+        log.info(
+            "tts session=%s engine=%s model=%s voice=%s latency=%dms audio=%dms "
+            "realtime=%s chars=%d words=%d",
+            self.session_id,
+            speech.engine,
+            speech.model,
+            speech.voice,
+            latency_ms,
+            speech.duration_ms,
+            f"{realtime:.2f}x" if realtime else "n/a",
+            chars,
+            words,
+        )
         self._speech_state = "playing"
         await self.broadcast(
             {
@@ -529,6 +553,10 @@ class SessionRuntime:
                 "language": language,
                 "mime": speech.mime,
                 "duration_ms": speech.duration_ms,
+                "latency_ms": latency_ms,
+                "realtime_factor": realtime,
+                "chars": chars,
+                "words": words,
                 "audio": base64.b64encode(speech.audio).decode("ascii"),
                 "trigger": trigger,
                 "source": source,
@@ -609,6 +637,17 @@ class SessionRuntime:
             text = result.text.strip()
             if not text:
                 continue
+            audio_ms = segment.duration_ms
+            realtime = (audio_ms / elapsed_ms) if elapsed_ms else None
+            log.info(
+                "asr session=%s engine=%s latency=%dms audio=%dms realtime=%s chars=%d",
+                self.session_id,
+                self.transcriber.engine,
+                elapsed_ms,
+                audio_ms,
+                f"{realtime:.2f}x" if realtime else "n/a",
+                len(text),
+            )
             try:
                 utterance = self.store.add_utterance(
                     self.session_id,
@@ -696,8 +735,11 @@ class SessionRuntime:
             ]
 
             chunks: list[str] = []
+            first_token_ms: int | None = None
             try:
                 async for delta in self.reasoner.stream_chat(messages):
+                    if first_token_ms is None:
+                        first_token_ms = int((time.perf_counter() - started) * 1000)
                     chunks.append(delta)
                     await self.broadcast(
                         {"type": "reasoning.delta", "id": reasoning_id, "text": delta}
@@ -717,6 +759,28 @@ class SessionRuntime:
             text, proposed = split_actions(raw)
             text = text or "(action only)"
             latency_ms = int((time.perf_counter() - started) * 1000)
+            usage = getattr(self.reasoner, "last_usage", None)
+            prompt_tokens = usage.prompt_tokens if usage else None
+            completion_tokens = usage.completion_tokens if usage else None
+            total_tokens = usage.total_tokens if usage else None
+            tokens_per_second = (
+                round(completion_tokens / (latency_ms / 1000), 1)
+                if completion_tokens and latency_ms
+                else None
+            )
+            log.info(
+                "reasoning session=%s engine=%s model=%s latency=%dms first_token=%sms "
+                "prompt_tokens=%s completion_tokens=%s total_tokens=%s tok/s=%s",
+                self.session_id,
+                self.reasoner.engine,
+                self.reasoner.model,
+                latency_ms,
+                first_token_ms,
+                prompt_tokens,
+                completion_tokens,
+                total_tokens,
+                tokens_per_second,
+            )
             try:
                 record = self.store.add_reasoning(
                     self.session_id,
@@ -727,6 +791,9 @@ class SessionRuntime:
                     trigger=trigger,
                     prompt=prompt,
                     reasoning_id=reasoning_id,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
+                    total_tokens=total_tokens,
                 )
             except sqlite3.IntegrityError:
                 log.info(
@@ -766,8 +833,19 @@ class SessionRuntime:
         )
         await self.broadcast({"type": "action.proposed", "action": action})
 
+        started = time.perf_counter()
         result = self.executor.execute(self.session_id, action["id"], action_type, payload)
-        updated = self.store.update_action(action["id"], result.status, result.result)
+        latency_ms = int((time.perf_counter() - started) * 1000)
+        updated = self.store.update_action(
+            action["id"], result.status, result.result, latency_ms=latency_ms
+        )
+        log.info(
+            "action session=%s type=%s status=%s latency=%dms",
+            self.session_id,
+            action_type,
+            result.status,
+            latency_ms,
+        )
         await self.broadcast(
             {
                 "type": "action.executed",

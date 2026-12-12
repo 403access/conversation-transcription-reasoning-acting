@@ -6,7 +6,16 @@ import re
 from collections.abc import AsyncIterator
 from typing import Any
 
+from ctra.llm.base import TokenUsage
+
 RESPONSE_LANGUAGE = re.compile(r"Response language:\s*([a-z]{2}(?:-[a-z]{2})?)", re.IGNORECASE)
+
+
+def _estimate_tokens(text: str) -> int:
+    """Cheap tokenizer approximation for the mock engine."""
+    if not text:
+        return 0
+    return max(1, (len(text) + 3) // 4)
 
 
 class MockReasoner:
@@ -21,7 +30,11 @@ class MockReasoner:
     engine = "mock"
     model = "mock-reasoner-1"
 
+    def __init__(self) -> None:
+        self.last_usage: TokenUsage | None = None
+
     async def stream_chat(self, messages: list[dict[str, Any]]) -> AsyncIterator[str]:
+        self.last_usage = None
         transcript = ""
         for message in reversed(messages):
             if message.get("role") == "user":
@@ -80,6 +93,16 @@ class MockReasoner:
             yield token
         await asyncio.sleep(0.004)
         yield "\n\n" + block
+
+        prompt_text = "".join(str(message.get("content", "")) for message in messages)
+        completion_text = response + "\n\n" + block
+        prompt_tokens = _estimate_tokens(prompt_text)
+        completion_tokens = _estimate_tokens(completion_text)
+        self.last_usage = TokenUsage(
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=prompt_tokens + completion_tokens,
+        )
 
     async def close(self) -> None:
         return None

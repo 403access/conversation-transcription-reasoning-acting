@@ -80,23 +80,33 @@ export function TranscriptPanel({
           )
         ) : (
           <ol className="transcript-list">
-            {utterances.map((utterance) => (
-              <li key={utterance.id} className="transcript-line" data-testid="transcript-item">
-                <span className="transcript-time">{formatClock(utterance.start_ms)}</span>
-                <div className="transcript-copy">
-                  <p>{utterance.text}</p>
-                  <div className="transcript-meta">
-                    <span>
-                      {t("transcript.audio", {
-                        seconds: ((utterance.end_ms - utterance.start_ms) / 1000).toFixed(1),
-                      })}
-                    </span>
-                    <span>{t("transcript.asr", { ms: utterance.latency_ms })}</span>
-                    {utterance.language ? <span>{utterance.language}</span> : null}
+            {utterances.map((utterance) => {
+              const audioMs = Math.max(0, utterance.end_ms - utterance.start_ms);
+              const realtime =
+                utterance.latency_ms > 0 ? (audioMs / utterance.latency_ms).toFixed(1) : null;
+              const words = utterance.text.split(/\s+/).filter(Boolean).length;
+              return (
+                <li key={utterance.id} className="transcript-line" data-testid="transcript-item">
+                  <span className="transcript-time">{formatClock(utterance.start_ms)}</span>
+                  <div className="transcript-copy">
+                    <p>{utterance.text}</p>
+                    <div className="transcript-meta">
+                      <span>
+                        {t("transcript.audio", {
+                          seconds: (audioMs / 1000).toFixed(1),
+                        })}
+                      </span>
+                      <span>{t("transcript.asr", { ms: utterance.latency_ms })}</span>
+                      {realtime ? (
+                        <span>{t("transcript.realtime", { factor: realtime })}</span>
+                      ) : null}
+                      <span>{t("transcript.words", { count: words })}</span>
+                      {utterance.language ? <span>{utterance.language}</span> : null}
+                    </div>
                   </div>
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ol>
         )}
         <div ref={endRef} />

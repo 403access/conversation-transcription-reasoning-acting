@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import time
 from datetime import datetime
 from typing import Any
 
@@ -260,14 +261,29 @@ async def chat_preview(request: Request, payload: ModelChatRequest) -> Streaming
             if use_ollama
             else fallback_reasoner()
         )
+        started = time.perf_counter()
+        first_token_ms: int | None = None
         try:
             yield (
                 json.dumps({"type": "start", "engine": reasoner.engine, "model": reasoner.model})
                 + "\n"
             )
             async for chunk in reasoner.stream_chat(messages):
+                if first_token_ms is None:
+                    first_token_ms = int((time.perf_counter() - started) * 1000)
                 yield json.dumps({"type": "delta", "text": chunk}) + "\n"
-            yield json.dumps({"type": "done"}) + "\n"
+            usage = getattr(reasoner, "last_usage", None)
+            yield (
+                json.dumps(
+                    {
+                        "type": "done",
+                        "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                        "first_token_ms": first_token_ms,
+                        "usage": usage.to_dict() if usage else None,
+                    }
+                )
+                + "\n"
+            )
         except Exception as exc:  # noqa: BLE001 - surfaced to the dashboard
             detail = str(exc) or exc.__class__.__name__
             yield json.dumps({"type": "error", "detail": detail}) + "\n"
@@ -308,6 +324,7 @@ async def transcribe_preview(
         transcriber = _preview_transcriber(request, model)
     else:
         transcriber = MockTranscriber()
+    started = time.perf_counter()
     try:
         transcript = await transcriber.transcribe(pcm, 16_000, language or None)
     except Exception as exc:  # noqa: BLE001 - surfaced to the dashboard
@@ -316,11 +333,18 @@ async def transcribe_preview(
         if isinstance(transcriber, MockTranscriber):
             await transcriber.close()
 
+    latency_ms = int((time.perf_counter() - started) * 1000)
+    audio_ms = int(len(pcm) * 1000 / 16_000)
     return {
         "text": transcript.text,
         "language": transcript.language,
         "engine": transcriber.engine,
         "model": transcriber.model,
+        "latency_ms": latency_ms,
+        "audio_ms": audio_ms,
+        "realtime_factor": round(audio_ms / latency_ms, 2) if latency_ms else None,
+        "chars": len(transcript.text),
+        "words": len(transcript.text.split()),
     }
 
 
@@ -329,6 +353,7 @@ async def speak_preview(request: Request, payload: SpeakPreviewRequest) -> dict[
     """Synthesize a short sample with the configured local TTS engine."""
     engines = _engines(request)
     synthesizer = make_speech_synthesizer(engines.tts_engine, engines.tts_voices)
+    started = time.perf_counter()
     try:
         speech = await synthesizer.synthesize(
             payload.text, language=payload.language, voice=payload.voice
@@ -338,12 +363,19 @@ async def speak_preview(request: Request, payload: SpeakPreviewRequest) -> dict[
     finally:
         await synthesizer.close()
 
+    latency_ms = int((time.perf_counter() - started) * 1000)
     return {
         "engine": speech.engine,
         "model": speech.model,
         "voice": speech.voice,
         "mime": speech.mime,
         "duration_ms": speech.duration_ms,
+        "latency_ms": latency_ms,
+        "realtime_factor": (
+            round(speech.duration_ms / latency_ms, 2) if latency_ms and speech.duration_ms else None
+        ),
+        "chars": len(payload.text),
+        "words": len(payload.text.split()),
         "audio": base64.b64encode(speech.audio).decode("ascii"),
     }
 
@@ -711,14 +743,28 @@ def export_session(request: Request, session_id: str) -> PlainTextResponse:
         for utterance in utterances:
             speaker = utterance.get("speaker")
             prefix = f" **{speaker}**" if speaker else ""
-            lines.append(f"- **{utterance['start_ms'] / 1000:6.1f}s**{prefix} {utterance['text']}")
+            latency = utterance.get("latency_ms")
+            timing = f" _(asr {latency} ms)_" if latency is not None else ""
+            lines.append(
+                f"- **{utterance['start_ms'] / 1000:6.1f}s**{prefix} {utterance['text']}{timing}"
+            )
     else:
         lines.append("_No utterances._")
     lines += ["", "## Reasoning", ""]
     reasoning = snapshot["reasoning"]
     if reasoning:
         for item in reasoning:
-            lines.append(f"### {item['created_at']} · {item['engine']}/{item['model']}")
+            metrics = [f"{item['latency_ms']} ms"]
+            if item.get("total_tokens") is not None:
+                metrics.append(
+                    f"{item['total_tokens']} tokens "
+                    f"({item.get('prompt_tokens') or 0} in / "
+                    f"{item.get('completion_tokens') or 0} out)"
+                )
+            lines.append(
+                f"### {item['created_at']} · {item['engine']}/{item['model']} · "
+                + " · ".join(metrics)
+            )
             lines.append("")
             lines.append(item["text"])
             lines.append("")

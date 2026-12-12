@@ -22,7 +22,15 @@ type Props = {
   onClose: () => void;
 };
 
-type UiMessage = ChatMessage & { previews?: string[] };
+type ChatStats = {
+  elapsedMs: number;
+  firstTokenMs: number | null;
+  totalTokens: number | null;
+  promptTokens: number | null;
+  completionTokens: number | null;
+};
+
+type UiMessage = ChatMessage & { previews?: string[]; stats?: ChatStats };
 
 function useRecorder() {
   const micRef = useRef<MicStream | null>(null);
@@ -220,6 +228,23 @@ function ChatPreview({
               copy[copy.length - 1] = { ...last, content: last.content + event.text };
               return copy;
             });
+          } else if (event.type === "done") {
+            setMessages((current) => {
+              const copy = [...current];
+              const last = copy[copy.length - 1];
+              if (!last || last.role !== "assistant") return current;
+              copy[copy.length - 1] = {
+                ...last,
+                stats: {
+                  elapsedMs: event.elapsed_ms,
+                  firstTokenMs: event.first_token_ms,
+                  totalTokens: event.usage?.total_tokens ?? null,
+                  promptTokens: event.usage?.prompt_tokens ?? null,
+                  completionTokens: event.usage?.completion_tokens ?? null,
+                },
+              };
+              return copy;
+            });
           }
         },
         controller.signal,
@@ -273,6 +298,40 @@ function ChatPreview({
                     ? t("models.preview.thinking")
                     : "")}
               </p>
+              {message.stats ? (
+                <span className="preview-stats">
+                  <span>
+                    {t("models.preview.elapsed", {
+                      seconds: (message.stats.elapsedMs / 1000).toFixed(2),
+                    })}
+                  </span>
+                  {message.stats.totalTokens != null ? (
+                    <span
+                      title={t("reasoning.tokenBreakdown", {
+                        prompt: message.stats.promptTokens ?? 0,
+                        completion: message.stats.completionTokens ?? 0,
+                      })}
+                    >
+                      {t("models.preview.tokens", { count: message.stats.totalTokens })}
+                    </span>
+                  ) : null}
+                  {message.stats.completionTokens != null && message.stats.elapsedMs > 0 ? (
+                    <span>
+                      {t("models.preview.tps", {
+                        value: (
+                          message.stats.completionTokens /
+                          (message.stats.elapsedMs / 1000)
+                        ).toFixed(1),
+                      })}
+                    </span>
+                  ) : null}
+                  {message.stats.firstTokenMs != null ? (
+                    <span>
+                      {t("models.preview.firstToken", { ms: message.stats.firstTokenMs })}
+                    </span>
+                  ) : null}
+                </span>
+              ) : null}
             </div>
           ))
         )}
@@ -445,6 +504,23 @@ function TranscribePreview({
           {result.language ? (
             <span className="muted small">{result.language.toUpperCase()}</span>
           ) : null}
+          <span className="preview-stats">
+            <span>
+              {t("models.preview.audioLength", {
+                seconds: (result.audio_ms / 1000).toFixed(1),
+              })}
+            </span>
+            <span>{t("models.preview.asrLatency", { ms: result.latency_ms })}</span>
+            {result.realtime_factor != null ? (
+              <span>
+                {t("models.preview.realtime", {
+                  factor: result.realtime_factor.toFixed(1),
+                })}
+              </span>
+            ) : null}
+            <span>{t("models.preview.words", { count: result.words })}</span>
+            <span>{t("models.preview.chars", { count: result.chars })}</span>
+          </span>
         </div>
       ) : null}
     </div>
@@ -530,9 +606,23 @@ function SpeakPreview({
       </div>
       {error ? <p className="preview-error">{error}</p> : null}
       {result ? (
-        <p className="muted small">
-          {result.voice ? `${result.voice} · ` : ""}
-          {(result.duration_ms / 1000).toFixed(1)} s
+        <p className="preview-stats">
+          {result.voice ? <span>{result.voice}</span> : null}
+          <span>
+            {t("models.preview.audioLength", {
+              seconds: (result.duration_ms / 1000).toFixed(1),
+            })}
+          </span>
+          <span>{t("models.preview.ttsLatency", { ms: result.latency_ms })}</span>
+          {result.realtime_factor != null ? (
+            <span>
+              {t("models.preview.realtime", {
+                factor: result.realtime_factor.toFixed(1),
+              })}
+            </span>
+          ) : null}
+          <span>{t("models.preview.words", { count: result.words })}</span>
+          <span>{t("models.preview.chars", { count: result.chars })}</span>
         </p>
       ) : null}
     </div>
