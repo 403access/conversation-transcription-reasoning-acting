@@ -75,9 +75,50 @@ Returns the curated pipeline profiles and the current default:
 
 `available` and `missing` are evaluated against the current process. Starting an
 unavailable profile is allowed; the session degrades per engine and reports the
-effective stack in `session.state`.
+effective stack in `session.state`. Custom profiles carry `"custom": true` and a
+compact `resources` estimate.
 
-See [Pipeline profiles](./profiles.md) for the catalog and pipeline modes.
+### `POST /api/profiles`
+
+Create a local profile. The body accepts `id`, `name`, optional
+`tagline`/`description`, `pipeline`, the engine and model fields, and the
+pipeline tuning fields. Returns `201` with the profile payload; a reserved or
+duplicate id returns `409`, invalid fields return `422`.
+
+### `DELETE /api/profiles/{id}`
+
+Deletes a custom profile (`204`). Built-in profiles return `409`; unknown ids
+return `404`. Sessions keep the settings they were created with.
+
+### `GET /api/system`
+
+Detects the host and returns the model catalog used by the resource planner:
+
+```json
+{
+  "system": {
+    "platform": "Darwin",
+    "machine": "arm64",
+    "cpu": { "name": "Apple M3", "count": 8 },
+    "memory": { "total": 25769803776, "available": 9773334528 },
+    "disk": { "path": "./data", "total": 994662584320, "free": 18155802624 },
+    "gpu": { "name": "Apple M3", "backend": "metal", "memory": 25769803776, "unified": true }
+  },
+  "catalog": { "asr_models": [], "llm_models": [], "asr_languages": [], "tts_engines": [] },
+  "defaults": { "asr_engine": "auto", "asr_model": "base", "llm_engine": "auto", "llm_model": "llama3.2:3b", "num_ctx": 4096, "tts_engine": "auto" },
+  "effective": { "asr_engine": "mock", "llm_engine": "mock", "ollama_models": [] }
+}
+```
+
+### `POST /api/resources/estimate`
+
+Accepts `asr_engine`, `asr_model`, `llm_engine`, `llm_model`,
+`reasoning_enabled`, `num_ctx` and `tts_engine`, and returns the same `system`
+object plus an `estimate` with required RAM and disk, per-component
+breakdown, a `comfortable`/`tight`/`insufficient` verdict and machine warnings.
+
+See [Pipeline profiles](./profiles.md) for the catalog, custom profiles and the
+resource planner.
 
 ### `GET /api/sessions`
 

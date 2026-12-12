@@ -95,8 +95,6 @@ LLM_FOOTPRINTS: dict[str, LlmFootprint] = {
     "mistral:7b": _llm(7.2, 4.4, 4.6, 0.25),
 }
 
-LLM_SUGGESTIONS = ("llama3.2:3b", "qwen2.5:7b", "gemma3:4b", "gemma3:12b", "phi4-mini")
-
 _PARAM_RE = re.compile(r"(\d+(?:\.\d+)?)\s*b(?:$|[:_-])", re.IGNORECASE)
 _PAGE_RE = re.compile(r"page size of (\d+) bytes")
 
@@ -494,7 +492,7 @@ def estimate_stack(
             "needed_now": disk_needed,
             "free": disk_free,
             "headroom": (disk_free - disk_needed) if disk_free is not None else None,
-            "ratio": _ratio(disk_needed, disk_free),
+            "ratio": _ratio(disk_download, disk_free),
         },
         "cpu": {
             "required_cores": cores_required,

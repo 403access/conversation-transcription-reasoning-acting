@@ -68,6 +68,9 @@ class Profile:
         pipeline = data.get("pipeline", "realtime")
         if pipeline not in {"realtime", "digest", "assist", "capture"}:
             raise ValueError(f"unknown pipeline mode: {pipeline}")
+        reason_every = max(1, min(10, int(data.get("reason_every", 1))))
+        debounce = max(250, min(15000, int(data.get("reason_debounce_ms", 1500))))
+        context = max(1, min(50, int(data.get("context_utterances", 8))))
         return cls(
             id=str(data["id"]),
             name=str(data["name"]),
@@ -84,9 +87,9 @@ class Profile:
             llm_model=str(data.get("llm_model", "llama3.2:3b")),
             reasoning_enabled=bool(data.get("reasoning_enabled", True)),
             auto_reason=bool(data.get("auto_reason", True)),
-            reason_every=int(data.get("reason_every", 1)),
-            reason_debounce_ms=int(data.get("reason_debounce_ms", 1500)),
-            context_utterances=int(data.get("context_utterances", 8)),
+            reason_every=reason_every,
+            reason_debounce_ms=debounce,
+            context_utterances=context,
             tags=tuple(str(tag) for tag in data.get("tags", ())),
             requirements=tuple(str(item) for item in data.get("requirements", ())),
             custom=True,

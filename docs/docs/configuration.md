@@ -21,7 +21,7 @@ make dev-core
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `CTRA_PROFILE` | `balanced` | Default pipeline profile for new sessions |
-| `CTRA_DATA_DIR` | `./data` | Directory containing `ctra.db` |
+| `CTRA_DATA_DIR` | `./data` | Directory for `ctra.db` and custom profiles (`profiles.json`) |
 | `CTRA_ASR_ENGINE` | `auto` | `auto`, `faster-whisper` or `mock` |
 | `CTRA_ASR_MODEL` | `base` | Multilingual faster-whisper model; use `small` for better German |
 | `CTRA_ASR_LANGUAGE` | `auto` | ISO code (`de`, `en`, …) or `auto` for detection |
@@ -131,6 +131,10 @@ SQLite lives at `$CTRA_DATA_DIR/ctra.db` with WAL enabled. Tables:
 Deleting a session cascades to all child rows. There is no migration framework
 yet; the schema is created with `CREATE TABLE IF NOT EXISTS` and is considered
 pre-1.0.
+
+Custom profiles created in the dashboard are stored separately in
+`$CTRA_DATA_DIR/profiles.json`; the file is optional and is read on startup. It
+is not part of the SQLite schema and can be backed up or edited as plain JSON.
 
 ## Deployment notes
 

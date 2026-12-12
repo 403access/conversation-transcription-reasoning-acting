@@ -92,6 +92,7 @@ export function ResourcesPage() {
         if (cancelled) return;
         setEstimate(response.estimate);
         setLiveSystem(response.system);
+        setError(null);
       })
       .catch((err: unknown) => {
         if (!cancelled) {
@@ -132,7 +133,9 @@ export function ResourcesPage() {
   );
 
   const update = (patch: Partial<FormState>) => {
-    setForm((current) => (current ? { ...current, ...patch } : current));
+    setForm((current) =>
+      current ? { ...current, ...patch, preset: patch.preset ?? "" } : current,
+    );
   };
 
   const choosePreset = (id: string) => {
