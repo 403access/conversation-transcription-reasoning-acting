@@ -23,6 +23,7 @@ export type IconName =
   | "volumeOff"
   | "play"
   | "layers"
+  | "chip"
   | "close";
 
 const paths: Record<IconName, ReactNode> = {
@@ -143,6 +144,12 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M12 3l9 5-9 5-9-5z" />
       <path d="M3 12l9 5 9-5" />
       <path d="M3 16l9 5 9-5" />
+    </>
+  ),
+  chip: (
+    <>
+      <rect x="6" y="6" width="12" height="12" rx="2" />
+      <path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" />
     </>
   ),
   close: <path d="M6 6l12 12M18 6L6 18" />,

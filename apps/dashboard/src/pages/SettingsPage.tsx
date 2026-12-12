@@ -48,10 +48,16 @@ export function SettingsPage() {
           <h1>{t("runtime.title")}</h1>
           <p className="lede">{t("runtime.lede")}</p>
         </div>
-        <Link className="button ghost" to="/profiles">
-          <Icon name="layers" />
-          {t("nav.profiles")}
-        </Link>
+        <div className="page-actions">
+          <Link className="button ghost" to="/models">
+            <Icon name="chip" />
+            {t("nav.models")}
+          </Link>
+          <Link className="button ghost" to="/profiles">
+            <Icon name="layers" />
+            {t("nav.profiles")}
+          </Link>
+        </div>
       </header>
 
       {error ? (

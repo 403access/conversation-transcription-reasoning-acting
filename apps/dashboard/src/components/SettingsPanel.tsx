@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { api } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import type { Engines, SessionSettings } from "../lib/protocol";
 import { EngineBadge } from "./Badges";
@@ -29,7 +30,28 @@ export function SettingsPanel({
 }) {
   const { t } = useI18n();
   const [draft, setDraft] = useState<SessionSettings>(settings);
+  const [suggestedModels, setSuggestedModels] = useState<string[]>([]);
   useEffect(() => setDraft(settings), [settings]);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .models()
+      .then((data) => {
+        if (alive) setSuggestedModels(data.llm_suggestions);
+      })
+      .catch(() => {
+        /* the runtime still works with whatever Ollama reports */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const installedModels = Array.from(new Set(engines?.ollama_models ?? []));
+  const otherModels = Array.from(
+    new Set([settings.llm_model, draft.llm_model, ...suggestedModels].filter(Boolean)),
+  ).filter((model) => !installedModels.includes(model));
 
   const update = <K extends keyof SessionSettings>(key: K, value: SessionSettings[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));
@@ -62,17 +84,29 @@ export function SettingsPanel({
       >
         <label className="field">
           <span>{t("settings.reasoningModel")}</span>
-          <input
+          <select
             value={draft.llm_model}
             onChange={(event) => update("llm_model", event.target.value)}
-            list="llm-models"
-            spellCheck={false}
-          />
-          <datalist id="llm-models">
-            {(engines?.ollama_models ?? []).map((model) => (
-              <option key={model} value={model} />
-            ))}
-          </datalist>
+          >
+            {installedModels.length ? (
+              <optgroup label={t("models.installed")}>
+                {installedModels.map((model) => (
+                  <option key={model} value={model}>
+                    {model}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+            {otherModels.length ? (
+              <optgroup label={t("models.suggested")}>
+                {otherModels.map((model) => (
+                  <option key={model} value={model}>
+                    {model}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+          </select>
           <em>{t("settings.modelHint")}</em>
         </label>
 

@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { App } from "./App";
 import { I18nProvider } from "./lib/i18n";
 import { FlowPage } from "./pages/FlowPage";
+import { ModelsPage } from "./pages/ModelsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { ProfilesPage } from "./pages/ProfilesPage";
 import { SessionPage } from "./pages/SessionPage";
@@ -19,6 +20,7 @@ createRoot(document.getElementById("root")!).render(
           <Route element={<App />}>
             <Route index element={<SessionsPage />} />
             <Route path="profiles" element={<ProfilesPage />} />
+            <Route path="models" element={<ModelsPage />} />
             <Route path="sessions/:sessionId" element={<SessionPage />} />
             <Route path="flow" element={<FlowPage />} />
             <Route path="settings" element={<SettingsPage />} />
