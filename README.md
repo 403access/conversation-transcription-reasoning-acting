@@ -10,6 +10,7 @@ inference and state stay on your machine.
 - **Local reasoning** through Ollama, streamed token by token.
 - **German and multilingual** — multilingual Whisper by default, language-locked
   reasoning, German action payloads and a complete EN/DE dashboard.
+- **Pipeline profiles** — swap model stacks and reasoning cadences per scenario.
 - **Validated actions** — notes and tasks written to SQLite, never shell access.
 - **Live dashboard** for sessions, transcripts, reasoning traces and artifacts.
 - **End-to-end tests** driven by a fake microphone in Playwright.
@@ -56,6 +57,22 @@ make models   # uv extra stt + ollama pull llama3.2:3b
 Then restart the core. The startup log reports `asr=faster-whisper/…` and
 `llm=ollama/…` when detection succeeds.
 
+## Profiles
+
+| Profile | Pipeline | Stack | Scenario |
+| --- | --- | --- | --- |
+| `balanced` | Realtime | base + llama3.2:3b | Everyday local sessions |
+| `low-latency` | Realtime | tiny + llama3.2:3b | Fast demos, slow CPUs |
+| `german-office` | Realtime | small, German + llama3.2:3b | German meetings |
+| `quality-review` | Assist | medium + qwen2.5:7b | Manual review of recordings |
+| `digest` | Every 4th utterance | base + llama3.2:3b | Long meetings |
+| `capture-only` | Capture | base, no LLM | Transcripts without reasoning |
+| `offline-demo` | Realtime | mocks | Demos, CI, air-gapped machines |
+
+Select a profile per session in the dashboard, with `POST /api/sessions`, or set
+`CTRA_PROFILE=<id>` for the default. Details:
+[docs/profiles](https://403access.github.io/conversation-transcription-reasoning-acting/docs/profiles/).
+
 ## Project layout
 
 | Path | What lives there |
@@ -96,6 +113,7 @@ Everything has a working default. See [`.env.example`](./.env.example) and
 
 | Variable | Default |
 | --- | --- |
+| `CTRA_PROFILE` | `balanced` |
 | `CTRA_ASR_ENGINE` | `auto` (`faster-whisper` or `mock`) |
 | `CTRA_LLM_ENGINE` | `auto` (`ollama` or `mock`) |
 | `CTRA_ASR_MODEL` | `base` (multilingual) |
