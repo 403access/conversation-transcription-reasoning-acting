@@ -5,7 +5,8 @@ A live microphone stream becomes a transcript, a local LLM reasons about the
 recent conversation, and a small action layer executes what it proposes. Audio,
 inference and state stay on your machine.
 
-- **Local STT** with faster-whisper (CTranslate2) and a deterministic mock
+- **Local STT** with faster-whisper (CTranslate2), optional Parakeet TDT v3
+  through sherpa-onnx, and a deterministic mock
   fallback.
 - **Recorded audio** — the raw 16 kHz stream is persisted before segmentation, can
   be replayed or downloaded as WAV, and can be re-benchmarked through different
@@ -13,9 +14,9 @@ inference and state stay on your machine.
 - **Local reasoning** through Ollama, streamed token by token.
 - **Local voice output** with macOS `say`, Linux `espeak-ng` or a deterministic
   mock; automatic narration, replay, stop and per-session voices.
-- **German and multilingual** — multilingual Whisper by default, language-locked
-  reasoning, language-matched voices, German action payloads and a complete
-  EN/DE dashboard.
+- **German and multilingual** — multilingual Whisper by default, optional
+  Parakeet TDT v3 on CPU, language-locked reasoning, language-matched voices,
+  German action payloads and a complete EN/DE dashboard.
 - **Pipeline profiles** — swap model stacks and reasoning cadences per scenario,
   or create and keep your own from the dashboard.
 - **Resource planner** — compare the RAM, disk and CPU a stack needs with what
@@ -31,7 +32,7 @@ flowchart LR
   MIC[Microphone] -->|16 kHz PCM| WS[WebSocket]
   WS -->|append first| REC[(PCM recording)]
   WS --> VAD[Energy VAD]
-  VAD --> ASR[faster-whisper]
+  VAD --> ASR[faster-whisper / Parakeet]
   ASR --> LLM[Ollama]
   LLM --> ACT[Action executor]
   LLM --> TTS[Local TTS]
@@ -75,10 +76,12 @@ Enable real local models:
 ```bash
 make models   # uv extra stt + ollama pull llama3.2:3b
 make models-gemma   # optional: gemma3:4b and gemma3:12b
+make models-sherpa  # optional: Parakeet TDT v3 for sherpa-onnx
 ```
 
 Then restart the core. The startup log reports `asr=faster-whisper/…` and
-`llm=ollama/…` when detection succeeds.
+`llm=ollama/…` when detection succeeds. Select **STT engine → sherpa-onnx** in a
+session's Settings panel to use the optional CPU-only Parakeet model.
 
 ## Profiles
 
@@ -185,7 +188,7 @@ Everything has a working default. See [`.env.example`](./.env.example) and
 | Variable | Default |
 | --- | --- |
 | `CTRA_PROFILE` | `balanced` |
-| `CTRA_ASR_ENGINE` | `auto` (`faster-whisper` or `mock`) |
+| `CTRA_ASR_ENGINE` | `auto` (`faster-whisper`, `sherpa-onnx` or `mock`) |
 | `CTRA_LLM_ENGINE` | `auto` (`ollama` or `mock`) |
 | `CTRA_ASR_MODEL` | `base` (multilingual) |
 | `CTRA_ASR_LANGUAGE` | `auto` |

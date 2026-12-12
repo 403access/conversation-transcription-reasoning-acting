@@ -17,6 +17,9 @@ models-gemma: ## Pull the Gemma reasoning models used by the gemma profiles
 	ollama pull gemma3:4b
 	ollama pull gemma3:12b
 
+models-sherpa: ## Download the optional Parakeet TDT v3 model for sherpa-onnx
+	uv run --project services/core python services/core/scripts/fetch_parakeet.py
+
 dev: ## Run core API + dashboard together
 	$(MAKE) -j2 dev-core dev-dashboard
 

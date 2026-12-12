@@ -27,6 +27,15 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from ctra.asr.catalog import (
+    ASR_MODEL_CHOICES,
+    SHERPA_ENGINE,
+    SHERPA_MODEL,
+    SHERPA_MODEL_DISK_BYTES,
+    WHISPER_ENGINE,
+    model_available,
+)
+
 MB = 1024**2
 GB = 1024**3
 
@@ -60,9 +69,7 @@ WHISPER_FOOTPRINTS: dict[str, Footprint] = {
     "large": Footprint(disk_bytes=3090 * MB, ram_bytes=5000 * MB, cpu_cores=8),
 }
 
-ASR_MODEL_CHOICES = ("tiny", "base", "small", "medium", "large-v3", "tiny.en", "base.en")
 ASR_LANGUAGE_CHOICES: tuple[str | None, ...] = (None, "en", "de", "fr", "es", "it", "nl", "pl")
-
 
 @dataclass(frozen=True)
 class LlmFootprint:
@@ -309,6 +316,20 @@ def whisper_footprint(model: str) -> Footprint:
     return WHISPER_FOOTPRINTS.get(model, Footprint(1 * GB, 1530 * MB, cpu_cores=4))
 
 
+SHERPA_FOOTPRINT = Footprint(
+    disk_bytes=SHERPA_MODEL_DISK_BYTES,
+    ram_bytes=int(2.2 * GB),
+    cpu_cores=4,
+    label="Parakeet TDT 0.6B v3 · int8 ONNX",
+)
+
+
+def asr_footprint(engine: str, model: str) -> Footprint:
+    if engine == SHERPA_ENGINE or model == SHERPA_MODEL:
+        return SHERPA_FOOTPRINT
+    return whisper_footprint(model)
+
+
 def llm_footprint(model: str) -> LlmFootprint:
     known = LLM_FOOTPRINTS.get(model)
     if known is not None:
@@ -341,6 +362,12 @@ def whisper_model_installed(model: str) -> bool:
     return any(path.exists() for path in _hf_cache_paths(model))
 
 
+def asr_model_installed(engine: str, model: str, model_dir: Path | None = None) -> bool:
+    if engine == SHERPA_ENGINE or model == SHERPA_MODEL:
+        return model_dir is not None and model_available(model_dir)
+    return whisper_model_installed(model)
+
+
 def _installed_llm(model: str, installed: Iterable[str]) -> bool:
     names = set(installed)
     if model in names:
@@ -367,6 +394,7 @@ def estimate_stack(
     system: SystemResources,
     installed_models: Iterable[str] = (),
     asr_installed: bool | None = None,
+    asr_model_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Estimate the footprint of one stack and compare it with the machine."""
     installed_models = list(installed_models)
@@ -390,9 +418,9 @@ def estimate_stack(
     )
 
     if asr_real:
-        footprint = whisper_footprint(asr_model)
+        footprint = asr_footprint(asr_engine, asr_model)
         if asr_installed is None:
-            asr_installed = whisper_model_installed(asr_model)
+            asr_installed = asr_model_installed(asr_engine, asr_model, asr_model_dir)
         download = 0 if asr_installed else footprint.disk_bytes
         ram_required += footprint.ram_bytes
         disk_total += footprint.disk_bytes
@@ -514,18 +542,22 @@ def estimate_stack(
     }
 
 
+def _asr_catalog_entry(model: str) -> dict[str, Any]:
+    engine = SHERPA_ENGINE if model == SHERPA_MODEL else WHISPER_ENGINE
+    footprint = asr_footprint(engine, model)
+    return {
+        "id": model,
+        "engine": engine,
+        "disk_bytes": footprint.disk_bytes,
+        "ram_bytes": footprint.ram_bytes,
+        "cpu_cores": footprint.cpu_cores,
+    }
+
+
 def catalog_payload() -> dict[str, Any]:
     """Static model footprints the calculator can offer."""
     return {
-        "asr_models": [
-            {
-                "id": model,
-                "disk_bytes": WHISPER_FOOTPRINTS[model].disk_bytes,
-                "ram_bytes": WHISPER_FOOTPRINTS[model].ram_bytes,
-                "cpu_cores": WHISPER_FOOTPRINTS[model].cpu_cores,
-            }
-            for model in ASR_MODEL_CHOICES
-        ],
+        "asr_models": [_asr_catalog_entry(model) for model in ASR_MODEL_CHOICES],
         "llm_models": [
             {
                 "id": model,
@@ -548,6 +580,7 @@ def profile_estimate(
     *,
     num_ctx: int,
     installed_models: Iterable[str] = (),
+    asr_model_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Convenience wrapper for a Profile-like object."""
     return estimate_stack(
@@ -560,4 +593,5 @@ def profile_estimate(
         tts_engine="auto",
         system=system,
         installed_models=installed_models,
+        asr_model_dir=asr_model_dir,
     )

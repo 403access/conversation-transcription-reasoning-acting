@@ -19,6 +19,14 @@ from fastapi import (
 from fastapi.responses import PlainTextResponse, StreamingResponse
 
 from ctra import __version__
+from ctra.asr.catalog import (
+    ASR_ENGINES,
+    SHERPA_ENGINE,
+    SHERPA_MODEL,
+    WHISPER_ENGINE,
+    engine_for_model,
+    model_options,
+)
 from ctra.asr.mock import MockTranscriber
 from ctra.benchmark import run_benchmark
 from ctra.engines import (
@@ -97,6 +105,7 @@ def _resource_payload(request: Request, profile: Profile, system) -> dict[str, A
         system,
         num_ctx=_num_ctx(request),
         installed_models=_engines(request).ollama_models,
+        asr_model_dir=request.app.state.settings.sherpa_dir,
     )
 
 
@@ -156,7 +165,10 @@ def _resolve_session_settings(request: Request, payload: SessionCreate) -> Sessi
     }
     if payload.settings is not None:
         updates.update(payload.settings.model_dump(exclude_unset=True))
-    return settings.model_copy(update=updates)
+    settings = settings.model_copy(update=updates)
+    if settings.asr_engine == SHERPA_ENGINE:
+        settings = settings.model_copy(update={"asr_model": SHERPA_MODEL})
+    return settings
 
 
 @router.get("/health", response_model=HealthResponse)
@@ -174,7 +186,13 @@ def models(request: Request) -> dict[str, Any]:
     engines = _engines(request)
     return {
         **engines.to_dict(),
-        "asr_models": ["tiny", "base", "small", "medium", "large-v3", "tiny.en", "base.en"],
+        "asr_models": list(
+            dict.fromkeys(
+                [*model_options()["auto"], *model_options()[SHERPA_ENGINE]]
+            )
+        ),
+        "asr_model_options": model_options(),
+        "asr_engines": list(ASR_ENGINES),
         "llm_suggestions": [item["id"] for item in catalog_payload()["llm_models"]],
         "asr_languages": [None, "en", "de", "fr", "es", "it", "nl", "pl"],
         "tts_engines": ["auto", "say", "espeak", "mock"],
@@ -293,15 +311,27 @@ async def chat_preview(request: Request, payload: ModelChatRequest) -> Streaming
     return StreamingResponse(events(), media_type="application/x-ndjson")
 
 
-def _preview_transcriber(request: Request, model: str):
+def _preview_transcriber(request: Request, engine: str, model: str):
     cache = getattr(request.app.state, "preview_transcribers", None)
     if cache is None:
         cache = {}
         request.app.state.preview_transcribers = cache
-    transcriber = cache.get(model)
+    key = f"{engine}:{model}"
+    transcriber = cache.get(key)
     if transcriber is None:
-        transcriber = make_transcriber(model)
-        cache[model] = transcriber
+        settings = request.app.state.settings
+        if engine == SHERPA_ENGINE:
+            transcriber = make_transcriber(
+                SHERPA_ENGINE,
+                SHERPA_MODEL,
+                model_dir=settings.sherpa_dir,
+                num_threads=settings.asr_num_threads,
+            )
+        elif engine == WHISPER_ENGINE:
+            transcriber = make_transcriber(WHISPER_ENGINE, model)
+        else:
+            transcriber = MockTranscriber()
+        cache[key] = transcriber
     return transcriber
 
 
@@ -310,6 +340,7 @@ async def transcribe_preview(
     request: Request,
     model: str = Query(min_length=1, max_length=64),
     language: str | None = Query(default=None, max_length=8),
+    engine: str | None = Query(default=None, max_length=32),
 ) -> dict[str, Any]:
     """Transcribe raw 16 kHz mono int16 PCM captured by the preview recorder."""
     body = await request.body()
@@ -320,10 +351,20 @@ async def transcribe_preview(
     pcm = np.frombuffer(body, dtype=np.int16)
 
     engines = _engines(request)
-    if engines.asr_engine == "faster-whisper":
-        transcriber = _preview_transcriber(request, model)
-    else:
+    resolved = engine or (
+        engines.asr_engine
+        if engines.asr_engine != "auto"
+        else engine_for_model(model)
+    )
+    if resolved == SHERPA_ENGINE and SHERPA_ENGINE not in engines.asr_available:
+        raise HTTPException(
+            status_code=400,
+            detail="Parakeet is not installed; run `make models-sherpa` first",
+        )
+    if resolved == WHISPER_ENGINE and WHISPER_ENGINE not in engines.asr_available:
         transcriber = MockTranscriber()
+    else:
+        transcriber = _preview_transcriber(request, resolved, model)
     started = time.perf_counter()
     try:
         transcript = await transcriber.transcribe(pcm, 16_000, language or None)
@@ -398,6 +439,7 @@ def system_resources(request: Request) -> dict[str, Any]:
         },
         "effective": {
             "asr_engine": engines.asr_engine,
+            "asr_available": list(engines.asr_available),
             "llm_engine": engines.llm_engine,
             "ollama_models": engines.ollama_models,
         },
@@ -418,6 +460,7 @@ def estimate_resources(request: Request, payload: ResourceRequest) -> dict[str, 
         tts_engine=payload.tts_engine,
         system=system,
         installed_models=engines.ollama_models,
+        asr_model_dir=request.app.state.settings.sherpa_dir,
     )
     return {"system": system.to_dict(), "estimate": estimate}
 
@@ -443,10 +486,15 @@ def _build_custom_profile(payload: ProfileCreate) -> Profile:
     pipeline = payload.pipeline
     reasoning_enabled = payload.reasoning_enabled and pipeline != "capture"
     auto_reason = payload.auto_reason and reasoning_enabled and pipeline != "assist"
-    asr_model = "mock-asr-1" if payload.asr_engine == "mock" else payload.asr_model
+    asr_model = {
+        "mock": "mock-asr-1",
+        SHERPA_ENGINE: SHERPA_MODEL,
+    }.get(payload.asr_engine, payload.asr_model)
     llm_model = payload.llm_model
     requirements: list[str] = []
-    if payload.asr_engine != "mock":
+    if payload.asr_engine == SHERPA_ENGINE:
+        requirements.append(f"sherpa-onnx:{SHERPA_MODEL}")
+    elif payload.asr_engine != "mock":
         requirements.append("faster-whisper")
     if reasoning_enabled and payload.llm_engine != "mock":
         requirements.append(f"ollama:{llm_model}")

@@ -4,6 +4,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from ctra.asr.catalog import default_model_dir as default_sherpa_model_dir
+
 DEFAULT_CORS_ORIGINS = (
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -53,6 +55,8 @@ class Settings:
     asr_engine: str = "auto"
     asr_model: str = "base"
     asr_language: str | None = None
+    asr_num_threads: int = 4
+    sherpa_model_dir: Path | None = None
     llm_engine: str = "auto"
     llm_model: str = "llama3.2:3b"
     llm_num_ctx: int = 4096
@@ -78,6 +82,10 @@ class Settings:
     def recordings_dir(self) -> Path:
         return self.data_dir / "recordings"
 
+    @property
+    def sherpa_dir(self) -> Path:
+        return self.sherpa_model_dir or default_sherpa_model_dir(self.data_dir)
+
 
 def load_settings() -> Settings:
     language = _env("CTRA_ASR_LANGUAGE", "auto")
@@ -96,6 +104,12 @@ def load_settings() -> Settings:
         asr_engine=(_env("CTRA_ASR_ENGINE", "auto") or "auto").strip().lower(),
         asr_model=_env("CTRA_ASR_MODEL", "base") or "base",
         asr_language=language,
+        asr_num_threads=max(1, _env_int("CTRA_ASR_NUM_THREADS", 4)),
+        sherpa_model_dir=(
+            Path(raw).expanduser()
+            if (raw := _env("CTRA_SHERPA_MODEL_DIR")) is not None
+            else None
+        ),
         llm_engine=(_env("CTRA_LLM_ENGINE", "auto") or "auto").strip().lower(),
         llm_model=_env("CTRA_LLM_MODEL", "llama3.2:3b") or "llama3.2:3b",
         llm_num_ctx=_env_int("CTRA_LLM_NUM_CTX", 4096),

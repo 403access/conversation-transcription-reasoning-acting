@@ -62,8 +62,13 @@ def profile_availability(profile: Profile, engines: EngineStatus) -> tuple[bool,
     """Return whether the profile's engines/models are usable right now."""
     missing: list[str] = []
 
-    if profile.asr_engine != "mock" and engines.asr_engine != "faster-whisper":
-        missing.append("faster-whisper is not available in this process")
+    if profile.asr_engine == "mock":
+        pass
+    elif profile.asr_engine == "auto":
+        if engines.asr_engine == "mock":
+            missing.append("faster-whisper is not available in this process")
+    elif profile.asr_engine not in engines.asr_available:
+        missing.append(f"{profile.asr_engine} is not available in this process")
 
     if profile.reasoning_enabled and profile.llm_engine != "mock":
         if engines.llm_engine != "ollama":

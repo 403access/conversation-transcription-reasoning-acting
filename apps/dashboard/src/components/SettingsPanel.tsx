@@ -16,6 +16,7 @@ const LANGUAGES: { value: string; label: string }[] = [
 ];
 
 const ASR_MODELS = ["tiny", "base", "small", "medium", "large-v3", "tiny.en", "base.en"];
+const SHERPA_MODEL = "parakeet-tdt-0.6b-v3";
 
 export function SettingsPanel({
   settings,
@@ -31,6 +32,14 @@ export function SettingsPanel({
   const { t } = useI18n();
   const [draft, setDraft] = useState<SessionSettings>(settings);
   const [suggestedModels, setSuggestedModels] = useState<string[]>([]);
+  const [asrEngines, setAsrEngines] = useState<string[]>([
+    "auto",
+    "faster-whisper",
+    "sherpa-onnx",
+    "mock",
+  ]);
+  const [asrModelOptions, setAsrModelOptions] = useState<Record<string, string[]>>({});
+  const [asrAvailable, setAsrAvailable] = useState<string[]>([]);
   useEffect(() => setDraft(settings), [settings]);
 
   useEffect(() => {
@@ -38,7 +47,11 @@ export function SettingsPanel({
     api
       .models()
       .then((data) => {
-        if (alive) setSuggestedModels(data.llm_suggestions);
+        if (!alive) return;
+        setSuggestedModels(data.llm_suggestions);
+        if (data.asr_engines?.length) setAsrEngines(data.asr_engines);
+        setAsrModelOptions(data.asr_model_options ?? {});
+        setAsrAvailable(data.asr.available ?? data.asr_engines ?? []);
       })
       .catch(() => {
         /* the runtime still works with whatever Ollama reports */
@@ -112,12 +125,50 @@ export function SettingsPanel({
 
         <div className="field-row">
           <label className="field">
+            <span>{t("settings.asrEngine")}</span>
+            <select
+              value={draft.asr_engine}
+              onChange={(event) => {
+                const engine = event.target.value as SessionSettings["asr_engine"];
+                const options =
+                  asrModelOptions[engine] ??
+                  (engine === "sherpa-onnx" ? [SHERPA_MODEL] : ASR_MODELS);
+                setDraft((current) => ({
+                  ...current,
+                  asr_engine: engine,
+                  asr_model: options.includes(current.asr_model)
+                    ? current.asr_model
+                    : (options[0] ?? current.asr_model),
+                }));
+              }}
+            >
+              {asrEngines.map((engine) => (
+                <option
+                  key={engine}
+                  value={engine}
+                  disabled={engine !== "auto" && !asrAvailable.includes(engine)}
+                >
+                  {engine}
+                  {engine !== "auto" && !asrAvailable.includes(engine)
+                    ? ` · ${t("settings.asrUnavailable")}`
+                    : ""}
+                </option>
+              ))}
+            </select>
+            <em>
+              {draft.asr_engine === "sherpa-onnx"
+                ? t("settings.asrSherpaHint")
+                : t("settings.asrEngineHint")}
+            </em>
+          </label>
+          <label className="field">
             <span>{t("settings.asrModel")}</span>
             <select
               value={draft.asr_model}
               onChange={(event) => update("asr_model", event.target.value)}
+              disabled={draft.asr_engine === "sherpa-onnx"}
             >
-              {ASR_MODELS.map((model) => (
+              {(asrModelOptions[draft.asr_engine] ?? ASR_MODELS).map((model) => (
                 <option key={model} value={model}>
                   {model}
                 </option>

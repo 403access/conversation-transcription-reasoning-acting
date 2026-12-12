@@ -3,6 +3,7 @@ export type EngineInfo = {
   model: string;
   local: boolean;
   mock: boolean;
+  available?: string[];
 };
 
 export type VoiceInfo = {
@@ -24,6 +25,8 @@ export type Engines = {
 
 export type ModelsResponse = Engines & {
   asr_models: string[];
+  asr_model_options: Record<string, string[]>;
+  asr_engines: string[];
   llm_suggestions: string[];
   asr_languages: (string | null)[];
   tts_engines: string[];
@@ -31,7 +34,7 @@ export type ModelsResponse = Engines & {
 
 export type SessionSettings = {
   profile: string;
-  asr_engine: "auto" | "faster-whisper" | "mock";
+  asr_engine: "auto" | "faster-whisper" | "sherpa-onnx" | "mock";
   asr_model: string;
   asr_language: string | null;
   llm_engine: "auto" | "ollama" | "mock";
@@ -101,6 +104,7 @@ export type SystemResources = {
 
 export type ModelFootprint = {
   id: string;
+  engine?: string;
   disk_bytes: number;
   ram_bytes: number;
   cpu_cores: number;
@@ -133,6 +137,7 @@ export type SystemResponse = {
   };
   effective: {
     asr_engine: string;
+    asr_available?: string[];
     llm_engine: string;
     ollama_models: string[];
   };
@@ -149,7 +154,7 @@ export type ProfileCreatePayload = {
   tagline?: string;
   description?: string;
   pipeline: PipelineMode;
-  asr_engine: "auto" | "faster-whisper" | "mock";
+  asr_engine: "auto" | "faster-whisper" | "sherpa-onnx" | "mock";
   asr_model: string;
   asr_language: string | null;
   llm_engine: "auto" | "ollama" | "mock";

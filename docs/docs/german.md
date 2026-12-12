@@ -10,7 +10,7 @@ CTRA treats German as a first-class language across the whole loop:
 
 | Stage | German support |
 | --- | --- |
-| Speech-to-text | Multilingual Whisper models; `base` is the default |
+| Speech-to-text | Multilingual Whisper models plus optional Parakeet TDT v3; `base` is the default |
 | Language selection | Per session: Deutsch, auto-detect or any other language |
 | Reasoning | The prompt pins the reply to the transcript language |
 | Actions | Notes and tasks are written in the conversation language |
@@ -31,11 +31,14 @@ make dev
 Then in the dashboard:
 
 1. Open **Settings** in a session.
-2. Set **ASR model** to `base`, `small` or `medium`. The `.en` variants are
-   English-only and trigger a warning with a non-English language selected.
-3. Set **Language** to **Deutsch**, or keep **Automatisch** to let Whisper detect
-   it per utterance. New sessions started from the dashboard inherit the UI
-   language, so a German interface creates German sessions by default.
+2. Keep **STT engine** on `auto`/`faster-whisper` and set **ASR model** to
+   `base`, `small` or `medium`, or install the optional Parakeet model
+   (`make models-sherpa`) and choose **STT engine → sherpa-onnx**. The `.en`
+   variants are English-only and trigger a warning with a non-English language
+   selected.
+3. Set **Language** to **Deutsch**, or keep **Automatisch** to let the engine
+   detect it per utterance. New sessions started from the dashboard inherit the
+   UI language, so a German interface creates German sessions by default.
 4. Press **Zuhören starten** (or switch the whole UI to German with the EN/DE
    switch in the sidebar).
 
@@ -57,7 +60,7 @@ make dev-core
 
 ```mermaid
 flowchart LR
-  A[German speech] --> B[Whisper multilingual]
+  A[German speech] --> B[Whisper or Parakeet]
   B -->|language=de| C[utterance.final]
   C --> D[Reasoning prompt: Response language: de]
   D --> E[German reply + German action payloads]
@@ -92,9 +95,10 @@ details.
 | --- | --- | --- | --- |
 | `tiny` | ~75 MB | Basic | Fastest; good for demos |
 | `base` | ~145 MB | Usable | Default; multilingual |
-| `small` | ~485 MB | Good | Recommended for German meetings |
+| `small` | ~485 MB | Good | Better than `base`, still slow on CPU |
 | `medium` | ~1.5 GB | Very good | Slower on CPU |
 | `large-v3` | ~3 GB | Best | Needs a strong GPU/Mac |
+| **`parakeet-tdt-0.6b-v3`** | **~640 MB** | **Very good** | **sherpa-onnx, CPU int8, 25 European languages; measured ~0.03–0.05 RTF on the M3, better German output than `base`/`small`** |
 
 `tiny.en`, `base.en` and `small.en` are English-only checkpoints. The dashboard
 warns when one is selected and the interface shows the English-only note in the

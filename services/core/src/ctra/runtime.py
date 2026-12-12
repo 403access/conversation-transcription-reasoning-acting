@@ -15,6 +15,7 @@ from starlette.websockets import WebSocket
 
 from ctra.actions import ActionExecutor
 from ctra.asr.base import Transcriber
+from ctra.asr.catalog import SHERPA_ENGINE, SHERPA_MODEL
 from ctra.audio.segmenter import EnergySegmenter, Segment
 from ctra.config import Settings
 from ctra.engines import (
@@ -99,14 +100,40 @@ class SessionRuntime:
     # --- lifecycle ----------------------------------------------------
     def _build_transcriber(self) -> Transcriber:
         wanted = self.settings.asr_engine
+        available = self.engines.asr_available
         if wanted == "mock":
             return fallback_transcriber()
-        if self.engines.asr_engine == "faster-whisper":
-            return make_transcriber(self.settings.asr_model)
+        if wanted == "auto":
+            if self.engines.asr_engine == "faster-whisper":
+                return make_transcriber("faster-whisper", self.settings.asr_model)
+            if self.engines.asr_engine == "sherpa-onnx":
+                return make_transcriber(
+                    "sherpa-onnx",
+                    self.engines.asr_model,
+                    model_dir=self.engines.asr_model_dir,
+                    num_threads=self.engines.asr_num_threads,
+                )
+            return fallback_transcriber()
         if wanted == "faster-whisper":
+            if "faster-whisper" in available:
+                return make_transcriber("faster-whisper", self.settings.asr_model)
             self._runtime_notes.append(
                 "faster-whisper requested by this profile but unavailable; using mock ASR"
             )
+            return fallback_transcriber()
+        if wanted == "sherpa-onnx":
+            if "sherpa-onnx" in available:
+                return make_transcriber(
+                    "sherpa-onnx",
+                    self.engines.asr_model,
+                    model_dir=self.engines.asr_model_dir,
+                    num_threads=self.engines.asr_num_threads,
+                )
+            self._runtime_notes.append(
+                "sherpa-onnx requested by this profile but unavailable; using mock ASR"
+            )
+            return fallback_transcriber()
+        self._runtime_notes.append(f"Unknown ASR engine '{wanted}'; using mock ASR")
         return fallback_transcriber()
 
     def _build_reasoner(self) -> Reasoner:
@@ -146,6 +173,7 @@ class SessionRuntime:
                 "model": self.transcriber.model,
                 "local": True,
                 "mock": asr_engine == "mock",
+                "available": list(self.engines.asr_available),
             },
             "llm": {
                 "engine": llm_engine,
@@ -351,7 +379,9 @@ class SessionRuntime:
                 return
             previous = self.settings
             self.settings = updated
-            self.store.update_session(self.session_id, settings=updated.model_dump())
+            if updated.asr_engine == SHERPA_ENGINE:
+                self.settings = updated.model_copy(update={"asr_model": SHERPA_MODEL})
+            self.store.update_session(self.session_id, settings=self.settings.model_dump())
             if not updated.speak_replies and self._speech_state != "idle":
                 await self.stop_speech(reason="settings")
             if (updated.asr_engine, updated.asr_model) != (
@@ -372,7 +402,7 @@ class SessionRuntime:
             await self.broadcast(
                 {
                     "type": "session.settings",
-                    "settings": updated.model_dump(),
+                    "settings": self.settings.model_dump(),
                     "engines": self.engine_info(),
                 }
             )

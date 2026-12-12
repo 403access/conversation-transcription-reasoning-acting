@@ -3,10 +3,20 @@ from __future__ import annotations
 import asyncio
 import importlib.util
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from ctra.asr.base import Transcriber
+from ctra.asr.catalog import (
+    ASR_ENGINES,
+    MOCK_ENGINE,
+    SHERPA_ENGINE,
+    SHERPA_MODEL,
+    WHISPER_ENGINE,
+    model_available,
+)
 from ctra.asr.faster_whisper import FasterWhisperTranscriber
 from ctra.asr.mock import MockTranscriber
+from ctra.asr.sherpa import SherpaTranscriber
 from ctra.config import Settings
 from ctra.llm.base import Reasoner
 from ctra.llm.mock import MockReasoner
@@ -32,6 +42,9 @@ class EngineStatus:
     tts_voices: list[Voice] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     ollama_models: list[str] = field(default_factory=list)
+    asr_available: tuple[str, ...] = (MOCK_ENGINE,)
+    asr_model_dir: Path | None = None
+    asr_num_threads: int = 4
 
     def to_dict(self) -> dict:
         return {
@@ -40,6 +53,7 @@ class EngineStatus:
                 "model": self.asr_model,
                 "local": True,
                 "mock": self.asr_engine == "mock",
+                "available": list(self.asr_available),
             },
             "llm": {
                 "engine": self.llm_engine,
@@ -69,21 +83,55 @@ def _module_available(name: str) -> bool:
 async def detect_engines(settings: Settings) -> EngineStatus:
     notes: list[str] = []
 
-    asr_engine = settings.asr_engine
-    if asr_engine in {"auto", "faster-whisper"}:
-        if _module_available("faster_whisper"):
-            asr_engine = "faster-whisper"
+    requested = settings.asr_engine.strip().lower()
+    if requested not in ASR_ENGINES:
+        notes.append(f"Unknown ASR engine '{requested or settings.asr_engine}', using auto")
+        requested = "auto"
+
+    whisper_available = _module_available("faster_whisper")
+    sherpa_available = _module_available("sherpa_onnx") and model_available(
+        settings.sherpa_dir
+    )
+    asr_available = (MOCK_ENGINE,) + tuple(
+        engine
+        for engine, available in (
+            (WHISPER_ENGINE, whisper_available),
+            (SHERPA_ENGINE, sherpa_available),
+        )
+        if available
+    )
+
+    if requested == MOCK_ENGINE:
+        asr_engine = MOCK_ENGINE
+    elif requested == WHISPER_ENGINE:
+        if whisper_available:
+            asr_engine = WHISPER_ENGINE
         else:
-            if asr_engine == "faster-whisper":
-                notes.append("faster-whisper requested but not installed; using mock ASR")
+            notes.append("faster-whisper requested but not installed; using mock ASR")
+            asr_engine = MOCK_ENGINE
+    elif requested == SHERPA_ENGINE:
+        if sherpa_available:
+            asr_engine = SHERPA_ENGINE
+        else:
+            if not _module_available("sherpa_onnx"):
+                reason = "sherpa-onnx is not installed (run `make models-sherpa`)"
+            elif not settings.sherpa_dir.is_dir():
+                reason = f"the Parakeet model is missing at {settings.sherpa_dir}"
             else:
-                notes.append(
-                    "faster-whisper not installed; using mock ASR (run `make models` to enable it)"
-                )
-            asr_engine = "mock"
-    elif asr_engine != "mock":
-        notes.append(f"Unknown ASR engine '{asr_engine}', using mock ASR")
-        asr_engine = "mock"
+                reason = f"the Parakeet model is incomplete at {settings.sherpa_dir}"
+            notes.append(f"sherpa-onnx requested but {reason}; using mock ASR")
+            asr_engine = MOCK_ENGINE
+    elif whisper_available:
+        asr_engine = WHISPER_ENGINE
+    elif sherpa_available:
+        asr_engine = SHERPA_ENGINE
+        notes.append("faster-whisper is not installed; using the local Parakeet engine")
+    else:
+        notes.append(
+            "No local STT engine is available; using mock ASR "
+            "(run `make models` or `make models-sherpa` to enable one)"
+        )
+        asr_engine = MOCK_ENGINE
 
     ollama_models: list[str] = []
     llm_engine = settings.llm_engine
@@ -108,13 +156,17 @@ async def detect_engines(settings: Settings) -> EngineStatus:
     if tts_note:
         notes.append(tts_note)
 
-    if asr_engine == "faster-whisper" and settings.asr_model.endswith(".en"):
+    if asr_engine == WHISPER_ENGINE and settings.asr_model.endswith(".en"):
         notes.append(
             "The selected Whisper model is English-only; choose tiny/base/small "
             "for German or other languages."
         )
 
-    asr_model = settings.asr_model if asr_engine == "faster-whisper" else "mock-asr-1"
+    asr_model = {
+        WHISPER_ENGINE: settings.asr_model,
+        SHERPA_ENGINE: SHERPA_MODEL,
+        MOCK_ENGINE: "mock-asr-1",
+    }[asr_engine]
     llm_model = settings.llm_model if llm_engine == "ollama" else "mock-reasoner-1"
 
     return EngineStatus(
@@ -127,6 +179,9 @@ async def detect_engines(settings: Settings) -> EngineStatus:
         tts_voices=tts_voices,
         notes=notes,
         ollama_models=ollama_models,
+        asr_available=asr_available,
+        asr_model_dir=settings.sherpa_dir,
+        asr_num_threads=settings.asr_num_threads,
     )
 
 
@@ -161,8 +216,23 @@ async def _detect_tts(settings: Settings) -> tuple[str, str, list[Voice], str | 
     return "mock", MOCK_TTS_MODEL, mock_voices, note
 
 
-def make_transcriber(model: str) -> Transcriber:
-    return FasterWhisperTranscriber(model=model)
+def make_transcriber(
+    engine: str,
+    model: str,
+    *,
+    model_dir: Path | None = None,
+    num_threads: int = 4,
+) -> Transcriber:
+    if engine == SHERPA_ENGINE:
+        if model_dir is None:
+            raise ValueError("sherpa-onnx requires a model directory")
+        return SherpaTranscriber(
+            model_dir=model_dir,
+            num_threads=num_threads,
+        )
+    if engine == WHISPER_ENGINE:
+        return FasterWhisperTranscriber(model=model)
+    return fallback_transcriber()
 
 
 def make_reasoner(model: str, ollama_url: str, num_ctx: int = 4096) -> Reasoner:

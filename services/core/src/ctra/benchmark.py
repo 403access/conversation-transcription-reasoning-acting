@@ -19,6 +19,7 @@ from typing import Any
 import numpy as np
 
 from ctra.asr.base import Transcriber
+from ctra.asr.catalog import SHERPA_ENGINE, SHERPA_MODEL, WHISPER_ENGINE
 from ctra.audio.segmenter import EnergySegmenter, Segment
 from ctra.engines import EngineStatus, fallback_transcriber, make_transcriber
 from ctra.recordings import SAMPLE_RATE, duration_ms
@@ -118,9 +119,20 @@ def count_segments(
 
 
 def _benchmark_transcriber(engines: EngineStatus, requested_model: str) -> Transcriber:
-    if requested_model == "mock" or engines.asr_engine != "faster-whisper":
+    if requested_model == "mock" or engines.asr_engine == "mock":
         return fallback_transcriber()
-    return make_transcriber(requested_model)
+    if requested_model == SHERPA_MODEL:
+        if SHERPA_ENGINE not in engines.asr_available or engines.asr_model_dir is None:
+            return fallback_transcriber()
+        return make_transcriber(
+            SHERPA_ENGINE,
+            SHERPA_MODEL,
+            model_dir=engines.asr_model_dir,
+            num_threads=engines.asr_num_threads,
+        )
+    if WHISPER_ENGINE in engines.asr_available:
+        return make_transcriber(WHISPER_ENGINE, requested_model)
+    return fallback_transcriber()
 
 
 def _summarise(

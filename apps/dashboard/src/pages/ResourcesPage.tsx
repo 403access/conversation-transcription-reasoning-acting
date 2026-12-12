@@ -23,6 +23,7 @@ type FormState = {
 };
 
 const CONTEXT_CHOICES = [2048, 4096, 8192, 16384, 32768];
+const SHERPA_MODEL = "parakeet-tdt-0.6b-v3";
 
 function ratioTone(ratio: number | null | undefined): "ok" | "warn" | "danger" {
   if (ratio === null || ratio === undefined) return "ok";
@@ -78,7 +79,12 @@ export function ResourcesPage() {
     if (!data || !form) return;
     let cancelled = false;
     setEstimating(true);
-    const engine = form.mode === "mock" ? "mock" : "auto";
+    const engine =
+      form.mode === "mock"
+        ? "mock"
+        : form.asrModel === SHERPA_MODEL
+          ? "sherpa-onnx"
+          : "auto";
     api
       .estimate({
         asr_engine: engine,
@@ -314,7 +320,9 @@ export function ResourcesPage() {
                   >
                     {asrModels.map((model) => (
                       <option key={model.id} value={model.id}>
-                        {model.id} · {formatBytes(model.disk_bytes, lang)}
+                        {model.id}
+                        {model.engine === "sherpa-onnx" ? " · sherpa-onnx" : ""} ·{" "}
+                        {formatBytes(model.disk_bytes, lang)}
                       </option>
                     ))}
                   </select>

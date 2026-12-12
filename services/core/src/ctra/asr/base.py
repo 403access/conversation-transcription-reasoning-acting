@@ -21,3 +21,13 @@ class Transcriber(Protocol):
     ) -> Transcript: ...
 
     async def close(self) -> None: ...
+
+
+def resample_linear(samples: np.ndarray, source: int, target: int) -> np.ndarray:
+    """Cheap linear resampler for the 16 kHz ASR boundary."""
+    if source == target or samples.size == 0:
+        return samples
+    duration = samples.size / source
+    target_size = int(duration * target)
+    positions = np.linspace(0, samples.size - 1, target_size, dtype=np.float32)
+    return np.interp(positions, np.arange(samples.size), samples).astype(np.float32)

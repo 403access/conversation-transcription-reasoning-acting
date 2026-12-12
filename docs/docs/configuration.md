@@ -22,9 +22,11 @@ make dev-core
 | --- | --- | --- |
 | `CTRA_PROFILE` | `balanced` | Default pipeline profile for new sessions |
 | `CTRA_DATA_DIR` | `./data` | Directory for `ctra.db`, custom profiles and session recordings |
-| `CTRA_ASR_ENGINE` | `auto` | `auto`, `faster-whisper` or `mock` |
+| `CTRA_ASR_ENGINE` | `auto` | `auto`, `faster-whisper`, `sherpa-onnx` or `mock` |
 | `CTRA_ASR_MODEL` | `base` | Multilingual faster-whisper model; use `small` for better German |
 | `CTRA_ASR_LANGUAGE` | `auto` | ISO code (`de`, `en`, …) or `auto` for detection |
+| `CTRA_ASR_NUM_THREADS` | `4` | CPU threads for the sherpa-onnx Parakeet engine |
+| `CTRA_SHERPA_MODEL_DIR` | `<data>/models/…` | Optional Parakeet model directory override |
 | `CTRA_LLM_ENGINE` | `auto` | `auto`, `ollama` or `mock` |
 | `CTRA_LLM_MODEL` | `llama3.2:3b` | Ollama model tag |
 | `CTRA_LLM_NUM_CTX` | `4096` | Ollama KV-cache window; keeps memory bounded |
@@ -60,6 +62,31 @@ latest utterance), and action payloads are written in that language. The
 dashboard itself switches between English and German from the sidebar. See
 [German & multilingual](./german.md) for model recommendations.
 
+## Alternative STT engine: Parakeet
+
+`faster-whisper` remains the default because it is already
+installed and covers 99 languages. On CPU-only machines you can add NVIDIA
+**Parakeet TDT 0.6B v3** through `sherpa-onnx`:
+
+```bash
+uv sync --python 3.12 --project services/core --extra stt-sherpa
+make models-sherpa        # ~465 MB download, ~640 MB on disk
+```
+
+Then restart the core and choose **STT engine → sherpa-onnx** in a session's
+Settings panel, or start the process with:
+
+```bash
+export CTRA_ASR_ENGINE=sherpa-onnx
+```
+
+Parakeet reads the real audio length instead of Whisper's padded 30 s window,
+supports 25 European languages including German, and runs fully on CPU with int8
+ONNX. On the M3 development machine it measured roughly **0.03–0.05 RTF** on
+4–6 s clips versus **0.12–0.14** for Whisper `base`, with better German output.
+Weights are CC-BY-4.0; the runtime is Apache-2.0. The model is optional and is
+not vendored into the repository.
+
 ## Profiles
 
 Rather than tuning every field per session, create sessions from a
@@ -80,17 +107,18 @@ See [Pipeline profiles](./profiles.md) for the catalog and availability rules.
 
 `auto` is deliberate about transparency:
 
-1. **ASR** — if `faster_whisper` can be imported, use it. Otherwise use the mock
-   and add a note to `/api/health`.
+1. **ASR** — if `faster_whisper` can be imported, use it. Otherwise use
+   `sherpa-onnx` when its package and Parakeet model are installed. Otherwise use
+   the mock and add a note to `/api/health`.
 2. **LLM** — if Ollama answers `/api/tags` within 1.5 s and at least one model is
    installed, use it. Otherwise use the mock and add a note.
 3. **TTS** — prefer macOS `say`, then `espeak-ng`/`espeak`. If neither exists,
    use the deterministic mock voice and add a note.
 
-Forcing `faster-whisper`, `ollama` or `say` does not crash when unavailable; the
-engine degrades and reports why. Forcing `mock` disables network probes entirely,
-which is what tests use. See [Local voice output](./voice.md) for the scenarios,
-UI controls and protocol details.
+Forcing `faster-whisper`, `sherpa-onnx`, `ollama` or `say` does not crash when
+unavailable; the engine degrades and reports why. Forcing `mock` disables network
+probes entirely, which is what tests use. See [Local voice output](./voice.md)
+for the scenarios, UI controls and protocol details.
 
 ## Session settings
 
@@ -99,8 +127,8 @@ Each session stores its own settings, editable in the dashboard:
 | Field | Default | Notes |
 | --- | --- | --- |
 | `profile` | `balanced` | Profile the session was created from; informational |
-| `asr_engine` | `auto` | `auto`, `faster-whisper` or `mock` for this session |
-| `asr_model` | from profile | Changing it recreates the whisper engine |
+| `asr_engine` | `auto` | `auto`, `faster-whisper`, `sherpa-onnx` or `mock` for this session |
+| `asr_model` | from profile | Changing it recreates the ASR engine; Parakeet uses its fixed model id |
 | `llm_engine` | `auto` | `auto`, `ollama` or `mock` for this session |
 | `reasoning_enabled` | `true` | `false` disables reasoning and actions entirely |
 | `reason_every` | `1` | Automatic reasoning cadence in utterances |

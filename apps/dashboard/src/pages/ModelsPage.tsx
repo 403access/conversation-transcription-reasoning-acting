@@ -22,6 +22,8 @@ type SortMode = "name" | "name-desc" | "active" | "language";
 
 type GroupMode = "none" | "language" | "kind";
 
+const SHERPA_MODEL = "parakeet-tdt-0.6b-v3";
+
 function sortItems<T>(
   items: T[],
   mode: SortMode,
@@ -531,6 +533,10 @@ export function ModelsPage() {
                     <ul className="model-list">
                       {visibleAsrModels.map((model) => {
                         const active = models.asr.model === model;
+                        const engine = model === SHERPA_MODEL ? "sherpa-onnx" : undefined;
+                        const engineAvailable = engine
+                          ? (models.asr.available?.includes(engine) ?? false)
+                          : true;
                         return (
                           <li
                             key={model}
@@ -539,20 +545,27 @@ export function ModelsPage() {
                             <div className="model-row-main">
                               <code>{model}</code>
                               <span className="model-row-hint">
-                                {model.endsWith(".en")
-                                  ? t("models.englishOnly")
-                                  : t("models.multilingual")}
+                                {model === SHERPA_MODEL
+                                  ? t("models.sherpaMultilingual")
+                                  : model.endsWith(".en")
+                                    ? t("models.englishOnly")
+                                    : t("models.multilingual")}
                               </span>
                             </div>
                             <span className="model-tags">
                               {active ? (
                                 <span className="badge badge-live">{t("models.active")}</span>
                               ) : null}
+                              {!engineAvailable ? (
+                                <span className="badge badge-muted">
+                                  {t("models.sherpaNotInstalled")}
+                                </span>
+                              ) : null}
                               <button
                                 type="button"
                                 className="button ghost tiny"
                                 data-testid={`preview-asr-${model}`}
-                                onClick={() => setPreview({ kind: "asr", model })}
+                                onClick={() => setPreview({ kind: "asr", model, engine })}
                               >
                                 <Icon name="play" />
                                 {t("models.preview")}

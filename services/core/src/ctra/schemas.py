@@ -30,7 +30,7 @@ DEFAULT_SYSTEM_PROMPT = (
 
 class SessionSettings(BaseModel):
     profile: str = "custom"
-    asr_engine: Literal["auto", "faster-whisper", "mock"] = "auto"
+    asr_engine: Literal["auto", "faster-whisper", "sherpa-onnx", "mock"] = "auto"
     asr_model: str = Field(default="base", min_length=1)
     asr_language: str | None = None
     llm_engine: Literal["auto", "ollama", "mock"] = "auto"
@@ -101,7 +101,7 @@ class ProfileCreate(BaseModel):
     tagline: str | None = Field(default=None, max_length=160)
     description: str | None = Field(default=None, max_length=600)
     pipeline: Literal["realtime", "digest", "assist", "capture"] = "realtime"
-    asr_engine: Literal["auto", "faster-whisper", "mock"] = "auto"
+    asr_engine: Literal["auto", "faster-whisper", "sherpa-onnx", "mock"] = "auto"
     asr_model: str = Field(default="base", pattern=_MODEL_PATTERN)
     asr_language: str | None = None
     llm_engine: Literal["auto", "ollama", "mock"] = "auto"
@@ -154,7 +154,7 @@ class SpeakPreviewRequest(BaseModel):
 class ResourceRequest(BaseModel):
     """Stack passed to the resource calculator."""
 
-    asr_engine: Literal["auto", "faster-whisper", "mock"] = "auto"
+    asr_engine: Literal["auto", "faster-whisper", "sherpa-onnx", "mock"] = "auto"
     asr_model: str = Field(default="base", pattern=_MODEL_PATTERN)
     llm_engine: Literal["auto", "ollama", "mock"] = "auto"
     llm_model: str = Field(default="llama3.2:3b", pattern=_MODEL_PATTERN)

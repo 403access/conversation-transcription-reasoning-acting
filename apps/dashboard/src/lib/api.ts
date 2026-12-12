@@ -178,9 +178,11 @@ export const api = {
     pcm: Int16Array,
     language?: string | null,
     signal?: AbortSignal,
+    engine?: string,
   ): Promise<TranscribePreviewResult> => {
     const params = new URLSearchParams({ model });
     if (language) params.set("language", language);
+    if (engine) params.set("engine", engine);
     const response = await fetch(`${base}/api/models/transcribe?${params}`, {
       method: "POST",
       headers: { "Content-Type": "application/octet-stream" },

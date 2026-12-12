@@ -12,7 +12,7 @@ import { useI18n } from "../lib/i18n";
 
 export type PreviewTarget =
   | { kind: "llm"; model: string }
-  | { kind: "asr"; model: string }
+  | { kind: "asr"; model: string; engine?: string }
   | { kind: "tts"; model: string; voice?: string | null; language?: string | null };
 
 type Props = {
@@ -435,9 +435,11 @@ function ChatPreview({
 
 function TranscribePreview({
   model,
+  engine,
   language,
 }: {
   model: string;
+  engine?: string;
   language?: string | null;
 }) {
   const { t } = useI18n();
@@ -456,7 +458,7 @@ function TranscribePreview({
           setError(t("models.preview.noAudio"));
           return;
         }
-        setResult(await api.transcribeSample(model, pcm, language));
+        setResult(await api.transcribeSample(model, pcm, language, undefined, engine));
       } catch (err) {
         setError(err instanceof Error ? err.message : t("models.preview.error"));
       } finally {
@@ -674,7 +676,11 @@ export function ModelPreview({ target, asrModel, language, onClose }: Props) {
           {target.kind === "llm" ? (
             <ChatPreview model={target.model} asrModel={asrModel} language={language} />
           ) : target.kind === "asr" ? (
-            <TranscribePreview model={target.model} language={language} />
+            <TranscribePreview
+              model={target.model}
+              engine={target.engine}
+              language={language}
+            />
           ) : (
             <SpeakPreview voice={target.voice} language={target.language} />
           )}

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from ctra.asr.catalog import SHERPA_ENGINE, SHERPA_MODEL, SHERPA_MODEL_DISK_BYTES
 from ctra.profiles import PROFILES, ProfileRegistry
 from ctra.resources import (
     SystemResources,
@@ -91,6 +92,18 @@ def test_missing_models_count_as_disk_downloads() -> None:
     assert result["disk"]["download_required"] > 0
     assert "disk_low" in result["warnings"]
     assert result["verdict"] == "insufficient"
+
+
+def test_sherpa_footprint_uses_parakeet_download() -> None:
+    result = estimate(
+        asr_engine=SHERPA_ENGINE,
+        asr_model=SHERPA_MODEL,
+        asr_installed=False,
+    )
+    asr = next(item for item in result["components"] if item["id"] == "asr")
+    assert asr["model"] == SHERPA_MODEL
+    assert asr["download_bytes"] == SHERPA_MODEL_DISK_BYTES
+    assert asr["ram_bytes"] > 2 * 1024**3
 
 
 def test_installed_models_are_matched_by_full_tag() -> None:

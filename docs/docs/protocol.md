@@ -35,9 +35,10 @@ and `/ws` to it, so browser code uses relative URLs.
 
 ### `GET /api/models`
 
-Health payload plus `asr_models`, `llm_suggestions`, `asr_languages`,
-`tts_engines` and `default_profile` for UI pickers. The active TTS voices are
-under `tts.voices`.
+Health payload plus `asr_models`, `asr_model_options`, `asr_engines`,
+`llm_suggestions`, `asr_languages`, `tts_engines` and `default_profile` for UI
+pickers. `asr.available` lists the engines detected in this process. The active
+TTS voices are under `tts.voices`.
 
 ### `POST /api/models/pull`
 
@@ -86,10 +87,11 @@ Messages may carry up to four base64 `images` for vision models. When the
 process runs with mock reasoning, the preview uses the deterministic mock
 reasoner instead.
 
-### `POST /api/models/transcribe?model=…&language=…`
+### `POST /api/models/transcribe?model=…&language=…&engine=…`
 
 Accepts raw mono **int16 PCM at 16 kHz** as the request body, capped at two
-minutes, and returns:
+minutes. `engine` is optional (`faster-whisper` or `sherpa-onnx`) and defaults
+to the engine that owns the model id. It returns:
 
 ```json
 {

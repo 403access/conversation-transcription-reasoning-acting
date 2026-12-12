@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from ctra.asr.base import Transcript
+from ctra.asr.base import Transcript, resample_linear
 
 log = logging.getLogger(__name__)
 
@@ -57,7 +57,7 @@ class FasterWhisperTranscriber:
         model = await self._ensure_model()
         audio = pcm.astype(np.float32) / 32768.0
         if sample_rate != 16_000:
-            audio = _resample_linear(audio, sample_rate, 16_000)
+            audio = resample_linear(audio, sample_rate, 16_000)
 
         def run() -> tuple[str, str | None]:
             segments, info = model.transcribe(
@@ -75,12 +75,3 @@ class FasterWhisperTranscriber:
 
     async def close(self) -> None:
         self._model = None
-
-
-def _resample_linear(samples: np.ndarray, source: int, target: int) -> np.ndarray:
-    if source == target or samples.size == 0:
-        return samples
-    duration = samples.size / source
-    target_size = int(duration * target)
-    positions = np.linspace(0, samples.size - 1, target_size, dtype=np.float32)
-    return np.interp(positions, np.arange(samples.size), samples).astype(np.float32)
