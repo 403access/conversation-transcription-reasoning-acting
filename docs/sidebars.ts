@@ -7,7 +7,7 @@ const sidebars: SidebarsConfig = {
       type: "category",
       label: "Get started",
       collapsed: false,
-      items: ["getting-started", "configuration", "german"],
+      items: ["getting-started", "configuration", "docker", "german"],
     },
     {
       type: "category",

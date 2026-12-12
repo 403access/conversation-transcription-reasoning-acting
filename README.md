@@ -53,6 +53,14 @@ Open <http://127.0.0.1:5173>, create a session and press **Start listening**.
 Without real engines, CTRA labels the deterministic mocks and still runs the full
 pipeline.
 
+Prefer containers? The whole stack also runs isolated:
+
+```bash
+docker compose up --build     # dashboard on http://127.0.0.1:8090
+```
+
+See [Docker](#docker) below and [docs/docker.md](./docs/docs/docker.md).
+
 Enable real local models:
 
 ```bash
@@ -73,6 +81,46 @@ Then restart the core. The startup log reports `asr=faster-whisper/…` and
 | `e2e` | Playwright suite, fake-audio fixture and config |
 | `roadmap` | High-level tasks, each with its own sub-roadmap |
 | `.github/workflows` | CI and Pages deployment |
+| `docker-compose.yml` | Isolated stack: core + dashboard (+ optional Ollama overlay) |
+
+## Docker
+
+Two containers, no host Python or Node needed:
+
+```bash
+docker compose up --build      # dashboard http://127.0.0.1:8090, core :8787
+docker compose logs -f core    # engine detection, transcripts, errors
+```
+
+- **core** — Python 3.12 slim, `faster-whisper` with the multilingual `base`
+  model (int8, CPU), SQLite and Whisper weights in named volumes.
+- **dashboard** — Vite build served by nginx, which proxies `/api` and `/ws` to
+  core on the same origin. Microphone capture stays in your browser.
+
+Reasoning uses the Ollama on your host through `host.docker.internal`; if none is
+running the session degrades to the mock reasoner and says so in the UI. For a
+fully self-contained stack (bundled Ollama, model pulled on first run):
+
+```bash
+make docker-up-ollama        # docker compose -f docker-compose.yml -f docker-compose.ollama.yml up --build -d
+```
+
+Useful targets: `make docker-up`, `make docker-down` (keeps data), `make docker-reset`
+(deletes data and model volumes). Override ports with `CTRA_HTTP_PORT` and
+`CTRA_CORE_PORT`; all `CTRA_*` settings from [`.env.example`](./.env.example) are
+passed through, except the Ollama URL, which must be reachable from inside the
+container (`CTRA_DOCKER_OLLAMA_URL`).
+
+Smoke-test a running stack with real speech in a 16 kHz WAV:
+
+```bash
+uv run --project services/core python e2e/scripts/stream_wav.py \
+  --url http://127.0.0.1:8090 --wav /tmp/ctra-test.wav
+```
+
+Open the dashboard on `localhost`/`127.0.0.1` only — `getUserMedia` requires a
+secure context, so a LAN IP will not give you a microphone. Full details and
+troubleshooting: [docs/docker.md](./docs/docs/docker.md).
 
 ## Documentation
 

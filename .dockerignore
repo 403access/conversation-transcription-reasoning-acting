@@ -1,0 +1,27 @@
+# Build context for the dashboard image (repository root).
+.git
+.github
+node_modules
+**/node_modules
+**/dist
+**/build
+**/.docusaurus
+**/.astro
+**/.vite
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+data
+.data-e2e
+**/*.db
+**/*.db-wal
+**/*.db-shm
+playwright-report
+test-results
+blob-report
+.env
+.env.local
+.env.*.local
+.DS_Store

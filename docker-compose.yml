@@ -1,0 +1,63 @@
+# CTRA in Docker: dashboard on http://localhost:8090, core internal on :8787.
+#
+#   docker compose up --build
+#
+# Speech-to-text runs inside the core container (faster-whisper, CPU, int8).
+# Reasoning uses whichever Ollama answers at CTRA_DOCKER_OLLAMA_URL — by default
+# an Ollama already running on your host (Docker Desktop/OrbStack exposes
+# host.docker.internal). If none answers, the session degrades to the mock
+# reasoner and says so in the UI. For a fully self-contained stack, add the
+# Ollama overlay: `make docker-up-ollama`.
+name: ctra
+
+services:
+  core:
+    build:
+      context: ./services/core
+    image: ctra-core:local
+    environment:
+      CTRA_DATA_DIR: /data
+      CTRA_ASR_ENGINE: ${CTRA_ASR_ENGINE:-auto}
+      CTRA_ASR_MODEL: ${CTRA_ASR_MODEL:-base}
+      CTRA_ASR_LANGUAGE: ${CTRA_ASR_LANGUAGE:-auto}
+      CTRA_LLM_ENGINE: ${CTRA_LLM_ENGINE:-auto}
+      CTRA_LLM_MODEL: ${CTRA_LLM_MODEL:-llama3.2:3b}
+      CTRA_LLM_NUM_CTX: ${CTRA_LLM_NUM_CTX:-4096}
+      CTRA_TTS_ENGINE: ${CTRA_TTS_ENGINE:-auto}
+      CTRA_TTS_VOICE: ${CTRA_TTS_VOICE:-}
+      CTRA_TTS_AUTO_SPEAK: ${CTRA_TTS_AUTO_SPEAK:-false}
+      CTRA_TTS_MAX_CHARS: ${CTRA_TTS_MAX_CHARS:-600}
+      # Inside the container, 127.0.0.1 is the container itself. Use the
+      # explicit CTRA_DOCKER_* name so a host-tuned .env cannot break it.
+      CTRA_OLLAMA_URL: ${CTRA_DOCKER_OLLAMA_URL:-http://host.docker.internal:11434}
+      CTRA_AUTO_REASON: ${CTRA_AUTO_REASON:-true}
+      CTRA_REASON_DEBOUNCE_MS: ${CTRA_REASON_DEBOUNCE_MS:-1500}
+      CTRA_CONTEXT_UTTERANCES: ${CTRA_CONTEXT_UTTERANCES:-8}
+      CTRA_VAD_THRESHOLD: ${CTRA_VAD_THRESHOLD:-0.012}
+      CTRA_SILENCE_MS: ${CTRA_SILENCE_MS:-650}
+      CTRA_MAX_UTTERANCE_MS: ${CTRA_MAX_UTTERANCE_MS:-15000}
+    volumes:
+      - ctra-data:/data
+      - whisper-models:/models/hf
+    ports:
+      # Loopback only: this service is unauthenticated by design.
+      - "127.0.0.1:${CTRA_CORE_PORT:-8787}:8787"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: apps/dashboard/Dockerfile
+    image: ctra-dashboard:local
+    depends_on:
+      core:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${CTRA_HTTP_PORT:-8090}:80"
+    restart: unless-stopped
+
+volumes:
+  ctra-data:
+  whisper-models:

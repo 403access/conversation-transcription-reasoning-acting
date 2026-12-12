@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help setup models dev dev-core dev-dashboard dev-docs dev-site test test-py test-e2e build lint format clean
+.PHONY: help setup models dev dev-core dev-dashboard dev-docs dev-site test test-py test-e2e build lint format clean docker-up docker-up-ollama docker-down docker-logs docker-reset
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -44,6 +44,21 @@ lint: ## Lint Python and typecheck TypeScript
 
 format: ## Format Python sources
 	npm run format:py
+
+docker-up: ## Build and start the Docker stack (dashboard on :8090)
+	docker compose up --build -d
+
+docker-up-ollama: ## Start the Docker stack with a bundled Ollama and model pull
+	docker compose -f docker-compose.yml -f docker-compose.ollama.yml up --build -d
+
+docker-down: ## Stop the Docker stack (keeps data and model volumes)
+	docker compose -f docker-compose.yml -f docker-compose.ollama.yml down
+
+docker-logs: ## Follow Docker stack logs
+	docker compose logs -f
+
+docker-reset: ## Stop the Docker stack and delete data, model and Ollama volumes
+	docker compose -f docker-compose.yml -f docker-compose.ollama.yml down -v
 
 clean: ## Remove build and cache output
 	rm -rf apps/dashboard/dist docs/build docs/.docusaurus apps/marketing/dist playwright-report test-results
