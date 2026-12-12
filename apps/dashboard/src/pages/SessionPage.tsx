@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ActionsPanel } from "../components/ActionsPanel";
 import { ConnectionDot, EngineBadge, StatusBadge } from "../components/Badges";
+import { ConversationCanvas } from "../components/ConversationCanvas";
 import { Icon } from "../components/Icon";
 import { ReasoningPanel } from "../components/ReasoningPanel";
 import { SettingsPanel } from "../components/SettingsPanel";
@@ -363,6 +364,12 @@ export function SessionPage() {
               </p>
             </div>
           </section>
+
+          <ConversationCanvas
+            utterances={state.utterances}
+            total={timelineTotal}
+            active={micActive}
+          />
 
           <div className="session-grid">
             <div className="session-col">

@@ -185,7 +185,7 @@ Control messages:
 | `session.settings` | `settings`, `engines` |
 | `presence` | `clients` |
 | `audio.level` | `rms` (0–1), `speaking` (bool) |
-| `utterance.final` | `utterance` (text, start/end ms, language, ASR latency) |
+| `utterance.final` | `utterance` (text, start/end ms, language, optional speaker, ASR latency) |
 | `reasoning.start` | `id`, `trigger`, `engine`, `model` |
 | `reasoning.delta` | `id`, `text` chunk |
 | `reasoning.final` | `reasoning` record, `pending_actions` |
@@ -213,6 +213,7 @@ Example utterance:
     "start_ms": 4210,
     "end_ms": 7180,
     "language": "en",
+    "speaker": null,
     "latency_ms": 284,
     "created_at": "2026-12-12T17:04:22.118+00:00"
   }

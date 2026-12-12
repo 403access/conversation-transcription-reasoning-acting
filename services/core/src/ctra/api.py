@@ -246,7 +246,11 @@ def export_session(request: Request, session_id: str) -> PlainTextResponse:
     utterances = snapshot["utterances"]
     if utterances:
         for utterance in utterances:
-            lines.append(f"- **{utterance['start_ms'] / 1000:6.1f}s** {utterance['text']}")
+            speaker = utterance.get("speaker")
+            prefix = f" **{speaker}**" if speaker else ""
+            lines.append(
+                f"- **{utterance['start_ms'] / 1000:6.1f}s**{prefix} {utterance['text']}"
+            )
     else:
         lines.append("_No utterances._")
     lines += ["", "## Reasoning", ""]

@@ -1,0 +1,206 @@
+/* Conversation map: canvas timeline, speaker legend and hover tooltip. */
+
+.conversation-panel .panel-head {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.conversation-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-width: 60%;
+}
+
+.conversation-speaker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(9, 15, 18, 0.64);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.conversation-speaker em {
+  font-style: normal;
+  color: #627a75;
+  font-variant-numeric: tabular-nums;
+}
+
+.conversation-speaker strong {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(92, 242, 182, 0.12);
+  color: var(--accent);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.conversation-speaker.is-lead {
+  border-color: rgba(92, 242, 182, 0.26);
+  color: var(--text);
+}
+
+.conversation-speaker-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.conversation-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  background:
+    radial-gradient(640px 160px at 12% 0%, rgba(92, 242, 182, 0.05), transparent 70%),
+    radial-gradient(520px 150px at 88% 100%, rgba(103, 199, 255, 0.04), transparent 70%);
+}
+
+.conversation-canvas-wrap {
+  position: relative;
+  width: 100%;
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(12, 20, 24, 0.72), rgba(7, 12, 14, 0.78));
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  overflow: hidden;
+}
+
+.conversation-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.conversation-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  z-index: 2;
+  pointer-events: none;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5d746f;
+}
+
+.conversation-empty svg {
+  color: var(--accent-dim);
+}
+
+.conversation-tooltip {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: max-content;
+  max-width: min(260px, calc(100% - 12px));
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--lane-color) 36%, transparent);
+  border-radius: 9px;
+  background: rgba(6, 12, 14, 0.96);
+  box-shadow:
+    0 14px 30px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 12px));
+}
+
+.conversation-tooltip.is-below {
+  transform: translate(-50%, 14px);
+}
+
+.conversation-tooltip-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lane-color);
+}
+
+.conversation-tooltip-head i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  box-shadow: 0 0 7px currentColor;
+}
+
+.conversation-tooltip-head em {
+  margin-left: auto;
+  font-style: normal;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.conversation-tooltip p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.conversation-hint {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 0 4px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.03em;
+  color: #627a75;
+}
+
+.conversation-hint svg {
+  flex-shrink: 0;
+  align-self: center;
+  color: var(--accent-dim);
+}
+
+.conversation-hint em {
+  margin-left: auto;
+  font-style: normal;
+  color: #556b66;
+}
+
+@media (max-width: 860px) {
+  .conversation-legend {
+    justify-content: flex-start;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .conversation-body {
+    padding: 8px;
+  }
+
+  .conversation-hint em {
+    margin-left: 0;
+  }
+}

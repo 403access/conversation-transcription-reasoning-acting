@@ -60,6 +60,25 @@ def test_unknown_session(client: TestClient) -> None:
     assert client.delete("/api/sessions/nope").status_code == 404
 
 
+def test_utterance_speaker_round_trip(client: TestClient) -> None:
+    created = client.post("/api/sessions", json={"title": "Diarization"}).json()
+    client.app.state.store.add_utterance(
+        created["id"],
+        "hello from a labelled speaker",
+        0,
+        1000,
+        "en",
+        latency_ms=8,
+        speaker="speaker-a",
+    )
+
+    snapshot = client.get(f"/api/sessions/{created['id']}").json()
+    assert snapshot["utterances"][0]["speaker"] == "speaker-a"
+
+    export = client.get(f"/api/sessions/{created['id']}/export").text
+    assert "**speaker-a**" in export
+
+
 def test_profiles_endpoint(client: TestClient) -> None:
     body = client.get("/api/profiles").json()
     assert body["default"] == "balanced"

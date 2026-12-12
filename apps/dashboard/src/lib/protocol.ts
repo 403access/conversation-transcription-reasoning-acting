@@ -101,6 +101,7 @@ export type Utterance = {
   start_ms: number;
   end_ms: number;
   language: string | null;
+  speaker: string | null;
   latency_ms: number;
   created_at: string;
 };

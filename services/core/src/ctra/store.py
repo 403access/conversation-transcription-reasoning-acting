@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS utterances (
   start_ms INTEGER NOT NULL,
   end_ms INTEGER NOT NULL,
   language TEXT,
+  speaker TEXT,
   latency_ms INTEGER NOT NULL,
   created_at TEXT NOT NULL
 );
@@ -103,7 +104,16 @@ class Store:
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA foreign_keys = ON")
         self._conn.executescript(SCHEMA)
+        self._migrate()
         self._conn.commit()
+
+    def _migrate(self) -> None:
+        """Add columns introduced after the first schema revision."""
+        columns = {
+            row["name"] for row in self._conn.execute("PRAGMA table_info(utterances)").fetchall()
+        }
+        if "speaker" not in columns:
+            self._conn.execute("ALTER TABLE utterances ADD COLUMN speaker TEXT")
 
     def close(self) -> None:
         with self._lock:
@@ -189,6 +199,8 @@ class Store:
         end_ms: int,
         language: str | None,
         latency_ms: int,
+        *,
+        speaker: str | None = None,
     ) -> dict[str, Any]:
         row = {
             "id": new_id("u_"),
@@ -197,13 +209,14 @@ class Store:
             "start_ms": start_ms,
             "end_ms": end_ms,
             "language": language,
+            "speaker": speaker,
             "latency_ms": latency_ms,
             "created_at": utc_now(),
         }
         with self._lock:
             self._conn.execute(
                 "INSERT INTO utterances (id, session_id, text, start_ms, end_ms, language, "
-                "latency_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "speaker, latency_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     row["id"],
                     session_id,
@@ -211,6 +224,7 @@ class Store:
                     start_ms,
                     end_ms,
                     language,
+                    speaker,
                     latency_ms,
                     row["created_at"],
                 ),
