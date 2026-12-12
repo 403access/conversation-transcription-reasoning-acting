@@ -85,6 +85,26 @@ latency predictable, and never take the session down when a model fails.
 - [ ] Pre-flight check before switching a live session's model.
 - [ ] Document GPU acceleration for Metal and CUDA.
 
+### TRA-9 · Unified audio model — 💭 Exploring
+
+Evaluate [LFM3-Audio-2B](https://huggingface.co/LiquidAI/LFM3-Audio-2B) as one
+local model for transcription, reasoning and speech output instead of the
+faster-whisper + Ollama + TTS stack. The 2B model covers 18 speech languages
+(including German), consumes 16 kHz audio through a causal streaming encoder,
+and emits text, tool calls or 24 kHz speech; GGUF, 4-bit MLX and ONNX
+checkpoints exist. Voice chat and reasoning are English-only today and the model
+card does not recommend it for complex multi-step reasoning, so this stays a
+candidate rather than a replacement.
+
+- [ ] Benchmark ASR WER and latency on the TRA-3 fixtures against `base`/`small`.
+- [ ] Prototype an MLX or llama.cpp adapter behind a new engine, not as a
+      faster-whisper model id.
+- [ ] Compare tool-call output with the fenced-JSON action contract and keep the
+      existing allowlist validation.
+- [ ] Measure unified-model memory and time-to-first-token on Apple Silicon.
+- [ ] Review the LFM Open License v1.0 and packaging before committing to it.
+- [ ] Decide with TRA-3/REA-7 data and keep Whisper as the fallback.
+
 ## Dependencies
 
 - Requires CAP-3 segmentation.
