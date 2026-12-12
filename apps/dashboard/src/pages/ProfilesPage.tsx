@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Icon } from "../components/Icon";
+import { ModelSelect } from "../components/ModelSelect";
 import { api } from "../lib/api";
 import { formatBytes } from "../lib/format";
 import { useI18n, type TranslationKey } from "../lib/i18n";
@@ -327,18 +328,16 @@ export function ProfilesPage() {
               </label>
               <label className="field">
                 <span>{t("profiles.llmModel")}</span>
-                <input
-                  list="profile-llm-models"
+                <ModelSelect
                   value={form.llm_model}
-                  onChange={(event) => updateForm({ llm_model: event.target.value })}
+                  options={llmOptions}
+                  onChange={(llm_model) => updateForm({ llm_model })}
                   disabled={form.mode === "mock" || !form.reasoning_enabled}
                   placeholder="llama3.2:3b"
+                  label={t("profiles.llmModel")}
+                  customLabel={t("common.customModel")}
+                  customHint={t("common.customModelHint")}
                 />
-                <datalist id="profile-llm-models">
-                  {llmOptions.map((model) => (
-                    <option key={model} value={model} />
-                  ))}
-                </datalist>
               </label>
               <label className="field">
                 <span>{t("profiles.reasonEvery")}</span>

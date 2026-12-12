@@ -196,7 +196,7 @@ test("creates a local profile and removes it again", async ({ page, request }) =
 
     await page.getByLabel("Name", { exact: true }).fill("E2E Stack");
     await page.getByPlaceholder("interview-stack").fill(id);
-    await page.getByLabel("Reasoning model").fill("gemma3:4b");
+    await page.getByLabel("Reasoning model").selectOption("gemma3:4b");
     await page.getByRole("button", { name: "Save profile" }).click();
 
     const card = page.getByTestId("profile-card").filter({ hasText: "E2E Stack" });

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../components/Icon";
+import { ModelSelect } from "../components/ModelSelect";
 import { api } from "../lib/api";
 import { formatBytes } from "../lib/format";
 import { useI18n, type TranslationKey } from "../lib/i18n";
@@ -333,18 +334,16 @@ export function ResourcesPage() {
 
                 <label className="field">
                   <span>{t("resources.calc.llmModel")}</span>
-                  <input
-                    list="calc-llm-models"
+                  <ModelSelect
                     value={form.llmModel}
-                    onChange={(event) => update({ llmModel: event.target.value })}
+                    options={llmOptions}
+                    onChange={(llmModel) => update({ llmModel })}
                     disabled={form.mode === "mock" || !form.reasoningEnabled}
                     placeholder="llama3.2:3b"
+                    label={t("resources.calc.llmModel")}
+                    customLabel={t("common.customModel")}
+                    customHint={t("common.customModelHint")}
                   />
-                  <datalist id="calc-llm-models">
-                    {llmOptions.map((model) => (
-                      <option key={model} value={model} />
-                    ))}
-                  </datalist>
                 </label>
 
                 <div className="field field-checks">

@@ -56,6 +56,8 @@ const en = {
   "common.stopSpeaking": "Stop speaking",
   "common.speaking": "speaking",
   "common.synthesizing": "preparing voice",
+  "common.customModel": "Custom model…",
+  "common.customModelHint": "Type any Ollama model tag.",
 
   "sessions.eyebrow": "Local session board",
   "sessions.title": "Sessions",
@@ -435,6 +437,8 @@ const de: Record<TranslationKey, string> = {
   "common.stopSpeaking": "Vorlesen stoppen",
   "common.speaking": "spricht",
   "common.synthesizing": "Stimme wird erzeugt",
+  "common.customModel": "Eigenes Modell…",
+  "common.customModelHint": "Beliebigen Ollama-Modell-Tag eingeben.",
 
   "sessions.eyebrow": "Lokales Sitzungsboard",
   "sessions.title": "Sitzungen",
