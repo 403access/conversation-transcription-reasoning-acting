@@ -41,7 +41,7 @@ jobs:
           mkdir -p apps/marketing/dist/docs
           cp -R docs/build/. apps/marketing/dist/docs/
           touch apps/marketing/dist/.nojekyll
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/marketing/dist
