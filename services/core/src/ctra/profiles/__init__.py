@@ -13,6 +13,7 @@ from ctra.profiles.balanced import PROFILE as BALANCED
 from ctra.profiles.base import PipelineMode, Profile
 from ctra.profiles.german_office import PROFILE as GERMAN_OFFICE
 from ctra.profiles.low_latency import PROFILE as LOW_LATENCY
+from ctra.profiles.quality_review import PROFILE as QUALITY_REVIEW
 
 if TYPE_CHECKING:
     from ctra.engines import EngineStatus
@@ -27,7 +28,12 @@ __all__ = [
     "profile_payload",
 ]
 
-PROFILES: tuple[Profile, ...] = (BALANCED, LOW_LATENCY, GERMAN_OFFICE)
+PROFILES: tuple[Profile, ...] = (
+    BALANCED,
+    LOW_LATENCY,
+    GERMAN_OFFICE,
+    QUALITY_REVIEW,
+)
 
 DEFAULT_PROFILE_ID = "balanced"
 
