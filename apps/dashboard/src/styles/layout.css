@@ -6,6 +6,7 @@
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr);
   min-height: 100vh;
+  transition: grid-template-columns 180ms ease;
 }
 
 .sidebar {
@@ -27,6 +28,39 @@
   align-items: center;
   gap: 11px;
   padding: 2px 6px;
+}
+
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sidebar-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.sidebar-toggle:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--line-soft);
+}
+
+.sidebar-toggle svg {
+  transform: rotate(90deg);
+  transition: transform 160ms ease;
 }
 
 .brand-mark {
@@ -232,7 +266,70 @@ h1 {
   line-height: 1.6;
 }
 
+/* ---------------------------------------------------------------- collapsed rail */
+
+@media (min-width: 1081px) {
+  .app-shell.sidebar-collapsed {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  .sidebar-collapsed .sidebar {
+    align-items: center;
+    padding: 24px 10px;
+  }
+
+  .sidebar-collapsed .sidebar-head {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .sidebar-collapsed .brand {
+    padding: 0;
+  }
+
+  .sidebar-collapsed .brand-text,
+  .sidebar-collapsed .nav-label,
+  .sidebar-collapsed .sidebar-note,
+  .sidebar-collapsed .version {
+    display: none;
+  }
+
+  .sidebar-collapsed .nav {
+    align-items: center;
+    width: 100%;
+  }
+
+  .sidebar-collapsed .nav a {
+    justify-content: center;
+    width: 42px;
+    padding: 9px 0;
+  }
+
+  .sidebar-collapsed .sidebar-links {
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 0;
+  }
+
+  .sidebar-collapsed .sidebar-links a {
+    justify-content: center;
+  }
+
+  .sidebar-collapsed .lang-switch {
+    flex-direction: column;
+  }
+
+  .sidebar-collapsed .sidebar-toggle svg {
+    transform: rotate(-90deg);
+  }
+}
+
 @media (max-width: 1080px) {
+  .sidebar-toggle {
+    display: none;
+  }
+
   .app-shell {
     grid-template-columns: 1fr;
   }

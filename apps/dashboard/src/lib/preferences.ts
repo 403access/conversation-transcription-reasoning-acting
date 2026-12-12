@@ -1,4 +1,5 @@
 const EXPECTED_LANGUAGE_KEY = "ctra.expectedLanguage";
+const SIDEBAR_COLLAPSED_KEY = "ctra.sidebarCollapsed";
 
 /**
  * The language the pipeline should expect when transcribing. A stored value of
@@ -22,5 +23,22 @@ export function storeExpectedLanguage(language: string | null): void {
     window.localStorage.setItem(EXPECTED_LANGUAGE_KEY, language ?? "auto");
   } catch {
     // Preference persistence is best-effort; sessions still work without it.
+  }
+}
+
+/** Whether the navigation sidebar is collapsed to an icon rail. */
+export function getSidebarCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function storeSidebarCollapsed(collapsed: boolean): void {
+  try {
+    window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? "true" : "false");
+  } catch {
+    // Preference persistence is best-effort; the sidebar still toggles for this visit.
   }
 }

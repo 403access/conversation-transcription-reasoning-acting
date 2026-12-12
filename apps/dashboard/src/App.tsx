@@ -1,49 +1,73 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { Icon } from "./components/Icon";
 import { links } from "./lib/format";
 import { useI18n } from "./lib/i18n";
+import { getSidebarCollapsed, storeSidebarCollapsed } from "./lib/preferences";
 
 function Shell({ children }: { children: ReactNode }) {
   const { t, lang, setLang } = useI18n();
+  const [collapsed, setCollapsed] = useState(() => getSidebarCollapsed());
+
+  const toggleLabel = collapsed ? t("sidebar.expand") : t("sidebar.collapse");
+
+  function toggleSidebar() {
+    setCollapsed((current) => {
+      storeSidebarCollapsed(!current);
+      return !current;
+    });
+  }
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <Link to="/" className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            <span />
-          </span>
-          <span className="brand-text">
-            <strong>CTRA</strong>
-            <em>{t("brand.tagline")}</em>
-          </span>
-        </Link>
+    <div className={`app-shell${collapsed ? " sidebar-collapsed" : ""}`}>
+      <aside className="sidebar" id="app-sidebar">
+        <div className="sidebar-head">
+          <Link to="/" className="brand" aria-label="CTRA">
+            <span className="brand-mark" aria-hidden="true">
+              <span />
+            </span>
+            <span className="brand-text">
+              <strong>CTRA</strong>
+              <em>{t("brand.tagline")}</em>
+            </span>
+          </Link>
+          <button
+            type="button"
+            className="sidebar-toggle"
+            onClick={toggleSidebar}
+            aria-label={toggleLabel}
+            aria-expanded={!collapsed}
+            aria-controls="app-sidebar"
+            title={toggleLabel}
+          >
+            <Icon name="chevron" size={16} />
+          </button>
+        </div>
 
         <nav className="nav">
-          <NavLink to="/" end>
+          <NavLink to="/" end title={t("nav.sessions")}>
             <Icon name="wave" />
-            {t("nav.sessions")}
+            <span className="nav-label">{t("nav.sessions")}</span>
           </NavLink>
-          <NavLink to="/flow">
+          <NavLink to="/flow" title={t("nav.flow")}>
             <Icon name="flow" />
-            {t("nav.flow")}
+            <span className="nav-label">{t("nav.flow")}</span>
           </NavLink>
-          <NavLink to="/profiles">
+          <NavLink to="/profiles" title={t("nav.profiles")}>
             <Icon name="layers" />
-            {t("nav.profiles")}
+            <span className="nav-label">{t("nav.profiles")}</span>
           </NavLink>
-          <NavLink to="/models">
+          <NavLink to="/models" title={t("nav.models")}>
             <Icon name="chip" />
-            {t("nav.models")}
+            <span className="nav-label">{t("nav.models")}</span>
           </NavLink>
-          <NavLink to="/resources">
+          <NavLink to="/resources" title={t("nav.resources")}>
             <Icon name="range" />
-            {t("nav.resources")}
+            <span className="nav-label">{t("nav.resources")}</span>
           </NavLink>
-          <NavLink to="/settings">
+          <NavLink to="/settings" title={t("nav.runtime")}>
             <Icon name="settings" />
-            {t("nav.runtime")}
+            <span className="nav-label">{t("nav.runtime")}</span>
           </NavLink>
         </nav>
 
@@ -55,11 +79,13 @@ function Shell({ children }: { children: ReactNode }) {
         </div>
 
         <div className="sidebar-links">
-          <a href={links.docs} target="_blank" rel="noreferrer">
-            <Icon name="book" size={15} /> {t("nav.docs")}
+          <a href={links.docs} target="_blank" rel="noreferrer" title={t("nav.docs")}>
+            <Icon name="book" size={15} />
+            <span className="nav-label">{t("nav.docs")}</span>
           </a>
-          <a href={links.repo} target="_blank" rel="noreferrer">
-            <Icon name="github" size={15} /> {t("nav.github")}
+          <a href={links.repo} target="_blank" rel="noreferrer" title={t("nav.github")}>
+            <Icon name="github" size={15} />
+            <span className="nav-label">{t("nav.github")}</span>
           </a>
         </div>
 
