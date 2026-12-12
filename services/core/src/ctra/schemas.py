@@ -28,6 +28,8 @@ class SessionSettings(BaseModel):
     auto_reason: bool = True
     reason_debounce_ms: int = Field(default=1500, ge=250, le=15000)
     context_utterances: int = Field(default=8, ge=1, le=50)
+    speak_replies: bool = False
+    tts_voice: str | None = None
     system_prompt: str = DEFAULT_SYSTEM_PROMPT
 
 
@@ -43,6 +45,13 @@ class SessionPatch(BaseModel):
 
 class ReasonRequest(BaseModel):
     prompt: str | None = None
+
+
+class SpeakRequest(BaseModel):
+    text: str | None = None
+    reasoning_id: str | None = None
+    voice: str | None = None
+    language: str | None = None
 
 
 class HealthResponse(BaseModel):

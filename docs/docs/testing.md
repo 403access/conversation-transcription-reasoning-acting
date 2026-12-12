@@ -10,9 +10,9 @@ description: Unit, integration and end-to-end coverage, plus the fake microphone
 
 | Layer | Tool | Covers |
 | --- | --- | --- |
-| Unit | pytest | Segmenter, action parsing/execution, store |
-| Integration | pytest + TestClient | REST contract, full WebSocket pipeline |
-| End-to-end | Playwright | Real browser, fake microphone, English + German UI |
+| Unit | pytest | Segmenter, action parsing/execution, store, mock TTS WAV, voice parsing |
+| Integration | pytest + TestClient | REST contract, WebSocket pipeline, speech events and fan-out |
+| End-to-end | Playwright | Real browser, fake microphone, stubbed audio, English + German UI |
 | Build | CI | Python lint, TypeScript typecheck, three production builds |
 
 ## Python tests
@@ -33,9 +33,14 @@ uv run --project services/core pytest -v
   reasoning.
 - `test_ws.py` — audio → transcript → reasoning → two executed actions, plus
   settings round-trip.
+- `test_tts.py` — mock WAV validity and duration scaling, macOS voice parsing,
+  engine detection/fallback, `/api/models` TTS metadata and `/speak` validation.
+- `test_ws.py` also covers automatic speech, manual speak + stop, the empty
+  speak warning and speech fan-out to two clients.
 
-Tests use `Settings(data_dir=tmp_path, asr_engine="mock", llm_engine="mock")`, so
-no network calls or model downloads occur.
+Tests use
+`Settings(data_dir=tmp_path, asr_engine="mock", llm_engine="mock", tts_engine="mock")`,
+so no network calls, model downloads or OS voice processes occur.
 
 ## End-to-end tests
 
@@ -62,11 +67,16 @@ What happens:
 6. A second spec verifies settings persistence through the REST API.
 7. A German spec switches the UI to German, uses `asr_language: de`, and asserts
    German mock transcription, reasoning and action payloads.
-8. `time-range.spec.ts` drives the session range sliders from the keyboard,
+8. `voice.spec.ts` stubs `HTMLMediaElement.play()` and covers automatic
+   narration, manual replay, stop/mute, German language matching, voice settings
+   persistence and speech fan-out to a second viewer tab.
+9. `time-range.spec.ts` drives the session range sliders from the keyboard,
    checks the filtered transcript badge and empty state, then resets the range.
 
 The fake device loops the WAV, so the segmenter produces a new utterance every
-few seconds without a human in the loop.
+few seconds without a human in the loop. The e2e core is started with
+`CTRA_TTS_ENGINE=mock`, so voice tests never depend on macOS voices or an audio
+device.
 
 ### Visual captures
 
@@ -109,6 +119,10 @@ same commit and deploys them together to GitHub Pages.
 - [ ] Settings survive a page reload.
 - [ ] Export contains transcript, reasoning, actions and artifacts.
 - [ ] Mock banner appears only when an engine is actually mocked.
+- [ ] Voice on speaks the next reply; Voice off and Stop silence it.
+- [ ] Replaying an older reasoning entry still produces audio after a reload.
+- [ ] A German session uses a German voice when one is installed.
+- [ ] A second viewer tab hears the same reply without owning a microphone.
 - [ ] Both range borders drag, the window shifts, keyboard arrows nudge, and the
       transcript follows the selection.
 - [ ] Layout holds at 360 px, 768 px and 1440 px widths.

@@ -24,6 +24,8 @@ flowchart LR
   LLM --> PARSE[Action parser]
   PARSE --> ACT[Action executor]
   ACT --> DB[(SQLite)]
+  LLM --> TTS[Local TTS]
+  TTS --> BUS
   LLM --> BUS
   ACT --> BUS
 ```
@@ -47,10 +49,11 @@ action surface small enough to trust.
 | Ollama streaming reasoning with debounce and context window | Shipped |
 | Action parsing, validation and execution (notes, tasks) | Shipped |
 | SQLite persistence and Markdown export | Shipped |
+| Local voice output (`say`, `espeak`, mock) with replay and stop | Shipped |
 | Dashboard: sessions, live transcript, reasoning, artifacts, settings | Shipped |
-| Playwright end-to-end suite with a fake microphone | Shipped |
-| German end-to-end: multilingual STT, reasoning, actions and UI | Shipped |
-| Partial transcripts, diarization, TTS, multi-user | Roadmap |
+| Playwright end-to-end suite with a fake microphone and stubbed audio | Shipped |
+| German end-to-end: multilingual STT, reasoning, actions, voice and UI | Shipped |
+| Partial transcripts, diarization, streaming voice chunks, multi-user | Roadmap |
 
 :::info Mock engines
 If `faster-whisper` is not installed or Ollama is not running, CTRA starts with

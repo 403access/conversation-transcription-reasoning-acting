@@ -27,7 +27,7 @@ Documentation is published from this folder at `/roadmap/…`.
 | **M1** | Vertical slice | Mic → transcript → reasoning → actions works end-to-end locally | ✅ |
 | **M2** | Real-model hardening | Partial transcripts, latency budgets, accuracy and load tests | 🚧 |
 | **M3** | Multi-user operations | Auth, shared sessions, multi-worker runtime | ⏳ |
-| **M4** | Action ecosystem | Approvals, local connectors, TTS, plugin surface | 💭 |
+| **M4** | Action ecosystem | Approvals, local connectors, streaming voice, plugin surface | 💭 |
 
 ## High-level tasks
 

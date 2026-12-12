@@ -23,8 +23,16 @@ function normalizeRange(range: TimeRangeValue, total: number): TimeRangeValue {
 export function SessionPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const { t } = useI18n();
-  const { state, sendAudio, reason, updateSettings, setLocalLevel, clearError } =
-    useSession(sessionId);
+  const {
+    state,
+    sendAudio,
+    reason,
+    updateSettings,
+    setLocalLevel,
+    clearError,
+    speak,
+    stopSpeech,
+  } = useSession(sessionId);
   const micRef = useRef(new MicStream());
   const [micActive, setMicActive] = useState(false);
   const [micBusy, setMicBusy] = useState(false);
@@ -96,8 +104,22 @@ export function SessionPage() {
     );
   }
 
+  const voiceOn = state.session?.settings.speak_replies ?? false;
+
+  const toggleVoice = () => {
+    if (!state.session) return;
+    const next = !state.session.settings.speak_replies;
+    if (!next) stopSpeech();
+    updateSettings({ ...state.session.settings, speak_replies: next });
+  };
+
+  const speakReasoning = (reasoningId: string, text: string) =>
+    speak({ reasoning_id: reasoningId, text });
+
   const mockEngines =
-    (state.engines?.asr.mock ?? false) || (state.engines?.llm.mock ?? false);
+    (state.engines?.asr.mock ?? false) ||
+    (state.engines?.llm.mock ?? false) ||
+    (state.engines?.tts?.mock ?? false);
   const levelBars = 32;
   const meterLevel = Math.min(1, state.level * (micActive ? 6 : 1));
 
@@ -129,6 +151,7 @@ export function SessionPage() {
             <ConnectionDot connection={state.connection} />
             <EngineBadge label={t("common.stt")} engine={state.engines?.asr} />
             <EngineBadge label={t("common.llm")} engine={state.engines?.llm} />
+            <EngineBadge label={t("common.tts")} engine={state.engines?.tts} />
             <span className="muted small">
               {t("session.clients", { count: state.clients })}
             </span>
@@ -158,6 +181,18 @@ export function SessionPage() {
           >
             <Icon name="sparkles" />
             {t("common.reasonNow")}
+          </button>
+          <button
+            type="button"
+            className={`button ghost voice-toggle ${voiceOn ? "is-on" : ""}`.trim()}
+            onClick={toggleVoice}
+            disabled={!state.session || state.connection !== "open"}
+            aria-pressed={voiceOn}
+            title={voiceOn ? t("common.voiceOn") : t("common.voiceOff")}
+            data-testid="voice-toggle"
+          >
+            <Icon name={voiceOn ? "volume" : "volumeOff"} />
+            {voiceOn ? t("common.voiceOn") : t("common.voiceOff")}
           </button>
           <a className="button ghost" href={api.exportUrl(sessionId)} download>
             <Icon name="download" />
@@ -307,7 +342,12 @@ export function SessionPage() {
           ) : null}
         </div>
         <div className="session-col">
-          <ReasoningPanel entries={state.reasoning} />
+          <ReasoningPanel
+            entries={state.reasoning}
+            speech={state.speech}
+            onSpeak={speakReasoning}
+            onStop={stopSpeech}
+          />
           <ActionsPanel actions={state.actions} artifacts={state.artifacts} />
         </div>
       </div>

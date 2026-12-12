@@ -5,9 +5,19 @@ export type EngineInfo = {
   mock: boolean;
 };
 
+export type VoiceInfo = {
+  name: string;
+  language: string | null;
+};
+
+export type TtsEngineInfo = EngineInfo & {
+  voices: VoiceInfo[];
+};
+
 export type Engines = {
   asr: EngineInfo;
   llm: EngineInfo;
+  tts: TtsEngineInfo;
   notes: string[];
   ollama_models?: string[];
 };
@@ -16,6 +26,7 @@ export type ModelsResponse = Engines & {
   asr_models: string[];
   llm_suggestions: string[];
   asr_languages: (string | null)[];
+  tts_engines: string[];
 };
 
 export type SessionSettings = {
@@ -25,6 +36,8 @@ export type SessionSettings = {
   auto_reason: boolean;
   reason_debounce_ms: number;
   context_utterances: number;
+  speak_replies: boolean;
+  tts_voice: string | null;
   system_prompt: string;
 };
 
@@ -114,9 +127,44 @@ export type ServerEvent =
   | { type: "action.proposed"; action: ActionRecord }
   | { type: "action.executed"; action: ActionRecord; artifact: Artifact | null }
   | {
+      type: "speech.start";
+      id: string;
+      text: string;
+      engine: string;
+      model: string;
+      voice: string | null;
+      language: string | null;
+      trigger: string | null;
+      source: string;
+    }
+  | {
+      type: "speech.final";
+      id: string;
+      text: string;
+      engine: string;
+      model: string;
+      voice: string | null;
+      language: string | null;
+      mime: string;
+      duration_ms: number;
+      audio: string;
+      trigger: string | null;
+      source: string;
+    }
+  | { type: "speech.failed"; id: string; message: string }
+  | { type: "speech.stopped"; id: string | null; reason: string }
+  | {
       type: "asr.status" | "llm.status";
       engine: string;
       model: string;
+      degraded?: boolean;
+      reason?: string;
+    }
+  | {
+      type: "tts.status";
+      engine: string;
+      model: string;
+      voices: VoiceInfo[];
       degraded?: boolean;
       reason?: string;
     }

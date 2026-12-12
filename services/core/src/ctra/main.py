@@ -35,12 +35,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.engines = engines
         app.state.hub = hub
         log.info(
-            "CTRA %s ready · asr=%s/%s · llm=%s/%s",
+            "CTRA %s ready · asr=%s/%s · llm=%s/%s · tts=%s/%s",
             __version__,
             engines.asr_engine,
             engines.asr_model,
             engines.llm_engine,
             engines.llm_model,
+            engines.tts_engine,
+            engines.tts_model,
         )
         for note in engines.notes:
             log.info("engine note: %s", note)

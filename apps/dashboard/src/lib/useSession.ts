@@ -21,6 +21,34 @@ export type ReasoningEntry = {
   pendingActions: number;
 };
 
+export type SpeechStatus = "idle" | "synthesizing" | "playing" | "error";
+
+export type SpeechView = {
+  status: SpeechStatus;
+  id: string | null;
+  text: string;
+  engine: string;
+  model: string;
+  voice: string | null;
+  language: string | null;
+  trigger: string | null;
+  durationMs: number | null;
+  error: string | null;
+};
+
+export const idleSpeech: SpeechView = {
+  status: "idle",
+  id: null,
+  text: "",
+  engine: "",
+  model: "",
+  voice: null,
+  language: null,
+  trigger: null,
+  durationMs: null,
+  error: null,
+};
+
 export type SessionState = {
   loaded: boolean;
   connection: "connecting" | "open" | "closed";
@@ -34,6 +62,7 @@ export type SessionState = {
   level: number;
   speaking: boolean;
   clients: number;
+  speech: SpeechView;
   lastError: string | null;
 };
 
@@ -50,6 +79,7 @@ const initialState: SessionState = {
   level: 0,
   speaking: false,
   clients: 0,
+  speech: idleSpeech,
   lastError: null,
 };
 
@@ -57,7 +87,10 @@ type Action =
   | { type: "connection"; value: SessionState["connection"] }
   | { type: "event"; event: ServerEvent }
   | { type: "clearError" }
-  | { type: "localLevel"; level: number };
+  | { type: "localLevel"; level: number }
+  | { type: "speechEnded" }
+  | { type: "speechStoppedLocal" }
+  | { type: "speechError"; message: string };
 
 function toEntry(record: ReasoningRecord): ReasoningEntry {
   return {
@@ -79,6 +112,16 @@ function reducer(state: SessionState, action: Action): SessionState {
       return { ...state, lastError: null };
     case "localLevel":
       return { ...state, level: action.level };
+    case "speechEnded":
+      return { ...state, speech: { ...state.speech, status: "idle" } };
+    case "speechStoppedLocal":
+      return { ...state, speech: { ...idleSpeech } };
+    case "speechError":
+      return {
+        ...state,
+        speech: { ...state.speech, status: "error", error: action.message },
+        lastError: action.message,
+      };
     case "event":
       break;
     default:
@@ -221,6 +264,66 @@ function reducer(state: SessionState, action: Action): SessionState {
           : state.engines,
         lastError: event.degraded ? (event.reason ?? state.lastError) : state.lastError,
       };
+    case "speech.start":
+      return {
+        ...state,
+        speech: {
+          status: "synthesizing",
+          id: event.id,
+          text: event.text,
+          engine: event.engine,
+          model: event.model,
+          voice: event.voice,
+          language: event.language,
+          trigger: event.trigger,
+          durationMs: null,
+          error: null,
+        },
+      };
+    case "speech.final":
+      return {
+        ...state,
+        speech: {
+          status: "playing",
+          id: event.id,
+          text: event.text,
+          engine: event.engine,
+          model: event.model,
+          voice: event.voice,
+          language: event.language,
+          trigger: event.trigger,
+          durationMs: event.duration_ms,
+          error: null,
+        },
+      };
+    case "speech.failed":
+      return {
+        ...state,
+        speech: { ...state.speech, status: "error", error: event.message },
+        lastError: event.message,
+      };
+    case "speech.stopped":
+      return { ...state, speech: { ...state.speech, status: "idle" } };
+    case "tts.status":
+      return {
+        ...state,
+        engines: state.engines
+          ? {
+              ...state.engines,
+              tts: {
+                ...state.engines.tts,
+                engine: event.engine,
+                model: event.model,
+                mock: event.engine === "mock",
+                voices: event.voices,
+              },
+              notes: event.degraded
+                ? [...state.engines.notes, event.reason ?? "Voice engine degraded"]
+                : state.engines.notes,
+            }
+          : state.engines,
+        lastError: event.degraded ? (event.reason ?? state.lastError) : state.lastError,
+      };
     case "warning":
       return { ...state, lastError: event.message };
     case "error":
@@ -235,6 +338,40 @@ function reducer(state: SessionState, action: Action): SessionState {
 export function useSession(sessionId: string | undefined) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const socketRef = useRef<WebSocket | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const stopAudio = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.onended = null;
+    audio.onerror = null;
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+    audioRef.current = null;
+  }, []);
+
+  const playAudio = useCallback(
+    (src: string) => {
+      stopAudio();
+      const audio = new Audio(src);
+      audio.preload = "auto";
+      audio.onended = () => dispatch({ type: "speechEnded" });
+      audio.onerror = () =>
+        dispatch({ type: "speechError", message: "Audio playback failed." });
+      audioRef.current = audio;
+      void audio.play().catch((error: unknown) => {
+        dispatch({
+          type: "speechError",
+          message:
+            error instanceof Error ? error.message : "Audio playback was blocked.",
+        });
+      });
+    },
+    [stopAudio],
+  );
+
+  useEffect(() => () => stopAudio(), [stopAudio]);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -255,12 +392,19 @@ export function useSession(sessionId: string | undefined) {
       socket.onmessage = (message: MessageEvent) => {
         if (typeof message.data !== "string") return;
         try {
-          dispatch({ type: "event", event: JSON.parse(message.data) as ServerEvent });
+          const event = JSON.parse(message.data) as ServerEvent;
+          if (event.type === "speech.start" || event.type === "speech.stopped") {
+            stopAudio();
+          } else if (event.type === "speech.final") {
+            playAudio(`data:${event.mime};base64,${event.audio}`);
+          }
+          dispatch({ type: "event", event });
         } catch {
           /* ignore malformed frames */
         }
       };
       socket.onclose = () => {
+        stopAudio();
         dispatch({ type: "connection", value: "closed" });
         if (disposed) return;
         attempt = Math.min(attempt + 1, 5);
@@ -276,7 +420,7 @@ export function useSession(sessionId: string | undefined) {
       socketRef.current?.close();
       socketRef.current = null;
     };
-  }, [sessionId]);
+  }, [sessionId, playAudio, stopAudio]);
 
   const send = useCallback((payload: unknown) => {
     const socket = socketRef.current;
@@ -307,7 +451,28 @@ export function useSession(sessionId: string | undefined) {
     [],
   );
 
+  const speak = useCallback(
+    (request?: { text?: string; reasoning_id?: string }) =>
+      send({ type: "control.speak", ...request }),
+    [send],
+  );
+
+  const stopSpeech = useCallback(() => {
+    stopAudio();
+    dispatch({ type: "speechStoppedLocal" });
+    send({ type: "control.stop_speech" });
+  }, [send, stopAudio]);
+
   const clearError = useCallback(() => dispatch({ type: "clearError" }), []);
 
-  return { state, sendAudio, reason, updateSettings, setLocalLevel, clearError };
+  return {
+    state,
+    sendAudio,
+    reason,
+    updateSettings,
+    setLocalLevel,
+    clearError,
+    speak,
+    stopSpeech,
+  };
 }

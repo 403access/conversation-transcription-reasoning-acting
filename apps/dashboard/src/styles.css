@@ -2083,7 +2083,7 @@ h1 {
   margin: 0;
   padding: 22px 18px 8px;
   display: grid;
-  grid-template-columns: repeat(8, minmax(104px, 1fr));
+  grid-template-columns: repeat(9, minmax(104px, 1fr));
   overflow-x: auto;
 }
 
@@ -2763,4 +2763,77 @@ h1 {
   .flow-wire div {
     grid-template-columns: 58px minmax(0, 1fr);
   }
+}
+
+/* ---------------------------------------------------------------- voice output */
+
+.reasoning-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.speech-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(92, 242, 182, 0.24);
+  background: rgba(92, 242, 182, 0.06);
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.speech-synthesizing {
+  color: var(--warn);
+  border-color: rgba(255, 209, 102, 0.28);
+  background: rgba(255, 209, 102, 0.06);
+}
+
+.speech-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: breathe 1.2s ease-in-out infinite;
+}
+
+.icon-button.tiny {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+
+.entry-meta .icon-button {
+  margin-left: auto;
+}
+
+.icon-button.is-speaking {
+  color: var(--accent);
+  border-color: rgba(92, 242, 182, 0.45);
+  background: rgba(92, 242, 182, 0.1);
+  box-shadow: 0 0 0 3px rgba(92, 242, 182, 0.08);
+}
+
+.reasoning-entry.is-speaking {
+  border-color: rgba(92, 242, 182, 0.42);
+  background: linear-gradient(180deg, rgba(92, 242, 182, 0.07), rgba(92, 242, 182, 0.02));
+}
+
+.voice-toggle.is-on {
+  color: var(--accent);
+  border-color: rgba(92, 242, 182, 0.28);
+}
+
+.settings-engine {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
 }

@@ -16,10 +16,12 @@ description: Run the core service, the dashboard and the optional local models.
 | [uv](https://docs.astral.sh/uv/) | any recent | Python environment and runner |
 | [Ollama](https://ollama.com) | optional | Real local reasoning |
 | faster-whisper | optional extra | Real local speech-to-text |
+| `say` (macOS) or `espeak-ng` (Linux) | optional | Real local voice output |
 
 :::tip No models yet?
-You do not need Ollama or whisper to run CTRA. Both engines fall back to
-deterministic mocks and the dashboard shows a "Mock engines active" banner.
+You do not need Ollama, whisper or an OS voice to run CTRA. All three engines
+fall back to deterministic mocks and the dashboard shows a "Mock engines active"
+banner.
 :::
 
 ## Install

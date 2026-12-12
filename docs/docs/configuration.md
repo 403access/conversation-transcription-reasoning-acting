@@ -28,6 +28,10 @@ make dev-core
 | `CTRA_LLM_MODEL` | `llama3.2:3b` | Ollama model tag |
 | `CTRA_LLM_NUM_CTX` | `4096` | Ollama KV-cache window; keeps memory bounded |
 | `CTRA_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama base URL |
+| `CTRA_TTS_ENGINE` | `auto` | `auto`, `say`, `espeak` or `mock` |
+| `CTRA_TTS_VOICE` | empty | Default local voice name |
+| `CTRA_TTS_AUTO_SPEAK` | `false` | New sessions start with spoken reasoning replies |
+| `CTRA_TTS_MAX_CHARS` | `600` | Hard cap on characters sent to a synthesizer |
 | `CTRA_AUTO_REASON` | `true` | Default auto-reasoning for new sessions |
 | `CTRA_REASON_DEBOUNCE_MS` | `1500` | Quiet window before an automatic pass |
 | `CTRA_CONTEXT_UTTERANCES` | `8` | Number of recent utterances given to the model |
@@ -62,10 +66,13 @@ dashboard itself switches between English and German from the sidebar. See
    and add a note to `/api/health`.
 2. **LLM** — if Ollama answers `/api/tags` within 1.5 s and at least one model is
    installed, use it. Otherwise use the mock and add a note.
+3. **TTS** — prefer macOS `say`, then `espeak-ng`/`espeak`. If neither exists,
+   use the deterministic mock voice and add a note.
 
-Forcing `faster-whisper` or `ollama` does not crash when unavailable; the engine
-degrades and reports why. Forcing `mock` disables network probes entirely, which
-is what tests use.
+Forcing `faster-whisper`, `ollama` or `say` does not crash when unavailable; the
+engine degrades and reports why. Forcing `mock` disables network probes entirely,
+which is what tests use. See [Local voice output](./voice.md) for the scenarios,
+UI controls and protocol details.
 
 ## Session settings
 
@@ -79,6 +86,8 @@ Each session stores its own settings, editable in the dashboard:
 | `auto_reason` | `true` | Reason after each final utterance |
 | `reason_debounce_ms` | `1500` | Cancelled and rescheduled on new speech |
 | `context_utterances` | `8` | Older lines fall out of the prompt |
+| `speak_replies` | process default | Speak each reasoning reply through a local voice |
+| `tts_voice` | process default | Specific OS voice; empty uses the language-matched default |
 | `system_prompt` | built-in | Includes the action contract |
 
 Changes are persisted immediately and acknowledged with a `session.settings`

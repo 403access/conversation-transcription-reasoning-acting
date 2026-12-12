@@ -27,6 +27,7 @@ services/core       FastAPI service: audio, ASR, LLM, actions, SQLite
 | `ctra.audio.segmenter` | Energy VAD with pre-roll, hangover and forced cuts |
 | `ctra.asr.*` | faster-whisper adapter and deterministic mock |
 | `ctra.llm.*` | Ollama streaming adapter, mock and action block parser |
+| `ctra.tts.*` | macOS `say`, Linux `espeak` and deterministic mock voice |
 | `ctra.actions` | Validation and execution of the tiny action surface |
 | `ctra.store` | SQLite schema and queries |
 | `ctra.engines` | Availability probing, fallbacks, engine metadata |
@@ -54,6 +55,9 @@ sequenceDiagram
   R->>W: reasoning.final
   W->>D: actions + artifacts
   W-->>B: action.executed
+  W->>T: synthesize(reply)
+  T-->>W: WAV + duration
+  W-->>B: speech.final (base64 WAV)
 ```
 
 The socket is bidirectional and multiplexed. Browsers send raw audio frames
@@ -96,6 +100,17 @@ unknown types and invalid payloads, stores a receipt, and never runs shell
 commands or network calls. Broader connectors belong behind explicit approvals
 (see the roadmap).
 
+### Voice output is local, cancellable and optional
+
+Speech is synthesized on the host by `say` (macOS) or `espeak-ng` (Linux), with a
+deterministic mock for tests and systems without a voice binary. The runtime
+assigns each utterance a generation, serializes synthesis, and drops results
+from older generations; a newer reply, **Stop**, **Voice off**, or the session
+closing cancels the active one. Audio is one base64 WAV per reply, fanned out
+like every other event so viewer-only tabs hear it too. Raw speech text is
+truncated to `CTRA_TTS_MAX_CHARS` and never leaves the machine. See
+[Local voice output](./voice.md).
+
 ## Concurrency and backpressure
 
 - One ASR worker per session consumes a bounded queue (32 segments). If the
@@ -113,6 +128,8 @@ commands or network calls. Broader connectors belong behind explicit approvals
 - No diarization, no partial transcripts, no wake word.
 - English-centric defaults, though whisper supports many languages.
 - Actions only write local artifacts; no external connectors.
-- TTS, screen capture and calendar integration are not implemented.
+- Voice output is one WAV per reply, with explicit cancellation but no acoustic
+  barge-in or streaming chunks. Screen capture and calendar integration are not
+  implemented.
 
 Each of these appears in the [roadmap](/roadmap) with acceptance criteria.

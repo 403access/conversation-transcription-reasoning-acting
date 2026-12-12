@@ -71,6 +71,13 @@ const GLYPHS: Record<GlyphName, ReactNode> = {
       <path d="M8 12l3 3 5-6" />
     </>
   ),
+  speak: (
+    <>
+      <path d="M11 5L6 9H3v6h3l5 4z" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+    </>
+  ),
   review: (
     <>
       <rect x="3" y="4" width="18" height="13" rx="2" />

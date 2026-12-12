@@ -9,6 +9,8 @@ test("health reports deterministic mock engines", async ({ request }) => {
   expect(body.status).toBe("ok");
   expect(body.engines.asr.engine).toBe("mock");
   expect(body.engines.llm.engine).toBe("mock");
+  expect(body.engines.tts.engine).toBe("mock");
+  expect(body.engines.tts.voices[0].name).toBe("mock");
 });
 
 test("session REST contract: create, read, export, delete", async ({ request }) => {

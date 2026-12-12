@@ -20,6 +20,13 @@ and `/ws` to it, so browser code uses relative URLs.
   "engines": {
     "asr": { "engine": "mock", "model": "mock-asr-1", "local": true, "mock": true },
     "llm": { "engine": "mock", "model": "mock-reasoner-1", "local": true, "mock": true },
+    "tts": {
+      "engine": "mock",
+      "model": "mock-tts-1",
+      "local": true,
+      "mock": true,
+      "voices": [{ "name": "mock", "language": null }]
+    },
     "notes": ["Ollama is not running; using mock reasoning"],
     "ollama_models": []
   }
@@ -28,8 +35,8 @@ and `/ws` to it, so browser code uses relative URLs.
 
 ### `GET /api/models`
 
-Health payload plus `asr_models`, `llm_suggestions` and `asr_languages` for UI
-pickers.
+Health payload plus `asr_models`, `llm_suggestions`, `asr_languages` and
+`tts_engines` for UI pickers. The active TTS voices are under `tts.voices`.
 
 ### `GET /api/sessions`
 
@@ -78,6 +85,17 @@ pushed to any live runtime.
 Runs one reasoning pass synchronously (events still stream over the socket) and
 returns `{"status": "ok"}`. With no transcript and no prompt it is a no-op.
 
+### `POST /api/sessions/{id}/speak`
+
+```json
+{ "text": "Optional text", "reasoning_id": "r_…", "voice": "Anna", "language": "de" }
+```
+
+Synthesizes a local voice reply and returns `{"status": "ok"}`. If `text` is
+omitted, the reasoning record named by `reasoning_id` is used; if that is also
+omitted, the latest reasoning reply is spoken. A session with neither text nor
+reasoning returns `400`.
+
 ### `GET /api/sessions/{id}/export`
 
 `text/markdown` with transcript, reasoning, actions and artifacts.
@@ -103,6 +121,8 @@ Control messages:
 
 ```json
 { "type": "control.reason", "prompt": null }
+{ "type": "control.speak", "text": "Optional text", "reasoning_id": "r_…" }
+{ "type": "control.stop_speech" }
 { "type": "control.update_settings", "settings": { "context_utterances": 6 } }
 { "type": "control.ping" }
 ```
@@ -126,6 +146,11 @@ Control messages:
 | `reasoning.failed` | `id`, `message` |
 | `action.proposed` | `action` |
 | `action.executed` | `action`, `artifact` or `null` |
+| `speech.start` | `id`, `text`, `engine`, `model`, `voice`, `language`, `trigger`, `source` |
+| `speech.final` | `id`, `text`, `engine`, `model`, `voice`, `language`, `mime`, `duration_ms`, `audio` (base64), `trigger`, `source` |
+| `speech.failed` | `id`, `message` |
+| `speech.stopped` | `id`, `reason` |
+| `tts.status` | `engine`, `model`, `voices`, optional `degraded`, `reason` |
 | `asr.status` / `llm.status` | `engine`, `model`, optional `degraded`, `reason` |
 | `warning` / `error` | `message` |
 | `pong` | `ts` |
@@ -180,5 +205,7 @@ Constraints:
 | Invalid settings | `error` event, state unchanged |
 | ASR failure | Mock fallback, `asr.status` with `degraded: true`, `error` event |
 | LLM failure | Mock fallback, `llm.status` with `degraded: true`, `reasoning.failed` |
+| TTS failure | Mock fallback, `tts.status` with `degraded: true`, optional retry, `speech.failed` |
+| Empty speak request | `warning` over WebSocket, `400` over REST |
 | Unknown session | WebSocket close `4404`, REST `404` |
 | Audio backlog | Oldest segment dropped, `warning` event |

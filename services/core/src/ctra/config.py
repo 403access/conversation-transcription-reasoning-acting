@@ -56,6 +56,10 @@ class Settings:
     llm_model: str = "llama3.2:3b"
     llm_num_ctx: int = 4096
     ollama_url: str = "http://127.0.0.1:11434"
+    tts_engine: str = "auto"
+    tts_voice: str | None = None
+    tts_auto_speak: bool = False
+    tts_max_chars: int = 600
     cors_origins: tuple[str, ...] = DEFAULT_CORS_ORIGINS
     auto_reason: bool = True
     reason_debounce_ms: int = 1500
@@ -89,6 +93,10 @@ def load_settings() -> Settings:
         llm_model=_env("CTRA_LLM_MODEL", "llama3.2:3b") or "llama3.2:3b",
         llm_num_ctx=_env_int("CTRA_LLM_NUM_CTX", 4096),
         ollama_url=_env("CTRA_OLLAMA_URL", "http://127.0.0.1:11434") or "http://127.0.0.1:11434",
+        tts_engine=(_env("CTRA_TTS_ENGINE", "auto") or "auto").strip().lower(),
+        tts_voice=_env("CTRA_TTS_VOICE"),
+        tts_auto_speak=_env_bool("CTRA_TTS_AUTO_SPEAK", False),
+        tts_max_chars=max(80, _env_int("CTRA_TTS_MAX_CHARS", 600)),
         cors_origins=DEFAULT_CORS_ORIGINS + extra_origins,
         auto_reason=_env_bool("CTRA_AUTO_REASON", True),
         reason_debounce_ms=_env_int("CTRA_REASON_DEBOUNCE_MS", 1500),

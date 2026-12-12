@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "../lib/i18n";
 import type { Engines, SessionSettings } from "../lib/protocol";
+import { EngineBadge } from "./Badges";
 import { Icon } from "./Icon";
 
 const LANGUAGES: { value: string; label: string }[] = [
@@ -143,6 +144,44 @@ export function SettingsPanel({
           />
           <span>{t("settings.autoReason")}</span>
         </label>
+
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={draft.speak_replies}
+            onChange={(event) => update("speak_replies", event.target.checked)}
+          />
+          <span>{t("settings.speakReplies")}</span>
+        </label>
+
+        <div className="field-row">
+          <label className="field">
+            <span>{t("settings.voice")}</span>
+            <select
+              aria-label={t("settings.voice")}
+              value={draft.tts_voice ?? ""}
+              onChange={(event) =>
+                update("tts_voice", event.target.value === "" ? null : event.target.value)
+              }
+            >
+              <option value="">{t("settings.voiceDefault")}</option>
+              {(engines?.tts?.voices ?? []).map((voice) => (
+                <option key={`${voice.name}-${voice.language ?? ""}`} value={voice.name}>
+                  {voice.name}
+                  {voice.language ? ` · ${voice.language}` : ""}
+                </option>
+              ))}
+            </select>
+            <em>{t("settings.voiceHint")}</em>
+          </label>
+          <div className="field">
+            <span>{t("settings.voiceEngine")}</span>
+            <div className="settings-engine">
+              <EngineBadge label={t("common.tts")} engine={engines?.tts} />
+            </div>
+            {engines?.tts?.mock ? <em>{t("settings.voiceMock")}</em> : null}
+          </div>
+        </div>
 
         <details className="advanced">
           <summary>{t("settings.systemPrompt")}</summary>

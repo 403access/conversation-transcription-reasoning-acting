@@ -33,6 +33,11 @@ const pipeline = [
     name: "Handeln",
     copy: "Geprüfte Aktionen werden zu Notizen und Aufgaben im Sitzungsspeicher.",
   },
+  {
+    step: "06",
+    name: "Vorlesen",
+    copy: "Eine lokale Systemstimme liest die Antwort vor; jederzeit wiederholen, stoppen oder stummschalten.",
+  },
 ];
 
 const features = [
@@ -51,6 +56,10 @@ const features = [
   {
     title: "Kleiner Aktionsvertrag",
     copy: "Das Modell darf Notizen und Aufgaben vorschlagen — sonst nichts. Der Executor prüft jede Payload, bevor sie den Speicher erreicht.",
+  },
+  {
+    title: "Lokale Sprachausgabe",
+    copy: "say auf macOS, espeak-ng auf Linux oder ein deterministischer Mock. Antworten automatisch vorlesen, einzeln wiederholen und sofort stoppen.",
   },
   {
     title: "Alles bleibt erhalten",
@@ -194,7 +203,7 @@ CTRA_ASR_MODEL=small CTRA_ASR_LANGUAGE=de make dev`;
         ))}
       </ol>
       <div class="flowline" aria-hidden="true">
-        <span>Mikrofon</span><i /><span>PCM</span><i /><span>VAD</span><i /><span>Whisper</span><i /><span>Ollama</span><i /><span>Aktionen</span>
+        <span>Mikrofon</span><i /><span>PCM</span><i /><span>VAD</span><i /><span>Whisper</span><i /><span>Ollama</span><i /><span>Aktionen</span><i /><span>Stimme</span>
       </div>
     </section>
 

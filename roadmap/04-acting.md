@@ -66,11 +66,18 @@ reported back to the UI.
 - [ ] Require explicit configuration plus approval mode for every connector.
 - [ ] Document the threat model before implementation.
 
-### ACT-7 · Speech output — 💭 Exploring
+### ACT-7 · Speech output — ✅ Shipped
 
-- [ ] Local TTS (`say` on macOS, Piper elsewhere) triggered by `speak`.
-- [ ] Queue and cancel semantics so the assistant does not talk over people.
-- [ ] Mute control and per-session voice settings.
+- [x] Local TTS (`say` on macOS, `espeak-ng` on Linux, deterministic mock)
+  triggered by automatic reasoning and `control.speak`.
+- [x] Generation-based queue and cancel semantics: a newer reply, Stop or Voice
+  off invalidates the in-flight synthesis.
+- [x] Mute control, per-session voice settings and a replay button per reply.
+- [x] `speech.*` events, `tts.status`, `/api/sessions/{id}/speak` and voice-aware
+  settings in the dashboard.
+- [x] Unit, WebSocket and Playwright coverage, including German voice output and
+  two-client fan-out.
+- [ ] Streaming audio chunks and acoustic barge-in remain future work.
 
 ### ACT-8 · Undo and audit — ⏳ Next
 

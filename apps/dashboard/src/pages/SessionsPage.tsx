@@ -96,6 +96,7 @@ export function SessionsPage() {
       <div className="engine-strip">
         <EngineBadge label={t("common.stt")} engine={engines?.asr} />
         <EngineBadge label={t("common.llm")} engine={engines?.llm} />
+        <EngineBadge label={t("common.tts")} engine={engines?.tts} />
         <span className="engine-note">{t("sessions.engineNote")}</span>
         <Link className="text-link" to="/settings">
           {t("sessions.runtimeLink")} <span aria-hidden="true">→</span>

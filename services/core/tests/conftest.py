@@ -15,6 +15,7 @@ def settings(tmp_path: Path) -> Settings:
         data_dir=tmp_path,
         asr_engine="mock",
         llm_engine="mock",
+        tts_engine="mock",
         auto_reason=False,
         reason_debounce_ms=250,
     )

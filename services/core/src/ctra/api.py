@@ -16,6 +16,7 @@ from ctra.schemas import (
     SessionCreate,
     SessionPatch,
     SessionSettings,
+    SpeakRequest,
 )
 from ctra.store import Store
 
@@ -60,6 +61,7 @@ def models(request: Request) -> dict[str, Any]:
         "asr_models": ["tiny", "base", "small", "medium", "large-v3", "tiny.en", "base.en"],
         "llm_suggestions": ["llama3.2:3b", "qwen2.5:7b", "gemma3:4b", "phi4-mini"],
         "asr_languages": [None, "en", "de", "fr", "es", "it", "nl", "pl"],
+        "tts_engines": ["auto", "say", "espeak", "mock"],
     }
 
 
@@ -79,6 +81,8 @@ def create_session(request: Request, payload: SessionCreate) -> dict[str, Any]:
         auto_reason=core.auto_reason,
         reason_debounce_ms=core.reason_debounce_ms,
         context_utterances=core.context_utterances,
+        speak_replies=core.tts_auto_speak,
+        tts_voice=core.tts_voice,
     )
     settings = payload.settings or defaults
     title = (payload.title or "").strip() or datetime.now().strftime("Session · %d %b %Y, %H:%M")
@@ -125,6 +129,48 @@ async def trigger_reasoning(
     if runtime is None:
         raise HTTPException(status_code=404, detail="Session not found")
     await runtime.reason_now(prompt=payload.prompt if payload else None)
+    return {"status": "ok"}
+
+
+@router.post("/sessions/{session_id}/speak")
+async def speak_session(
+    request: Request, session_id: str, payload: SpeakRequest | None = None
+) -> dict[str, str]:
+    _get_session_or_404(request, session_id)
+    runtime = await _hub(request).get(session_id)
+    if runtime is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    payload = payload or SpeakRequest()
+    text = (payload.text or "").strip()
+    if not text and payload.reasoning_id:
+        record = next(
+            (
+                item
+                for item in _store(request).list_reasoning(session_id, limit=50)
+                if item["id"] == payload.reasoning_id
+            ),
+            None,
+        )
+        if record is not None:
+            text = str(record["text"]).strip()
+    if not text:
+        latest = _store(request).list_reasoning(session_id, limit=1)
+        if latest:
+            text = str(latest[-1]["text"]).strip()
+    if not text:
+        raise HTTPException(
+            status_code=400,
+            detail="Nothing to speak yet; provide text or reason first",
+        )
+
+    await runtime.speak_now(
+        text,
+        language=payload.language,
+        voice=payload.voice,
+        trigger=payload.reasoning_id,
+        source="api",
+    )
     return {"status": "ok"}
 
 

@@ -1,0 +1,162 @@
+from __future__ import annotations
+
+import asyncio
+import io
+import wave
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from ctra.config import Settings
+from ctra.engines import detect_engines
+from ctra.tts.base import Voice, wav_duration_ms
+from ctra.tts.mock import MockSpeechSynthesizer
+from ctra.tts.say import SaySpeechSynthesizer, parse_voices
+
+
+def _synthesize(text: str, language: str | None = None, voice: str | None = None):
+    return asyncio.run(
+        MockSpeechSynthesizer().synthesize(text, language=language, voice=voice)
+    )
+
+
+def test_mock_speech_is_a_valid_wav() -> None:
+    speech = _synthesize("Hello local voice")
+
+    assert speech.audio.startswith(b"RIFF")
+    with wave.open(io.BytesIO(speech.audio), "rb") as wav:
+        assert wav.getnchannels() == 1
+        assert wav.getsampwidth() == 2
+        assert wav.getframerate() == 22_050
+        assert wav.getnframes() > 0
+
+    assert speech.engine == "mock"
+    assert speech.model == "mock-tts-1"
+    assert speech.mime == "audio/wav"
+    assert speech.duration_ms == wav_duration_ms(speech.audio)
+    assert speech.duration_ms > 0
+
+
+def test_mock_speech_duration_scales_with_text() -> None:
+    short = _synthesize("one")
+    long = _synthesize("one two three four five six seven eight nine ten")
+
+    assert long.duration_ms > short.duration_ms
+
+
+def test_mock_speech_echoes_requested_voice_and_stays_bounded() -> None:
+    speech = _synthesize("x " * 500, language="de", voice="mock-de")
+
+    assert speech.voice == "mock-de"
+    assert speech.duration_ms <= 6_000
+
+
+def test_parse_say_voice_listing() -> None:
+    output = (
+        "Albert              en_US    # Hello! My name is Albert.\n"
+        "Anna (German (Germany)) de_DE    # Hallo! Ich heisse Anna.\n"
+        "Anna (German (Germany)) de_DE    # duplicate entries are removed\n"
+        "\n"
+    )
+
+    voices = parse_voices(output)
+
+    assert Voice(name="Albert", language="en_US") in voices
+    assert Voice(name="Anna (German (Germany))", language="de_DE") in voices
+    assert len(voices) == 2
+
+
+def test_detect_engines_uses_mock_tts_when_forced(tmp_path: Path) -> None:
+    settings = Settings(
+        data_dir=tmp_path,
+        asr_engine="mock",
+        llm_engine="mock",
+        tts_engine="mock",
+    )
+
+    status = asyncio.run(detect_engines(settings))
+
+    assert status.tts_engine == "mock"
+    assert status.tts_model == "mock-tts-1"
+    assert [voice.name for voice in status.tts_voices] == ["mock"]
+
+
+def test_detect_engines_prefers_an_available_local_voice(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import ctra.engines as engines
+
+    monkeypatch.setattr(engines.say_tts, "available", lambda: True)
+    monkeypatch.setattr(
+        engines.say_tts, "list_voices", lambda: [Voice(name="Anna", language="de_DE")]
+    )
+
+    settings = Settings(
+        data_dir=tmp_path,
+        asr_engine="mock",
+        llm_engine="mock",
+        tts_engine="auto",
+    )
+
+    status = asyncio.run(detect_engines(settings))
+
+    assert status.tts_engine == "say"
+    assert status.tts_voices == [Voice(name="Anna", language="de_DE")]
+
+
+def test_missing_requested_engine_degrades_to_mock(tmp_path: Path, monkeypatch) -> None:
+    import ctra.engines as engines
+
+    monkeypatch.setattr(engines.say_tts, "available", lambda: False)
+    monkeypatch.setattr(engines.espeak_tts, "available", lambda: False)
+
+    settings = Settings(
+        data_dir=tmp_path,
+        asr_engine="mock",
+        llm_engine="mock",
+        tts_engine="say",
+    )
+
+    status = asyncio.run(detect_engines(settings))
+
+    assert status.tts_engine == "mock"
+    assert any("say requested" in note for note in status.notes)
+
+
+def test_say_resolves_a_language_matched_voice() -> None:
+    synthesizer = SaySpeechSynthesizer(
+        voices=[Voice(name="Anna", language="de_DE"), Voice(name="Albert", language="en_US")]
+    )
+
+    assert synthesizer._resolve_voice("de", None) == "Anna"
+    assert synthesizer._resolve_voice("en-GB", None) == "Albert"
+    assert synthesizer._resolve_voice("fr", None) is None
+    assert synthesizer._resolve_voice("de", "Explicit") == "Explicit"
+
+
+def test_models_exposes_tts_engine(client: TestClient) -> None:
+    body = client.get("/api/models").json()
+
+    assert body["tts"]["engine"] == "mock"
+    assert body["tts"]["mock"] is True
+    assert body["tts"]["voices"][0]["name"] == "mock"
+    assert "say" in body["tts_engines"]
+
+
+def test_speak_endpoint_with_explicit_text(client: TestClient) -> None:
+    session = client.post("/api/sessions", json={"title": "voice"}).json()
+
+    response = client.post(
+        f"/api/sessions/{session['id']}/speak", json={"text": "Hello local voice"}
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+def test_speak_endpoint_requires_something_to_say(client: TestClient) -> None:
+    session = client.post("/api/sessions", json={}).json()
+
+    response = client.post(f"/api/sessions/{session['id']}/speak", json={})
+
+    assert response.status_code == 400

@@ -8,11 +8,15 @@ inference and state stay on your machine.
 - **Local STT** with faster-whisper (CTranslate2) and a deterministic mock
   fallback.
 - **Local reasoning** through Ollama, streamed token by token.
+- **Local voice output** with macOS `say`, Linux `espeak-ng` or a deterministic
+  mock; automatic narration, replay, stop and per-session voices.
 - **German and multilingual** — multilingual Whisper by default, language-locked
-  reasoning, German action payloads and a complete EN/DE dashboard.
+  reasoning, language-matched voices, German action payloads and a complete
+  EN/DE dashboard.
 - **Validated actions** — notes and tasks written to SQLite, never shell access.
-- **Live dashboard** for sessions, transcripts, reasoning traces and artifacts.
-- **End-to-end tests** driven by a fake microphone in Playwright.
+- **Live dashboard** for sessions, transcripts, reasoning traces, artifacts and
+  spoken replies.
+- **End-to-end tests** driven by a fake microphone and stubbed audio in Playwright.
 - **Docs + marketing site** deployed together to GitHub Pages.
 
 ```mermaid
@@ -22,10 +26,12 @@ flowchart LR
   VAD --> ASR[faster-whisper]
   ASR --> LLM[Ollama]
   LLM --> ACT[Action executor]
+  LLM --> TTS[Local TTS]
   ACT --> DB[(SQLite)]
   ASR --> DASH[Dashboard]
   LLM --> DASH
   ACT --> DASH
+  TTS --> DASH
 ```
 
 ## Quickstart
@@ -60,7 +66,7 @@ Then restart the core. The startup log reports `asr=faster-whisper/…` and
 
 | Path | What lives there |
 | --- | --- |
-| `services/core` | FastAPI service: audio segmenter, ASR, Ollama, actions, SQLite |
+| `services/core` | FastAPI service: audio segmenter, ASR, Ollama, local TTS, actions, SQLite |
 | `apps/dashboard` | React + Vite dashboard: mic capture, live transcript, reasoning, settings |
 | `apps/marketing` | Astro static marketing site (GitHub Pages) |
 | `docs` | Docusaurus documentation and ADRs |
@@ -80,14 +86,17 @@ Then restart the core. The startup log reports `asr=faster-whisper/…` and
 ## Testing
 
 ```bash
-make test        # pytest: segmenter, actions, REST, WebSocket pipeline
-make test-e2e    # Playwright: fake mic -> transcript -> reasoning -> actions
+make test        # pytest: segmenter, actions, REST, WebSocket pipeline, voice
+make test-e2e    # Playwright: fake mic -> transcript -> reasoning -> actions -> voice
 make lint        # ruff + TypeScript
 make build       # dashboard, docs, marketing site
 ```
 
-Tests never download models and never call a network service. The e2e run starts
-its own core and dashboard and injects a generated WAV as Chromium's microphone.
+Tests never download models and never call a network service. Voice output uses
+the deterministic mock engine in tests; the e2e browser stubs `HTMLMediaElement`
+so the suite asserts local WAV delivery without an audio device. The e2e run
+starts its own core and dashboard and injects a generated WAV as Chromium's
+microphone.
 
 ## Configuration
 
@@ -102,6 +111,9 @@ Everything has a working default. See [`.env.example`](./.env.example) and
 | `CTRA_ASR_LANGUAGE` | `auto` |
 | `CTRA_LLM_MODEL` | `llama3.2:3b` |
 | `CTRA_LLM_NUM_CTX` | `4096` |
+| `CTRA_TTS_ENGINE` | `auto` (`say` or `espeak` or `mock`) |
+| `CTRA_TTS_VOICE` | empty (system/language default) |
+| `CTRA_TTS_AUTO_SPEAK` | `false` |
 | `CTRA_DATA_DIR` | `./data` |
 | `CTRA_REASON_DEBOUNCE_MS` | `1500` |
 

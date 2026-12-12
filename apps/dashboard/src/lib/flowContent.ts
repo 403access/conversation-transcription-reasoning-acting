@@ -10,6 +10,7 @@ export type StageId =
   | "reason"
   | "parse"
   | "act"
+  | "speak"
   | "review";
 
 export type GlyphName =
@@ -20,6 +21,7 @@ export type GlyphName =
   | "reason"
   | "parse"
   | "act"
+  | "speak"
   | "review"
   | "play"
   | "pause";
@@ -69,8 +71,8 @@ export const FLOW_COPY = {
   eyebrow: { en: "Technical & functional flow", de: "Technischer & funktionaler Ablauf" },
   title: { en: "Inside the voice loop", de: "In der Sprachschleife" },
   lede: {
-    en: "Follow one microphone stream through eight stages — from an AudioWorklet in the browser to notes and tasks in SQLite — and see what each stage promises the operator and what it actually does in code.",
-    de: "Folge einem Mikrofonstream durch acht Stufen — vom AudioWorklet im Browser bis zu Notizen und Aufgaben in SQLite — und sieh, was jede Stufe dem Bediener verspricht und was sie im Code tatsächlich tut.",
+    en: "Follow one microphone stream through nine stages — from an AudioWorklet in the browser to notes, tasks and a local spoken reply — and see what each stage promises the operator and what it actually does in code.",
+    de: "Folge einem Mikrofonstream durch neun Stufen — vom AudioWorklet im Browser bis zu Notizen, Aufgaben und einer lokal gesprochenen Antwort — und sieh, was jede Stufe dem Bediener verspricht und was sie im Code tatsächlich tut.",
   },
   play: { en: "Play the loop", de: "Ablauf abspielen" },
   pause: { en: "Pause the loop", de: "Ablauf pausieren" },
@@ -484,6 +486,65 @@ export const STAGES: Stage[] = [
     },
   },
   {
+    id: "speak",
+    label: { en: "Speak", de: "Vorlesen" },
+    moduleTag: "tts/*",
+    glyph: "speak",
+    functional: {
+      title: {
+        en: "The answer leaves the screen.",
+        de: "Die Antwort verlässt den Bildschirm.",
+      },
+      body: {
+        en: "When voice replies are on, the reasoning text is synthesized locally and streamed back as a WAV. Only one reply is active at a time; a newer one replaces the old, and Stop silences every connected client.",
+        de: "Ist die Sprachausgabe aktiv, wird der Analyse-Text lokal synthetisiert und als WAV zurückgestreamt. Es ist immer nur eine Antwort aktiv; eine neuere ersetzt die alte und „Stopp“ beendet die Wiedergabe auf allen verbundenen Clients.",
+      },
+      facts: [
+        {
+          label: { en: "Trigger", de: "Auslöser" },
+          value: {
+            en: "Reasoning completes with voice on, or press Speak on any reply",
+            de: "Analyse endet bei aktiver Stimme oder „Vorlesen“ an einer Antwort",
+          },
+        },
+        {
+          label: { en: "You see", de: "Du siehst" },
+          value: {
+            en: "A speaking indicator, a replay button per reply, and audio in the session language",
+            de: "Sprachindikator, Vorlesen-Knopf pro Antwort und Audio in der Sitzungssprache",
+          },
+        },
+        {
+          label: { en: "Local", de: "Lokal" },
+          value: {
+            en: "say / espeak-ng writes a temp WAV; text never reaches a cloud voice",
+            de: "say / espeak-ng schreibt ein temporäres WAV; Text erreicht keine Cloud-Stimme",
+          },
+        },
+      ],
+    },
+    technical: {
+      body: {
+        en: "runtime.speak_now takes the clean reply, caps it at CTRA_TTS_MAX_CHARS, resolves the session language and calls the speech synthesizer. macOS say and Linux espeak-ng write a 22 kHz WAV; the mock renders a deterministic tone. A speech.start event precedes the speech.final payload, which carries base64 audio for every client to play.",
+        de: "runtime.speak_now nimmt die saubere Antwort, begrenzt sie auf CTRA_TTS_MAX_CHARS, ermittelt die Sitzungssprache und ruft den Synthesizer auf. macOS say und Linux espeak-ng schreiben ein 22-kHz-WAV; der Mock erzeugt einen deterministischen Ton. Ein speech.start-Event geht dem speech.final-Payload voraus, das Base64-Audio für alle Clients enthält.",
+      },
+      module: "ctra.runtime · ctra.tts.say · ctra.tts.espeak · ctra.tts.mock",
+      inbound: {
+        en: "Clean reasoning text + language + optional voice",
+        de: "Sauberer Analyse-Text + Sprache + optionale Stimme",
+      },
+      outbound: {
+        en: "speech.start · speech.final (base64 WAV) · speech.stopped",
+        de: "speech.start · speech.final (Base64-WAV) · speech.stopped",
+      },
+      events: ["speech.start", "speech.final", "speech.failed", "speech.stopped"],
+      guard: {
+        en: "A missing voice binary degrades to the mock and emits tts.status. A new reply or Stop bumps a generation counter so stale audio is dropped; long replies are truncated before synthesis.",
+        de: "Fehlt die Stimmen-Binary, wird auf den Mock degradiert und tts.status gesendet. Eine neue Antwort oder „Stopp“ erhöht einen Generationszähler, damit veraltetes Audio verworfen wird; lange Antworten werden vor der Synthese gekürzt.",
+      },
+    },
+  },
+  {
     id: "review",
     label: { en: "Review", de: "Nachsehen" },
     moduleTag: "dashboard",
@@ -680,6 +741,26 @@ export const TRACE: TraceRow[] = [
     },
   },
   {
+    stage: "speak",
+    actor: { en: "Core · Synthesizer", de: "Core · Synthesizer" },
+    direction: "local",
+    event: "synthesize(reply)",
+    detail: {
+      en: "say / espeak-ng writes a WAV; the mock emits a deterministic tone",
+      de: "say / espeak-ng schreibt ein WAV; der Mock erzeugt einen deterministischen Ton",
+    },
+  },
+  {
+    stage: "speak",
+    actor: { en: "Core → Clients", de: "Core → Clients" },
+    direction: "down",
+    event: "speech.start / speech.final",
+    detail: {
+      en: "base64 WAV + language + voice; a newer reply cancels the old one",
+      de: "Base64-WAV + Sprache + Stimme; eine neuere Antwort bricht die alte ab",
+    },
+  },
+  {
     stage: "review",
     actor: { en: "Clients", de: "Clients" },
     direction: "down",
@@ -699,6 +780,7 @@ export const LAYERS: Layer[] = [
       { en: "Router shell", de: "Router-Shell" },
       { en: "AudioWorklet · 16 kHz", de: "AudioWorklet · 16 kHz" },
       { en: "Transcript · reasoning · actions", de: "Transkript · Analyse · Aktionen" },
+      { en: "Voice playback · replay · stop", de: "Sprachwiedergabe · Replay · Stopp" },
       { en: "Settings + export", de: "Einstellungen + Export" },
     ],
   },
@@ -725,6 +807,7 @@ export const LAYERS: Layer[] = [
       { en: "ASR worker · queue 32", de: "ASR-Worker · Queue 32" },
       { en: "Debounce + reason lock", de: "Debounce + Reason-Lock" },
       { en: "ActionExecutor", de: "ActionExecutor" },
+      { en: "SpeechSynthesizer + cancel", de: "SpeechSynthesizer + Abbruch" },
       { en: "Connection fan-out", de: "Connection-Fan-out" },
       { en: "SQLite Store", de: "SQLite-Store" },
     ],
@@ -735,6 +818,7 @@ export const LAYERS: Layer[] = [
     items: [
       { en: "faster-whisper · CTranslate2", de: "faster-whisper · CTranslate2" },
       { en: "Ollama · /api/chat stream", de: "Ollama · /api/chat-Stream" },
+      { en: "say · espeak-ng · mock TTS", de: "say · espeak-ng · Mock-TTS" },
       { en: "mock ASR · mock reasoner", de: "Mock-ASR · Mock-Reasoner" },
     ],
   },
@@ -757,7 +841,9 @@ export const STATS: { value: string; label: Localized }[] = [
   { value: "32", label: { en: "segment queue", de: "Segment-Warteschlange" } },
   { value: "1500 ms", label: { en: "reasoning debounce", de: "Reasoning-Debounce" } },
   { value: "2", label: { en: "action types", de: "Aktionstypen" } },
+  { value: "3", label: { en: "local engines", de: "lokale Engines" } },
   { value: "5", label: { en: "SQLite tables", de: "SQLite-Tabellen" } },
+  { value: "9", label: { en: "pipeline stages", de: "Pipeline-Stufen" } },
 ];
 
 export const GUARDS: Guard[] = [
@@ -797,6 +883,13 @@ export const GUARDS: Guard[] = [
     },
   },
   {
+    title: { en: "Cancel before overlap", de: "Abbruch vor Überlappung" },
+    body: {
+      en: "Voice replies are serialized and generation-checked. A newer reply, a Stop click or turning voice off invalidates the in-flight synthesis so stale audio never plays.",
+      de: "Sprachantworten sind serialisiert und generationsgeprüft. Eine neuere Antwort, „Stopp“ oder das Ausschalten der Stimme invalidiert die laufende Synthese, damit kein veraltetes Audio abgespielt wird.",
+    },
+  },
+  {
     title: { en: "Local by construction", de: "Lokal durch Konstruktion" },
     body: {
       en: "Everything binds to 127.0.0.1. v0.1 is single-process and unauthenticated; the gaps are explicit roadmap items.",
@@ -809,7 +902,7 @@ export const LIMITS: Localized[] = [
   { en: "partial transcripts", de: "Teiltranskripte" },
   { en: "diarization", de: "Diarisierung" },
   { en: "wake word", de: "Wake Word" },
-  { en: "TTS", de: "TTS" },
+  { en: "streaming voice chunks", de: "gestreamte Sprach-Chunks" },
   { en: "external connectors", de: "externe Konnektoren" },
   { en: "auth & multi-user", de: "Auth & Mehrbenutzer" },
 ];

@@ -46,6 +46,7 @@ export default defineConfig({
       env: {
         CTRA_ASR_ENGINE: "mock",
         CTRA_LLM_ENGINE: "mock",
+        CTRA_TTS_ENGINE: "mock",
         CTRA_DATA_DIR: ".data-e2e",
         CTRA_AUTO_REASON: "true",
         CTRA_REASON_DEBOUNCE_MS: "400",

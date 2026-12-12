@@ -19,6 +19,9 @@ export type IconName =
   | "wave"
   | "flow"
   | "range"
+  | "volume"
+  | "volumeOff"
+  | "play"
   | "close";
 
 const paths: Record<IconName, ReactNode> = {
@@ -120,6 +123,20 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M9 12h6" />
     </>
   ),
+  volume: (
+    <>
+      <path d="M11 5L6 9H3v6h3l5 4z" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+    </>
+  ),
+  volumeOff: (
+    <>
+      <path d="M11 5L6 9H3v6h3l5 4z" />
+      <path d="M16 9l6 6M22 9l-6 6" />
+    </>
+  ),
+  play: <path d="M8 5l11 7-11 7z" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
 };
 

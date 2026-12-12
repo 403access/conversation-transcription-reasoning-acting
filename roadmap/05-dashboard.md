@@ -43,7 +43,9 @@ touching a terminal.
 
 - [x] Model, language, debounce, context, auto-reason and system prompt.
 - [x] Changes sent over the socket and persisted.
-- [x] Runtime page with engine details and env reference.
+- [x] Voice on/off, per-session voice picker and spoken-reply toggle.
+- [x] Stop control, per-reply replay button and a speaking indicator.
+- [x] Runtime page with STT, LLM and TTS engine details plus env reference.
 
 ### DSH-4 · Rename and session metadata — ⏳ Next
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import importlib.util
 from dataclasses import dataclass, field
 
@@ -10,6 +11,14 @@ from ctra.config import Settings
 from ctra.llm.base import Reasoner
 from ctra.llm.mock import MockReasoner
 from ctra.llm.ollama import OllamaReasoner, list_models
+from ctra.tts import espeak as espeak_tts
+from ctra.tts import say as say_tts
+from ctra.tts.base import SpeechSynthesizer, Voice
+from ctra.tts.espeak import EspeakSpeechSynthesizer
+from ctra.tts.mock import MockSpeechSynthesizer
+from ctra.tts.say import SaySpeechSynthesizer
+
+MOCK_TTS_MODEL = "mock-tts-1"
 
 
 @dataclass
@@ -18,6 +27,9 @@ class EngineStatus:
     asr_model: str
     llm_engine: str
     llm_model: str
+    tts_engine: str = "mock"
+    tts_model: str = MOCK_TTS_MODEL
+    tts_voices: list[Voice] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     ollama_models: list[str] = field(default_factory=list)
 
@@ -34,6 +46,13 @@ class EngineStatus:
                 "model": self.llm_model,
                 "local": True,
                 "mock": self.llm_engine == "mock",
+            },
+            "tts": {
+                "engine": self.tts_engine,
+                "model": self.tts_model,
+                "local": True,
+                "mock": self.tts_engine == "mock",
+                "voices": [voice.to_dict() for voice in self.tts_voices],
             },
             "notes": self.notes,
             "ollama_models": self.ollama_models,
@@ -85,6 +104,10 @@ async def detect_engines(settings: Settings) -> EngineStatus:
         notes.append(f"Unknown LLM engine '{llm_engine}', using mock reasoning")
         llm_engine = "mock"
 
+    tts_engine, tts_model, tts_voices, tts_note = await _detect_tts(settings)
+    if tts_note:
+        notes.append(tts_note)
+
     if asr_engine == "faster-whisper" and settings.asr_model.endswith(".en"):
         notes.append(
             "The selected Whisper model is English-only; choose tiny/base/small "
@@ -99,9 +122,42 @@ async def detect_engines(settings: Settings) -> EngineStatus:
         asr_model=asr_model,
         llm_engine=llm_engine,
         llm_model=llm_model,
+        tts_engine=tts_engine,
+        tts_model=tts_model,
+        tts_voices=tts_voices,
         notes=notes,
         ollama_models=ollama_models,
     )
+
+
+async def _detect_tts(settings: Settings) -> tuple[str, str, list[Voice], str | None]:
+    requested = settings.tts_engine
+    mock_voices = [Voice(name="mock", language=None)]
+
+    if requested == "mock":
+        return "mock", MOCK_TTS_MODEL, mock_voices, None
+
+    if requested not in {"auto", "say", "espeak"}:
+        return (
+            "mock",
+            MOCK_TTS_MODEL,
+            mock_voices,
+            f"Unknown TTS engine '{requested}', using mock voice output",
+        )
+
+    candidates = ["say", "espeak"] if requested == "auto" else [requested]
+    for candidate in candidates:
+        if candidate == "say" and say_tts.available():
+            voices = await asyncio.to_thread(say_tts.list_voices)
+            return "say", "say", voices, None
+        if candidate == "espeak" and espeak_tts.available():
+            return "espeak", "espeak", [], None
+
+    if requested == "auto":
+        note = "No local TTS voice found; using mock voice output"
+    else:
+        note = f"{requested} requested but not available; using mock voice output"
+    return "mock", MOCK_TTS_MODEL, mock_voices, note
 
 
 def make_transcriber(model: str) -> Transcriber:
@@ -118,3 +174,17 @@ def fallback_transcriber() -> Transcriber:
 
 def fallback_reasoner() -> Reasoner:
     return MockReasoner()
+
+
+def make_speech_synthesizer(
+    engine: str, voices: list[Voice] | None = None
+) -> SpeechSynthesizer:
+    if engine == "say":
+        return SaySpeechSynthesizer(voices=voices)
+    if engine == "espeak":
+        return EspeakSpeechSynthesizer(voices=voices)
+    return MockSpeechSynthesizer()
+
+
+def fallback_speech_synthesizer() -> SpeechSynthesizer:
+    return MockSpeechSynthesizer()

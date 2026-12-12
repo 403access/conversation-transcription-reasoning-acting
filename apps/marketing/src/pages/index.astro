@@ -12,6 +12,7 @@ const pipeline = [
   { step: "03", name: "Transcribe", copy: "faster-whisper runs locally on each closed utterance." },
   { step: "04", name: "Reason", copy: "A debounced Ollama pass reads recent context and streams back." },
   { step: "05", name: "Act", copy: "Validated actions become notes and tasks in the session store." },
+  { step: "06", name: "Speak", copy: "A local OS voice reads the reply back; replay, stop or mute at any time." },
 ];
 
 const features = [
@@ -32,12 +33,16 @@ const features = [
     copy: "The model can propose notes and tasks — nothing else. The executor validates payloads before anything touches storage.",
   },
   {
+    title: "Local voice output",
+    copy: "say on macOS, espeak-ng on Linux, or a deterministic mock. Speak replies automatically, replay any entry, and stop instantly.",
+  },
+  {
     title: "Everything persists",
     copy: "Sessions, utterances, reasoning traces, actions and artifacts live in SQLite. Export any session as Markdown.",
   },
   {
     title: "Deterministic by default",
-    copy: "Mock STT and reasoning make the whole pipeline demoable offline and keep the Playwright suite fast and stable.",
+    copy: "Mock STT, reasoning and voice make the whole pipeline demoable offline and keep the Playwright suite fast and stable.",
   },
 ];
 
@@ -169,7 +174,7 @@ make models          # faster-whisper + ollama pull llama3.2:3b`;
         ))}
       </ol>
       <div class="flowline" aria-hidden="true">
-        <span>mic</span><i /><span>pcm</span><i /><span>vad</span><i /><span>whisper</span><i /><span>ollama</span><i /><span>actions</span>
+        <span>mic</span><i /><span>pcm</span><i /><span>vad</span><i /><span>whisper</span><i /><span>ollama</span><i /><span>actions</span><i /><span>voice</span>
       </div>
     </section>
 

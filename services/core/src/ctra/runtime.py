@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import logging
+import sqlite3
 import time
 from typing import Any
 
@@ -16,16 +18,20 @@ from ctra.asr.base import Transcriber
 from ctra.audio.segmenter import EnergySegmenter, Segment
 from ctra.config import Settings
 from ctra.engines import (
+    MOCK_TTS_MODEL,
     EngineStatus,
     fallback_reasoner,
+    fallback_speech_synthesizer,
     fallback_transcriber,
     make_reasoner,
+    make_speech_synthesizer,
     make_transcriber,
 )
 from ctra.llm.base import Reasoner
 from ctra.llm.parse import split_actions
 from ctra.schemas import SessionSettings
 from ctra.store import Store, new_id
+from ctra.tts.base import SpeechSynthesizer, Voice
 
 log = logging.getLogger(__name__)
 
@@ -66,12 +72,18 @@ class SessionRuntime:
         )
         self.transcriber: Transcriber = self._build_transcriber()
         self.reasoner: Reasoner = self._build_reasoner()
+        self.synthesizer: SpeechSynthesizer = self._build_synthesizer()
 
         self.audio_queue: asyncio.Queue[Segment | None] = asyncio.Queue(maxsize=32)
         self.status = "idle"
         self._asr_task: asyncio.Task[None] | None = None
         self._reason_task: asyncio.Task[None] | None = None
         self._reason_lock = asyncio.Lock()
+        self._speech_task: asyncio.Task[None] | None = None
+        self._speech_lock = asyncio.Lock()
+        self._speech_generation = 0
+        self._speech_current_id: str | None = None
+        self._speech_state = "idle"
         self._closed = False
         self._last_level_at = 0.0
 
@@ -90,6 +102,9 @@ class SessionRuntime:
             )
         return fallback_reasoner()
 
+    def _build_synthesizer(self) -> SpeechSynthesizer:
+        return make_speech_synthesizer(self.engines.tts_engine, self.engines.tts_voices)
+
     async def start(self) -> None:
         if self._asr_task is None:
             self._asr_task = asyncio.create_task(self._asr_worker(), name=f"asr-{self.session_id}")
@@ -98,6 +113,8 @@ class SessionRuntime:
         self._closed = True
         if self._reason_task and not self._reason_task.done():
             self._reason_task.cancel()
+        if self._speech_task and not self._speech_task.done():
+            self._speech_task.cancel()
         await self.audio_queue.put(None)
         if self._asr_task:
             with _suppress():
@@ -106,6 +123,8 @@ class SessionRuntime:
             await self.transcriber.close()
         with _suppress():
             await self.reasoner.close()
+        with _suppress():
+            await self.synthesizer.close()
         self.store.update_session(self.session_id, status="idle")
 
     async def connect(self, websocket: WebSocket) -> Connection:
@@ -132,6 +151,8 @@ class SessionRuntime:
         if not self.connections:
             self.status = "idle"
             self.store.update_session(self.session_id, status="idle")
+            if self._speech_state != "idle":
+                await self.stop_speech(reason="no-clients")
             segment = self.segmenter.flush()
             if segment is not None:
                 await self._queue_segment(segment)
@@ -197,6 +218,41 @@ class SessionRuntime:
             prompt = message.get("prompt")
             asyncio.create_task(self.reason_now(prompt=prompt), name=f"reason-{self.session_id}")
             return
+        if kind == "control.speak":
+            reasoning_id = message.get("reasoning_id")
+            text = str(message.get("text") or "").strip()
+            if not text and reasoning_id:
+                record = self._find_reasoning(str(reasoning_id))
+                if record is not None:
+                    text = str(record["text"])
+            if not text:
+                latest = self.store.list_reasoning(self.session_id, limit=1)
+                if latest:
+                    text = str(latest[-1]["text"])
+            if not text.strip():
+                await self.broadcast(
+                    {
+                        "type": "warning",
+                        "message": "Nothing to speak yet; reason first or pass text.",
+                    }
+                )
+                return
+            if self._speech_task and not self._speech_task.done():
+                self._speech_task.cancel()
+            self._speech_task = asyncio.create_task(
+                self.speak_now(
+                    text,
+                    language=message.get("language"),
+                    voice=message.get("voice"),
+                    trigger=str(reasoning_id) if reasoning_id else None,
+                    source="manual",
+                ),
+                name=f"speak-{self.session_id}",
+            )
+            return
+        if kind == "control.stop_speech":
+            await self.stop_speech(reason="operator")
+            return
         if kind == "control.update_settings":
             raw = message.get("settings") or {}
             try:
@@ -206,6 +262,8 @@ class SessionRuntime:
                 return
             self.settings = updated
             self.store.update_session(self.session_id, settings=updated.model_dump())
+            if not updated.speak_replies and self._speech_state != "idle":
+                await self.stop_speech(reason="settings")
             if updated.asr_model != self.engines.asr_model:
                 await self._swap_transcriber(updated.asr_model)
             if updated.llm_model != self.engines.llm_model:
@@ -298,6 +356,163 @@ class SessionRuntime:
             }
         )
 
+    # --- speech -------------------------------------------------------
+    def _find_reasoning(self, reasoning_id: str) -> dict[str, Any] | None:
+        return next(
+            (
+                item
+                for item in self.store.list_reasoning(self.session_id, limit=50)
+                if item["id"] == reasoning_id
+            ),
+            None,
+        )
+
+    def _schedule_speech(
+        self,
+        text: str,
+        *,
+        language: str | None,
+        trigger: str | None,
+        source: str = "auto",
+    ) -> None:
+        if not self.settings.speak_replies or not text.strip():
+            return
+        if self._speech_task and not self._speech_task.done():
+            self._speech_task.cancel()
+        self._speech_task = asyncio.create_task(
+            self.speak_now(text, language=language, trigger=trigger, source=source),
+            name=f"speak-{self.session_id}",
+        )
+
+    async def speak_now(
+        self,
+        text: str,
+        *,
+        language: str | None = None,
+        voice: str | None = None,
+        trigger: str | None = None,
+        source: str = "manual",
+    ) -> None:
+        clean = " ".join(str(text).split()).strip()[: self.core_settings.tts_max_chars]
+        if not clean:
+            return
+
+        speech_id = new_id("sp_")
+        self._speech_generation += 1
+        generation = self._speech_generation
+        language = language or self._speech_language()
+        voice = voice or self.settings.tts_voice
+        self._speech_current_id = speech_id
+        self._speech_state = "synthesizing"
+
+        await self.broadcast(
+            {
+                "type": "speech.start",
+                "id": speech_id,
+                "text": clean,
+                "engine": self.engines.tts_engine,
+                "model": self.engines.tts_model,
+                "voice": voice,
+                "language": language,
+                "trigger": trigger,
+                "source": source,
+            }
+        )
+
+        try:
+            speech = await self._synthesize(clean, language, voice)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            if generation != self._speech_generation:
+                return
+            if self.engines.tts_engine == "mock":
+                await self._speech_failed(speech_id, exc)
+                return
+            await self._degrade_speech(exc)
+            try:
+                speech = await self._synthesize(clean, language, voice)
+            except Exception as retry_exc:  # noqa: BLE001
+                await self._speech_failed(speech_id, retry_exc)
+                return
+
+        if generation != self._speech_generation:
+            return
+
+        self._speech_state = "playing"
+        await self.broadcast(
+            {
+                "type": "speech.final",
+                "id": speech_id,
+                "text": clean,
+                "engine": speech.engine,
+                "model": speech.model,
+                "voice": speech.voice,
+                "language": language,
+                "mime": speech.mime,
+                "duration_ms": speech.duration_ms,
+                "audio": base64.b64encode(speech.audio).decode("ascii"),
+                "trigger": trigger,
+                "source": source,
+            }
+        )
+
+    async def _synthesize(
+        self, text: str, language: str | None, voice: str | None
+    ):
+        async with self._speech_lock:
+            return await self.synthesizer.synthesize(text, language=language, voice=voice)
+
+    async def _speech_failed(self, speech_id: str, exc: Exception) -> None:
+        self._speech_state = "idle"
+        await self.broadcast(
+            {
+                "type": "speech.failed",
+                "id": speech_id,
+                "message": f"Voice output failed: {exc}",
+            }
+        )
+
+    async def stop_speech(self, *, reason: str = "operator") -> None:
+        self._speech_generation += 1
+        task = self._speech_task
+        if task is not None and not task.done() and task is not asyncio.current_task():
+            task.cancel()
+        speech_id = self._speech_current_id
+        self._speech_current_id = None
+        self._speech_state = "idle"
+        await self.broadcast({"type": "speech.stopped", "id": speech_id, "reason": reason})
+
+    async def _degrade_speech(self, exc: Exception) -> None:
+        log.exception("Speech synthesis failed, falling back to mock: %s", exc)
+        old = self.synthesizer
+        self.engines.tts_engine = "mock"
+        self.engines.tts_model = MOCK_TTS_MODEL
+        self.engines.tts_voices = [Voice(name="mock", language=None)]
+        self.synthesizer = fallback_speech_synthesizer()
+        with _suppress():
+            await old.close()
+        await self.broadcast(
+            {
+                "type": "tts.status",
+                "engine": "mock",
+                "model": MOCK_TTS_MODEL,
+                "voices": [{"name": "mock", "language": None}],
+                "degraded": True,
+                "reason": str(exc),
+            }
+        )
+        await self.broadcast(
+            {
+                "type": "error",
+                "message": f"Voice output failed ({exc}). Switched this session to the mock voice.",
+            }
+        )
+
+    def _speech_language(self) -> str:
+        utterances = self.store.list_utterances(self.session_id, limit=1)
+        return self._response_language(utterances)
+
     # --- ASR loop -----------------------------------------------------
     async def _asr_worker(self) -> None:
         while True:
@@ -316,14 +531,21 @@ class SessionRuntime:
             text = result.text.strip()
             if not text:
                 continue
-            utterance = self.store.add_utterance(
-                self.session_id,
-                text,
-                segment.start_ms,
-                segment.end_ms,
-                result.language,
-                latency_ms=elapsed_ms,
-            )
+            try:
+                utterance = self.store.add_utterance(
+                    self.session_id,
+                    text,
+                    segment.start_ms,
+                    segment.end_ms,
+                    result.language,
+                    latency_ms=elapsed_ms,
+                )
+            except sqlite3.IntegrityError:
+                log.info(
+                    "Session %s was deleted during transcription; dropping result",
+                    self.session_id,
+                )
+                return
             await self.broadcast({"type": "utterance.final", "utterance": utterance})
             if self.settings.auto_reason:
                 self._schedule_reason(trigger=utterance["id"])
@@ -343,6 +565,8 @@ class SessionRuntime:
 
     async def reason_now(self, *, trigger: str | None = None, prompt: str | None = None) -> None:
         async with self._reason_lock:
+            if self.store.get_session(self.session_id) is None:
+                return
             utterances = self.store.list_utterances(
                 self.session_id, limit=self.settings.context_utterances
             )
@@ -403,22 +627,32 @@ class SessionRuntime:
             text, proposed = split_actions(raw)
             text = text or "(action only)"
             latency_ms = int((time.perf_counter() - started) * 1000)
-            record = self.store.add_reasoning(
-                self.session_id,
-                text,
-                self.engines.llm_engine,
-                self.engines.llm_model,
-                latency_ms,
-                trigger=trigger,
-                prompt=prompt,
-                reasoning_id=reasoning_id,
-            )
+            try:
+                record = self.store.add_reasoning(
+                    self.session_id,
+                    text,
+                    self.engines.llm_engine,
+                    self.engines.llm_model,
+                    latency_ms,
+                    trigger=trigger,
+                    prompt=prompt,
+                    reasoning_id=reasoning_id,
+                )
+            except sqlite3.IntegrityError:
+                log.info(
+                    "Session %s was deleted during reasoning; dropping result",
+                    self.session_id,
+                )
+                return
             await self.broadcast(
                 {
                     "type": "reasoning.final",
                     "reasoning": record,
                     "pending_actions": len(proposed),
                 }
+            )
+            self._schedule_speech(
+                text, language=language, trigger=record["id"], source="auto"
             )
             for proposed_action in proposed[:4]:
                 await self._execute_action(proposed_action, reasoning_id=record["id"])

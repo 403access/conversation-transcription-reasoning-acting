@@ -12,6 +12,26 @@ No. The browser streams PCM to a WebSocket on localhost, the server writes
 transcripts to local SQLite, and reasoning goes to Ollama on localhost. There is
 no telemetry and no hosted API client in the codebase.
 
+### Does the spoken reply leave my machine?
+
+No. The reasoning text is synthesized by a local OS voice (`say` on macOS,
+`espeak-ng` on Linux) or the deterministic mock. The WAV is streamed over the
+same localhost WebSocket and never uploaded; it is not written to disk.
+
+### Why is the voice a tone instead of speech?
+
+`CTRA_TTS_ENGINE=auto` falls back to the mock when no `say`/`espeak` binary is
+available, and tests force it. The mock keeps the protocol and UI deterministic;
+the dashboard badges it so a demo is not mistaken for a real voice. See
+[Local voice output](./voice.md).
+
+### Can I turn the voice off or change it?
+
+Yes. **Voice off** in the session header disables automatic narration and stops
+the current reply; the speaker icon replays a single reply. **Settings → Voice**
+chooses an installed OS voice. `CTRA_TTS_AUTO_SPEAK` sets the default for new
+sessions.
+
 ### Do I need a GPU?
 
 No. `tiny.en` and `base.en` work on CPU. faster-whisper falls back to CPU with

@@ -18,6 +18,10 @@ const ENV_ROWS: [string, string, TranslationKey][] = [
   ["CTRA_AUTO_REASON", "true", "env.autoReason"],
   ["CTRA_REASON_DEBOUNCE_MS", "1500", "env.debounce"],
   ["CTRA_VAD_THRESHOLD", "0.012", "env.vad"],
+  ["CTRA_TTS_ENGINE", "auto", "env.ttsEngine"],
+  ["CTRA_TTS_VOICE", "", "env.ttsVoice"],
+  ["CTRA_TTS_AUTO_SPEAK", "false", "env.ttsAutoSpeak"],
+  ["CTRA_TTS_MAX_CHARS", "600", "env.ttsMaxChars"],
 ];
 
 export function SettingsPage() {
@@ -114,6 +118,44 @@ export function SettingsPage() {
                 models: models?.llm_suggestions.join(" · ") ?? "…",
               })}
             </p>
+          </div>
+        </section>
+
+        <section className="panel runtime-card">
+          <header className="panel-head">
+            <div>
+              <h2>{t("runtime.tts.title")}</h2>
+              <p>{t("runtime.tts.subtitle")}</p>
+            </div>
+            <EngineBadge label={t("common.tts")} engine={models?.tts} />
+          </header>
+          <div className="panel-body">
+            <dl className="kv">
+              <div>
+                <dt>{t("runtime.activeEngine")}</dt>
+                <dd>{models?.tts.engine ?? "…"}</dd>
+              </div>
+              <div>
+                <dt>{t("runtime.model")}</dt>
+                <dd>{models?.tts.model ?? "…"}</dd>
+              </div>
+              <div>
+                <dt>{t("runtime.voices")}</dt>
+                <dd>
+                  {models?.tts.voices.length
+                    ? `${models.tts.voices.length} · ${models.tts.voices
+                        .slice(0, 3)
+                        .map((voice) => voice.name)
+                        .join(" · ")}${
+                        models.tts.voices.length > 3
+                          ? ` +${models.tts.voices.length - 3}`
+                          : ""
+                      }`
+                    : t("runtime.none")}
+                </dd>
+              </div>
+            </dl>
+            <p className="muted small">{t("runtime.ttsHint")}</p>
           </div>
         </section>
       </div>

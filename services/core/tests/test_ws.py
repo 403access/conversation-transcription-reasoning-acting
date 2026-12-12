@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+
 from fastapi.testclient import TestClient
 
 from tests.audio import pcm_silence, pcm_tone
@@ -106,6 +108,126 @@ def test_german_session_answers_in_german(client: TestClient) -> None:
         payloads = [item["action"]["payload"] for item in actions]
         assert any("Kernpunkt" in str(payload) for payload in payloads)
         assert any("Folgeaufgabe" in str(payload) for payload in payloads)
+
+
+def test_auto_speech_speaks_reasoning_as_local_wav(client: TestClient) -> None:
+    session = client.post(
+        "/api/sessions",
+        json={"title": "voice", "settings": {"auto_reason": False, "speak_replies": True}},
+    ).json()
+
+    with client.websocket_connect(f"/ws/{session['id']}") as websocket:
+        websocket.receive_json()  # snapshot
+        websocket.receive_json()  # state
+
+        websocket.send_bytes(pcm_tone(1000))
+        websocket.send_bytes(pcm_silence(900))
+
+        utterance = None
+        for _ in range(40):
+            message = websocket.receive_json()
+            if message["type"] == "utterance.final":
+                utterance = message["utterance"]
+                break
+        assert utterance is not None
+
+        websocket.send_json({"type": "control.reason"})
+
+        reasoning = None
+        speech = None
+        started = None
+        for _ in range(300):
+            message = websocket.receive_json()
+            if message["type"] == "reasoning.final":
+                reasoning = message["reasoning"]
+            elif message["type"] == "speech.start":
+                started = message
+            elif message["type"] == "speech.final":
+                speech = message
+            if reasoning is not None and speech is not None:
+                break
+
+        assert reasoning is not None
+        assert started is not None
+        assert started["source"] == "auto"
+        assert started["engine"] == "mock"
+        assert speech is not None
+        assert speech["source"] == "auto"
+        assert speech["text"] == reasoning["text"]
+        assert speech["language"] == "en"
+        assert base64.b64decode(speech["audio"]).startswith(b"RIFF")
+
+
+def test_manual_speak_and_stop_round_trip(client: TestClient) -> None:
+    session = client.post("/api/sessions", json={"title": "voice"}).json()
+
+    with client.websocket_connect(f"/ws/{session['id']}") as websocket:
+        websocket.receive_json()  # snapshot
+        websocket.receive_json()  # state
+
+        websocket.send_json(
+            {"type": "control.speak", "text": "Hello from the local voice", "voice": "mock"}
+        )
+
+        speech = None
+        for _ in range(80):
+            message = websocket.receive_json()
+            if message["type"] == "speech.final":
+                speech = message
+                break
+        assert speech is not None
+        assert speech["text"] == "Hello from the local voice"
+        assert speech["voice"] == "mock"
+        assert speech["source"] == "manual"
+
+        websocket.send_json({"type": "control.stop_speech"})
+        for _ in range(20):
+            message = websocket.receive_json()
+            if message["type"] == "speech.stopped":
+                assert message["reason"] == "operator"
+                break
+        else:
+            raise AssertionError("stop_speech was not acknowledged")
+
+
+def test_manual_speak_without_text_or_reasoning_warns(client: TestClient) -> None:
+    session = client.post("/api/sessions", json={}).json()
+
+    with client.websocket_connect(f"/ws/{session['id']}") as websocket:
+        websocket.receive_json()  # snapshot
+        websocket.receive_json()  # state
+        websocket.send_json({"type": "control.speak"})
+
+        for _ in range(20):
+            message = websocket.receive_json()
+            if message["type"] == "warning":
+                assert "Nothing to speak" in message["message"]
+                break
+        else:
+            raise AssertionError("expected a warning")
+
+
+def test_speech_is_fanned_out_to_every_client(client: TestClient) -> None:
+    session = client.post("/api/sessions", json={}).json()
+
+    with client.websocket_connect(f"/ws/{session['id']}") as first:
+        first.receive_json()
+        first.receive_json()
+        with client.websocket_connect(f"/ws/{session['id']}") as second:
+            second.receive_json()
+            second.receive_json()
+
+            first.send_json({"type": "control.speak", "text": "Shared local voice"})
+
+            for socket in (first, second):
+                speech = None
+                for _ in range(80):
+                    message = socket.receive_json()
+                    if message["type"] == "speech.final":
+                        speech = message
+                        break
+                assert speech is not None
+                assert speech["text"] == "Shared local voice"
 
 
 def test_settings_update_via_socket(client: TestClient) -> None:

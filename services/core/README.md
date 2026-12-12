@@ -1,9 +1,9 @@
 # ctra-core
 
 FastAPI service behind CTRA. It owns the audio pipeline (voice activity
-segmentation → speech-to-text), local reasoning through Ollama, action
-execution and the SQLite session store. The dashboard talks to it over REST and
-a single WebSocket per session.
+segmentation → speech-to-text), local reasoning through Ollama, local voice
+output (`say`/`espeak`/mock), action execution and the SQLite session store. The
+dashboard talks to it over REST and a single WebSocket per session.
 
 ```bash
 uv sync --group dev --extra stt   # --extra stt installs faster-whisper

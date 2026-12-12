@@ -14,9 +14,10 @@ CTRA treats German as a first-class language across the whole loop:
 | Language selection | Per session: Deutsch, auto-detect or any other language |
 | Reasoning | The prompt pins the reply to the transcript language |
 | Actions | Notes and tasks are written in the conversation language |
+| Voice output | A matching German OS voice is selected when one is installed |
 | Dashboard | Full EN/DE interface with a persisted switch |
-| Mock engines | German transcript phrases and German mock reasoning |
-| Tests | German end-to-end spec in Playwright |
+| Mock engines | German transcript phrases, German mock reasoning and a mock tone |
+| Tests | German end-to-end specs for reasoning and spoken replies |
 | Docs & marketing | German setup guide and a German landing page |
 
 ## Quick setup
@@ -55,6 +56,7 @@ flowchart LR
   C --> D[Reasoning prompt: Response language: de]
   D --> E[German reply + German action payloads]
   E --> F[(notes & tasks)]
+  E --> G[Local German voice]
 ```
 
 - **ASR** records the detected or configured language on every utterance.
@@ -64,8 +66,19 @@ flowchart LR
   the transcript language.
 - **Actions** are just data, so the model writes German note text and task
   titles; the executor does not translate or rewrite them.
+- **Voice output** reuses the same resolved language. On macOS, a `de_DE` voice
+  such as Anna or Eddy is chosen automatically when the session language is `de`;
+  the spoken text is the German reasoning reply.
 - **Mocks** switch to German when the session language is `de`, which is what
-  the German Playwright spec asserts.
+  the German Playwright specs assert.
+
+## German voice output
+
+Enable **Stimme an** in the session header, or set `CTRA_TTS_AUTO_SPEAK=true`.
+The German reasoning reply is then spoken locally. To pick a specific voice, open
+**Einstellungen → Stimme**; installed German voices appear with their `de_DE`
+locale. See [Local voice output](./voice.md) for engine and troubleshooting
+details.
 
 ## Model guidance
 
