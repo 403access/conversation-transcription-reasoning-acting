@@ -24,6 +24,10 @@ export type IconName =
   | "play"
   | "layers"
   | "chip"
+  | "cpu"
+  | "memory"
+  | "disk"
+  | "gpu"
   | "close"
   | "chevron"
   | "sort"
@@ -158,6 +162,37 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <rect x="6" y="6" width="12" height="12" rx="2" />
       <path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" />
+    </>
+  ),
+  cpu: (
+    <>
+      <rect x="5" y="5" width="14" height="14" rx="2.5" />
+      <rect x="9" y="9" width="6" height="6" rx="1.5" />
+      <path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" />
+    </>
+  ),
+  memory: (
+    <>
+      <rect x="2" y="7" width="20" height="9" rx="1.5" />
+      <path d="M6 16v3M9 16v3M12 16v3M15 16v3M18 16v3" />
+      <path d="M6 11h3M15 11h3" />
+    </>
+  ),
+  disk: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2.5" />
+      <circle cx="12" cy="11.5" r="3.5" />
+      <path d="M14.5 14l2.5 2.5" />
+      <path d="M7 17h.01" />
+    </>
+  ),
+  gpu: (
+    <>
+      <rect x="2" y="6" width="20" height="11" rx="2" />
+      <circle cx="9.5" cy="11.5" r="3" />
+      <path d="M9.5 8.5v6M6.5 11.5h6" />
+      <path d="M15.5 9v5M18 9v5" />
+      <path d="M5 20h9" />
     </>
   ),
   close: <path d="M6 6l12 12M18 6L6 18" />,

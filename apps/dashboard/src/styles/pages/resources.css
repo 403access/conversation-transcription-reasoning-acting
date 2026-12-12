@@ -16,6 +16,26 @@
   background: rgba(255, 255, 255, 0.015);
 }
 
+.system-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.system-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: rgba(92, 242, 182, 0.07);
+  color: var(--accent);
+}
+
 .system-label {
   font-size: 10px;
   letter-spacing: 0.06em;

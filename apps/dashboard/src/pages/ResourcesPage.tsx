@@ -199,14 +199,24 @@ export function ResourcesPage() {
         <div className="panel-body">
           <div className="system-grid">
             <div className="system-card">
-              <span className="system-label">{t("resources.cpu")}</span>
+              <div className="system-card-head">
+                <span className="system-icon">
+                  <Icon name="cpu" size={16} />
+                </span>
+                <span className="system-label">{t("resources.cpu")}</span>
+              </div>
               <strong>{system?.cpu.name ?? t("resources.unknown")}</strong>
               <span className="muted small">
                 {t("resources.cores", { count: system?.cpu.count ?? "—" })}
               </span>
             </div>
             <div className="system-card">
-              <span className="system-label">{t("resources.memory")}</span>
+              <div className="system-card-head">
+                <span className="system-icon">
+                  <Icon name="memory" size={16} />
+                </span>
+                <span className="system-label">{t("resources.memory")}</span>
+              </div>
               <strong>{formatBytes(system?.memory.total, lang)}</strong>
               <span className="muted small">
                 {t("resources.availableOf", {
@@ -216,7 +226,12 @@ export function ResourcesPage() {
               </span>
             </div>
             <div className="system-card">
-              <span className="system-label">{t("resources.disk")}</span>
+              <div className="system-card-head">
+                <span className="system-icon">
+                  <Icon name="disk" size={16} />
+                </span>
+                <span className="system-label">{t("resources.disk")}</span>
+              </div>
               <strong>{formatBytes(system?.disk.free, lang)}</strong>
               <span className="muted small">
                 {t("resources.freeOf", {
@@ -226,7 +241,12 @@ export function ResourcesPage() {
               </span>
             </div>
             <div className="system-card">
-              <span className="system-label">{t("resources.gpu")}</span>
+              <div className="system-card-head">
+                <span className="system-icon">
+                  <Icon name="gpu" size={16} />
+                </span>
+                <span className="system-label">{t("resources.gpu")}</span>
+              </div>
               <strong>{system?.gpu.name ?? t("resources.gpuNone")}</strong>
               <span className="muted small">
                 {!system?.gpu.name
