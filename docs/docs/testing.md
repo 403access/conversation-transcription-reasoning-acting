@@ -31,8 +31,10 @@ uv run --project services/core pytest -v
   parsing and malformed block preservation.
 - `test_api.py` — health, models, session lifecycle, export, 404s, no-op
   reasoning.
-- `test_ws.py` — audio → transcript → reasoning → two executed actions, plus
-  settings round-trip.
+- `test_ws.py` — audio → transcript → reasoning → two executed actions, settings
+  round-trip, capture-only reasoning-off and digest every-N cadence.
+- `test_profiles.py` — registry invariants, localization, language pinning and
+  availability rules.
 
 Tests use `Settings(data_dir=tmp_path, asr_engine="mock", llm_engine="mock")`, so
 no network calls or model downloads occur.
@@ -62,6 +64,8 @@ What happens:
 6. A second spec verifies settings persistence through the REST API.
 7. A German spec switches the UI to German, uses `asr_language: de`, and asserts
    German mock transcription, reasoning and action payloads.
+8. Profile specs cover the gallery, API availability, an offline-demo session
+   and capture-only sessions with reasoning disabled.
 
 The fake device loops the WAV, so the segmenter produces a new utterance every
 few seconds without a human in the loop.

@@ -13,7 +13,7 @@ const sidebars: SidebarsConfig = {
       type: "category",
       label: "Concepts",
       collapsed: false,
-      items: ["architecture", "protocol", "testing"],
+      items: ["architecture", "protocol", "profiles", "testing"],
     },
     {
       type: "category",

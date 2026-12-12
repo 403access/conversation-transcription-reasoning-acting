@@ -56,3 +56,40 @@ def test_reasoning_requires_transcript(client: TestClient) -> None:
 def test_unknown_session(client: TestClient) -> None:
     assert client.get("/api/sessions/nope").status_code == 404
     assert client.delete("/api/sessions/nope").status_code == 404
+
+
+def test_profiles_endpoint(client: TestClient) -> None:
+    body = client.get("/api/profiles").json()
+    assert body["default"] == "balanced"
+    balanced = next(item for item in body["profiles"] if item["id"] == "balanced")
+    assert balanced["pipeline"] == "realtime"
+    assert balanced["available"] is False  # conftest runs with mock engines
+    assert any("faster-whisper" in item for item in balanced["missing"])
+
+
+def test_create_session_from_profile(client: TestClient) -> None:
+    created = client.post("/api/sessions", json={"profile": "balanced"}).json()
+    settings = created["settings"]
+    assert settings["profile"] == "balanced"
+    assert settings["asr_model"] == "base"
+    assert settings["reasoning_enabled"] is True
+    assert settings["reason_every"] == 1
+
+
+def test_profile_accepts_explicit_overrides(client: TestClient) -> None:
+    created = client.post(
+        "/api/sessions",
+        json={
+            "profile": "balanced",
+            "settings": {"asr_language": "de", "reason_every": 3},
+        },
+    ).json()
+    settings = created["settings"]
+    assert settings["profile"] == "balanced"
+    assert settings["asr_language"] == "de"
+    assert settings["reason_every"] == 3
+
+
+def test_unknown_profile_is_rejected(client: TestClient) -> None:
+    response = client.post("/api/sessions", json={"profile": "does-not-exist"})
+    assert response.status_code == 400

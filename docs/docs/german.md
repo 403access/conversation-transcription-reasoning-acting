@@ -38,6 +38,9 @@ Then in the dashboard:
 4. Press **Zuhören starten** (or switch the whole UI to German with the EN/DE
    switch in the sidebar).
 
+Or start from the **German Office** profile in the dashboard: `small` Whisper,
+German pinned, ten utterances of context and a slower debounce.
+
 Prefer environment defaults?
 
 ```bash

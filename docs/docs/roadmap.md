@@ -7,7 +7,7 @@ description: Milestones and links to the seven task-level roadmaps.
 
 # Roadmap
 
-The roadmap is split into seven high-level tasks. Each has a dedicated
+The roadmap is split into eight high-level tasks. Each has a dedicated
 sub-roadmap with task ids, checkboxes, acceptance criteria, dependencies and
 risks. The canonical files live in [`roadmap/`](https://github.com/403access/conversation-transcription-reasoning-acting/tree/main/roadmap).
 
@@ -32,6 +32,7 @@ risks. The canonical files live in [`roadmap/`](https://github.com/403access/con
 | T-05 | Dashboard | Shipped | [Dashboard](/roadmap/dashboard) |
 | T-06 | Quality | In progress | [Quality](/roadmap/quality) |
 | T-07 | Ship | In progress | [Ship](/roadmap/ship) |
+| T-08 | Profiles | Shipped | [Profiles](/roadmap/profiles) |
 
 ## Working agreement
 

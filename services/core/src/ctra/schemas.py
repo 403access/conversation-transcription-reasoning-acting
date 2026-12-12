@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 DEFAULT_SYSTEM_PROMPT = (
@@ -22,10 +24,15 @@ DEFAULT_SYSTEM_PROMPT = (
 
 
 class SessionSettings(BaseModel):
+    profile: str = "custom"
+    asr_engine: Literal["auto", "faster-whisper", "mock"] = "auto"
     asr_model: str = Field(default="base", min_length=1)
     asr_language: str | None = None
+    llm_engine: Literal["auto", "ollama", "mock"] = "auto"
     llm_model: str = Field(default="llama3.2:3b", min_length=1)
+    reasoning_enabled: bool = True
     auto_reason: bool = True
+    reason_every: int = Field(default=1, ge=1, le=10)
     reason_debounce_ms: int = Field(default=1500, ge=250, le=15000)
     context_utterances: int = Field(default=8, ge=1, le=50)
     system_prompt: str = DEFAULT_SYSTEM_PROMPT
@@ -33,6 +40,7 @@ class SessionSettings(BaseModel):
 
 class SessionCreate(BaseModel):
     title: str | None = None
+    profile: str | None = None
     settings: SessionSettings | None = None
 
 

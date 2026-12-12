@@ -64,6 +64,8 @@ class SessionRuntime:
             silence_ms=core_settings.silence_ms,
             max_utterance_ms=core_settings.max_utterance_ms,
         )
+        self._runtime_notes: list[str] = []
+        self._utterances_since_reason = 0
         self.transcriber: Transcriber = self._build_transcriber()
         self.reasoner: Reasoner = self._build_reasoner()
 
@@ -77,18 +79,60 @@ class SessionRuntime:
 
     # --- lifecycle ----------------------------------------------------
     def _build_transcriber(self) -> Transcriber:
+        wanted = self.settings.asr_engine
+        if wanted == "mock":
+            return fallback_transcriber()
         if self.engines.asr_engine == "faster-whisper":
             return make_transcriber(self.settings.asr_model)
+        if wanted == "faster-whisper":
+            self._runtime_notes.append(
+                "faster-whisper requested by this profile but unavailable; using mock ASR"
+            )
         return fallback_transcriber()
 
     def _build_reasoner(self) -> Reasoner:
+        if not self.settings.reasoning_enabled:
+            return fallback_reasoner()
+        wanted = self.settings.llm_engine
+        if wanted == "mock":
+            return fallback_reasoner()
         if self.engines.llm_engine == "ollama":
             return make_reasoner(
                 self.settings.llm_model,
                 self.core_settings.ollama_url,
                 self.core_settings.llm_num_ctx,
             )
+        if wanted == "ollama":
+            self._runtime_notes.append(
+                "Ollama requested by this profile but unreachable; using mock reasoning"
+            )
         return fallback_reasoner()
+
+    def engine_info(self) -> dict[str, Any]:
+        """Effective engines for this session, not just process defaults."""
+        asr_engine = self.transcriber.engine
+        if self.settings.reasoning_enabled:
+            llm_engine = self.reasoner.engine
+            llm_model = self.reasoner.model
+        else:
+            llm_engine = "off"
+            llm_model = "—"
+        return {
+            "asr": {
+                "engine": asr_engine,
+                "model": self.transcriber.model,
+                "local": True,
+                "mock": asr_engine == "mock",
+            },
+            "llm": {
+                "engine": llm_engine,
+                "model": llm_model,
+                "local": True,
+                "mock": llm_engine == "mock",
+            },
+            "notes": [*self.engines.notes, *self._runtime_notes],
+            "ollama_models": list(self.engines.ollama_models),
+        }
 
     async def start(self) -> None:
         if self._asr_task is None:
@@ -120,7 +164,7 @@ class SessionRuntime:
             {
                 "type": "session.state",
                 "status": self.status,
-                "engines": self.engines.to_dict(),
+                "engines": self.engine_info(),
                 "settings": self.settings.model_dump(),
             }
         )
@@ -204,69 +248,60 @@ class SessionRuntime:
             except Exception as exc:  # noqa: BLE001
                 await self.broadcast({"type": "error", "message": f"Invalid settings: {exc}"})
                 return
+            previous = self.settings
             self.settings = updated
             self.store.update_session(self.session_id, settings=updated.model_dump())
-            if updated.asr_model != self.engines.asr_model:
-                await self._swap_transcriber(updated.asr_model)
-            if updated.llm_model != self.engines.llm_model:
-                await self._swap_reasoner(updated.llm_model)
+            if (updated.asr_engine, updated.asr_model) != (
+                previous.asr_engine,
+                previous.asr_model,
+            ):
+                await self._swap_transcriber()
+            if (
+                updated.llm_engine,
+                updated.llm_model,
+                updated.reasoning_enabled,
+            ) != (
+                previous.llm_engine,
+                previous.llm_model,
+                previous.reasoning_enabled,
+            ):
+                await self._swap_reasoner()
             await self.broadcast(
                 {
                     "type": "session.settings",
                     "settings": updated.model_dump(),
-                    "engines": self.engines.to_dict(),
+                    "engines": self.engine_info(),
                 }
             )
             return
         await self.broadcast({"type": "warning", "message": f"Unknown control message: {kind}"})
 
     # --- engines ------------------------------------------------------
-    async def _swap_transcriber(self, model: str) -> None:
+    async def _swap_transcriber(self) -> None:
         old = self.transcriber
-        if self.engines.asr_engine == "faster-whisper":
-            self.transcriber = make_transcriber(model)
-            self.engines.asr_model = model
-            with _suppress():
-                await old.close()
-        await self.broadcast(
-            {
-                "type": "asr.status",
-                "engine": self.engines.asr_engine,
-                "model": self.engines.asr_model,
-                "degraded": False,
-            }
-        )
+        self.transcriber = self._build_transcriber()
+        with _suppress():
+            await old.close()
+        await self.broadcast({"type": "asr.status", **self.engine_info()["asr"], "degraded": False})
 
-    async def _swap_reasoner(self, model: str) -> None:
+    async def _swap_reasoner(self) -> None:
         old = self.reasoner
-        if self.engines.llm_engine == "ollama":
-            self.reasoner = make_reasoner(
-                model, self.core_settings.ollama_url, self.core_settings.llm_num_ctx
-            )
-            self.engines.llm_model = model
-            with _suppress():
-                await old.close()
-        await self.broadcast(
-            {
-                "type": "llm.status",
-                "engine": self.engines.llm_engine,
-                "model": self.engines.llm_model,
-            }
-        )
+        self.reasoner = self._build_reasoner()
+        with _suppress():
+            await old.close()
+        await self.broadcast({"type": "llm.status", **self.engine_info()["llm"], "degraded": False})
 
     async def _degrade_asr(self, exc: Exception) -> None:
         log.exception("ASR failed, falling back to mock: %s", exc)
         old = self.transcriber
         self.transcriber = fallback_transcriber()
-        self.engines.asr_engine = "mock"
-        self.engines.asr_model = "mock-asr-1"
+        self._runtime_notes.append(f"ASR failed; using mock transcription ({exc})")
         with _suppress():
             await old.close()
         await self.broadcast(
             {
                 "type": "asr.status",
-                "engine": "mock",
-                "model": "mock-asr-1",
+                **self.engine_info()["asr"],
                 "degraded": True,
                 "reason": str(exc),
             }
@@ -284,15 +319,13 @@ class SessionRuntime:
         log.exception("Reasoning failed, falling back to mock: %s", exc)
         old = self.reasoner
         self.reasoner = fallback_reasoner()
-        self.engines.llm_engine = "mock"
-        self.engines.llm_model = "mock-reasoner-1"
+        self._runtime_notes.append(f"Reasoning failed; using mock reasoning ({exc})")
         with _suppress():
             await old.close()
         await self.broadcast(
             {
                 "type": "llm.status",
-                "engine": "mock",
-                "model": "mock-reasoner-1",
+                **self.engine_info()["llm"],
                 "degraded": True,
                 "reason": str(exc),
             }
@@ -325,8 +358,11 @@ class SessionRuntime:
                 latency_ms=elapsed_ms,
             )
             await self.broadcast({"type": "utterance.final", "utterance": utterance})
-            if self.settings.auto_reason:
-                self._schedule_reason(trigger=utterance["id"])
+            if self.settings.reasoning_enabled and self.settings.auto_reason:
+                self._utterances_since_reason += 1
+                if self._utterances_since_reason >= self.settings.reason_every:
+                    self._utterances_since_reason = 0
+                    self._schedule_reason(trigger=utterance["id"])
 
     # --- reasoning ----------------------------------------------------
     def _schedule_reason(self, trigger: str | None) -> None:
@@ -342,7 +378,16 @@ class SessionRuntime:
         await self.reason_now(trigger=trigger)
 
     async def reason_now(self, *, trigger: str | None = None, prompt: str | None = None) -> None:
+        if not self.settings.reasoning_enabled:
+            await self.broadcast(
+                {
+                    "type": "warning",
+                    "message": "Reasoning is disabled for this session profile.",
+                }
+            )
+            return
         async with self._reason_lock:
+            self._utterances_since_reason = 0
             utterances = self.store.list_utterances(
                 self.session_id, limit=self.settings.context_utterances
             )
@@ -359,8 +404,8 @@ class SessionRuntime:
                     "type": "reasoning.start",
                     "id": reasoning_id,
                     "trigger": trigger,
-                    "engine": self.engines.llm_engine,
-                    "model": self.engines.llm_model,
+                    "engine": self.reasoner.engine,
+                    "model": self.reasoner.model,
                 }
             )
 
@@ -406,8 +451,8 @@ class SessionRuntime:
             record = self.store.add_reasoning(
                 self.session_id,
                 text,
-                self.engines.llm_engine,
-                self.engines.llm_model,
+                self.reasoner.engine,
+                self.reasoner.model,
                 latency_ms,
                 trigger=trigger,
                 prompt=prompt,

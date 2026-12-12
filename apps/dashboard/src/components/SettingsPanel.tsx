@@ -38,7 +38,9 @@ export function SettingsPanel({
       <header className="panel-head">
         <div>
           <h2>{t("settings.title")}</h2>
-          <p>{t("settings.subtitle")}</p>
+          <p>
+            {t("settings.subtitle")} · {t("settings.profile")}: {settings.profile}
+          </p>
         </div>
         <button
           type="button"
@@ -109,6 +111,19 @@ export function SettingsPanel({
           <p className="field-warning">{t("settings.englishOnly")}</p>
         ) : null}
 
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={draft.reasoning_enabled}
+            onChange={(event) => update("reasoning_enabled", event.target.checked)}
+          />
+          <span>{t("settings.reasoningEnabled")}</span>
+        </label>
+
+        {!draft.reasoning_enabled ? (
+          <p className="field-warning">{t("settings.reasoningDisabled")}</p>
+        ) : null}
+
         <div className="field-row">
           <label className="field">
             <span>{t("settings.debounce")}</span>
@@ -121,6 +136,7 @@ export function SettingsPanel({
               onChange={(event) =>
                 update("reason_debounce_ms", Number(event.target.value) || 250)
               }
+              disabled={!draft.reasoning_enabled}
             />
           </label>
           <label className="field">
@@ -131,6 +147,18 @@ export function SettingsPanel({
               max={50}
               value={draft.context_utterances}
               onChange={(event) => update("context_utterances", Number(event.target.value) || 1)}
+              disabled={!draft.reasoning_enabled}
+            />
+          </label>
+          <label className="field">
+            <span>{t("settings.reasonEvery")}</span>
+            <input
+              type="number"
+              min={1}
+              max={10}
+              value={draft.reason_every}
+              onChange={(event) => update("reason_every", Number(event.target.value) || 1)}
+              disabled={!draft.reasoning_enabled || !draft.auto_reason}
             />
           </label>
         </div>
@@ -140,6 +168,7 @@ export function SettingsPanel({
             type="checkbox"
             checked={draft.auto_reason}
             onChange={(event) => update("auto_reason", event.target.checked)}
+            disabled={!draft.reasoning_enabled}
           />
           <span>{t("settings.autoReason")}</span>
         </label>

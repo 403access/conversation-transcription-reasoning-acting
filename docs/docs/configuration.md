@@ -20,6 +20,7 @@ make dev-core
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
+| `CTRA_PROFILE` | `balanced` | Default pipeline profile for new sessions |
 | `CTRA_DATA_DIR` | `./data` | Directory containing `ctra.db` |
 | `CTRA_ASR_ENGINE` | `auto` | `auto`, `faster-whisper` or `mock` |
 | `CTRA_ASR_MODEL` | `base` | Multilingual faster-whisper model; use `small` for better German |
@@ -54,6 +55,22 @@ latest utterance), and action payloads are written in that language. The
 dashboard itself switches between English and German from the sidebar. See
 [German & multilingual](./german.md) for model recommendations.
 
+## Profiles
+
+Rather than tuning every field per session, create sessions from a
+[profile](./profiles.md). A profile supplies the model stack, language and
+reasoning cadence; explicit API/dashboard fields override it.
+
+Or set the default for new sessions:
+
+```bash
+export CTRA_PROFILE=german-office
+```
+
+The runtime keeps engine detection process-wide but honours per-session
+overrides, so `capture-only` and `offline-demo` can coexist with real engines.
+See [Pipeline profiles](./profiles.md) for the catalog and availability rules.
+
 ## Engine selection
 
 `auto` is deliberate about transparency:
@@ -73,7 +90,13 @@ Each session stores its own settings, editable in the dashboard:
 
 | Field | Default | Notes |
 | --- | --- | --- |
-| `asr_model` | from process default | Changing it recreates the whisper engine |
+| `profile` | `balanced` | Profile the session was created from; informational |
+| `asr_engine` | `auto` | `auto`, `faster-whisper` or `mock` for this session |
+| `asr_model` | from profile | Changing it recreates the whisper engine |
+| `llm_engine` | `auto` | `auto`, `ollama` or `mock` for this session |
+| `reasoning_enabled` | `true` | `false` disables reasoning and actions entirely |
+| `reason_every` | `1` | Automatic reasoning cadence in utterances |
+| `llm_model` | from profile | Any model pulled into Ollama |
 | `asr_language` | from process default | `null` means auto-detect |
 | `llm_model` | from process default | Any model pulled into Ollama |
 | `auto_reason` | `true` | Reason after each final utterance |

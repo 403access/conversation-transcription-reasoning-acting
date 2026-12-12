@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { EngineBadge } from "../components/Badges";
 import { Icon } from "../components/Icon";
 import { api } from "../lib/api";
@@ -7,6 +8,7 @@ import { useI18n, type TranslationKey } from "../lib/i18n";
 import type { ModelsResponse } from "../lib/protocol";
 
 const ENV_ROWS: [string, string, TranslationKey][] = [
+  ["CTRA_PROFILE", "balanced", "env.profile"],
   ["CTRA_DATA_DIR", "./data", "env.dataDir"],
   ["CTRA_ASR_ENGINE", "auto", "env.asrEngine"],
   ["CTRA_ASR_MODEL", "base", "env.asrModel"],
@@ -42,6 +44,10 @@ export function SettingsPage() {
           <h1>{t("runtime.title")}</h1>
           <p className="lede">{t("runtime.lede")}</p>
         </div>
+        <Link className="button ghost" to="/profiles">
+          <Icon name="layers" />
+          {t("nav.profiles")}
+        </Link>
       </header>
 
       {error ? (
