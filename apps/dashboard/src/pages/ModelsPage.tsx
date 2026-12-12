@@ -100,6 +100,7 @@ function ModelToolbar({
         onChange={onFilter}
         triggerIcon="filter"
         align="end"
+        searchable
       />
     </div>
   );

@@ -31,7 +31,8 @@ export type IconName =
   | "sortDesc"
   | "filter"
   | "globe"
-  | "bolt";
+  | "bolt"
+  | "search";
 
 const paths: Record<IconName, ReactNode> = {
   mic: (
@@ -188,6 +189,12 @@ const paths: Record<IconName, ReactNode> = {
     </>
   ),
   bolt: <path d="M13 2L4 14h7l-1 8 9-12h-7z" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5" />
+    </>
+  ),
 };
 
 export function Icon({

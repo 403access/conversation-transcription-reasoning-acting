@@ -392,6 +392,9 @@ const en = {
   "models.filter.installed": "Installed",
   "models.filter.suggested": "Suggested",
   "models.noMatches": "Nothing matches the current search or filter.",
+  "models.dropdown.search": "Search options",
+  "models.dropdown.clear": "Clear search",
+  "models.dropdown.empty": "No matching options",
 
   "runtime.eyebrow": "Runtime",
   "runtime.title": "Local engines",
@@ -826,6 +829,9 @@ const de: Record<TranslationKey, string> = {
   "models.filter.installed": "Installiert",
   "models.filter.suggested": "Empfohlen",
   "models.noMatches": "Nichts entspricht der aktuellen Suche oder dem Filter.",
+  "models.dropdown.search": "Optionen suchen",
+  "models.dropdown.clear": "Suche löschen",
+  "models.dropdown.empty": "Keine passenden Optionen",
 
   "runtime.eyebrow": "Laufzeit",
   "runtime.title": "Lokale Engines",
