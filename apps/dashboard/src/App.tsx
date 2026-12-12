@@ -22,6 +22,10 @@ function Shell({ children }: { children: ReactNode }) {
             <Icon name="wave" />
             Sessions
           </NavLink>
+          <NavLink to="/flow">
+            <Icon name="flow" />
+            Flow
+          </NavLink>
           <NavLink to="/settings">
             <Icon name="settings" />
             Runtime
