@@ -1,0 +1,78 @@
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from tests.audio import pcm_silence, pcm_tone
+
+
+def test_stream_produces_transcript_reasoning_and_actions(client: TestClient) -> None:
+    session = client.post(
+        "/api/sessions", json={"title": "ws", "settings": {"auto_reason": False}}
+    ).json()
+
+    with client.websocket_connect(f"/ws/{session['id']}") as websocket:
+        snapshot = websocket.receive_json()
+        assert snapshot["type"] == "session.snapshot"
+        state = websocket.receive_json()
+        assert state["type"] == "session.state"
+
+        websocket.send_bytes(pcm_tone(1000))
+        websocket.send_bytes(pcm_silence(900))
+
+        utterance = None
+        for _ in range(40):
+            message = websocket.receive_json()
+            if message["type"] == "utterance.final":
+                utterance = message["utterance"]
+                break
+        assert utterance is not None
+        assert "task" in utterance["text"].lower()
+
+        websocket.send_json({"type": "control.reason"})
+
+        reasoning = None
+        actions = []
+        for _ in range(200):
+            message = websocket.receive_json()
+            if message["type"] == "reasoning.final":
+                reasoning = message["reasoning"]
+            elif message["type"] == "action.executed":
+                actions.append(message)
+            if reasoning is not None and len(actions) >= 2:
+                break
+
+        assert reasoning is not None
+        assert reasoning["engine"] == "mock"
+        assert "```" not in reasoning["text"]
+        assert {item["action"]["type"] for item in actions} == {"note.add", "task.create"}
+        assert all(item["action"]["status"] == "executed" for item in actions)
+        assert all(item["artifact"] for item in actions)
+
+    persisted = client.get(f"/api/sessions/{session['id']}").json()
+    assert len(persisted["utterances"]) == 1
+    assert len(persisted["reasoning"]) == 1
+    assert len(persisted["artifacts"]) == 2
+
+
+def test_settings_update_via_socket(client: TestClient) -> None:
+    session = client.post("/api/sessions", json={}).json()
+    with client.websocket_connect(f"/ws/{session['id']}") as websocket:
+        websocket.receive_json()
+        websocket.receive_json()
+        websocket.send_json(
+            {
+                "type": "control.update_settings",
+                "settings": {"context_utterances": 4, "auto_reason": False},
+            }
+        )
+        for _ in range(10):
+            message = websocket.receive_json()
+            if message["type"] == "session.settings":
+                assert message["settings"]["context_utterances"] == 4
+                assert message["settings"]["auto_reason"] is False
+                break
+        else:
+            raise AssertionError("settings were not acknowledged")
+
+    stored = client.get(f"/api/sessions/{session['id']}").json()["session"]
+    assert stored["settings"]["context_utterances"] == 4

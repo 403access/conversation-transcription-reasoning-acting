@@ -1,0 +1,72 @@
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+from typing import AsyncIterator
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from ctra import __version__
+from ctra.api import router, ws_router
+from ctra.config import Settings, load_settings
+from ctra.engines import detect_engines
+from ctra.runtime import RuntimeHub
+from ctra.store import Store
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
+)
+log = logging.getLogger("ctra")
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or load_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        settings.data_dir.mkdir(parents=True, exist_ok=True)
+        store = Store(settings.db_path)
+        engines = await detect_engines(settings)
+        hub = RuntimeHub(store, settings, engines)
+        app.state.settings = settings
+        app.state.store = store
+        app.state.engines = engines
+        app.state.hub = hub
+        log.info(
+            "CTRA %s ready · asr=%s/%s · llm=%s/%s",
+            __version__,
+            engines.asr_engine,
+            engines.asr_model,
+            engines.llm_engine,
+            engines.llm_model,
+        )
+        for note in engines.notes:
+            log.info("engine note: %s", note)
+        try:
+            yield
+        finally:
+            await hub.close_all()
+            store.close()
+
+    app = FastAPI(
+        title="CTRA Core",
+        version=__version__,
+        description="Local microphone -> transcript -> reasoning -> actions pipeline.",
+        lifespan=lifespan,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.cors_origins),
+        allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.include_router(router)
+    app.include_router(ws_router)
+    return app
+
+
+app = create_app()

@@ -1,0 +1,28 @@
+---
+import "../styles/global.css";
+
+const base = import.meta.env.BASE_URL;
+const title = "CTRA · local conversation transcription, reasoning and acting";
+const description =
+  "CTRA turns a live microphone stream into a transcript, local model reasoning and executed actions — without sending audio to the cloud.";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#060a0c" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+    <link rel="alternate" href={`${base}docs/`} />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <slot />
+  </body>
+</html>

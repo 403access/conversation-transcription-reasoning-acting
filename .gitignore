@@ -1,0 +1,44 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+coverage.xml
+htmlcov/
+
+# --- Node ---
+node_modules/
+dist/
+build/
+.docusaurus/
+.cache-loader/
+.astro/
+.vite/
+
+# --- Runtime data ---
+data/
+.data-e2e/
+*.db
+*.db-journal
+*.sqlite3
+
+# --- Test output ---
+playwright-report/
+test-results/
+blob-report/
+e2e/.auth/
+
+# --- Local config ---
+.env
+.env.local
+.env.*.local
+
+# --- Editors / OS ---
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp

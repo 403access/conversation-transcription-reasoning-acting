@@ -1,0 +1,97 @@
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+DEFAULT_CORS_ORIGINS = (
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
+)
+
+
+def _env(name: str, default: str | None = None) -> str | None:
+    value = os.getenv(name)
+    return value if value not in (None, "") else default
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    raw = _env(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = _env(name)
+    if raw is None:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
+def _env_float(name: str, default: float) -> float:
+    raw = _env(name)
+    if raw is None:
+        return default
+    try:
+        return float(raw)
+    except ValueError:
+        return default
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Process-wide configuration. Session-level overrides live in SessionSettings."""
+
+    data_dir: Path
+    asr_engine: str = "auto"
+    asr_model: str = "tiny.en"
+    asr_language: str | None = "en"
+    llm_engine: str = "auto"
+    llm_model: str = "llama3.2:3b"
+    ollama_url: str = "http://127.0.0.1:11434"
+    cors_origins: tuple[str, ...] = DEFAULT_CORS_ORIGINS
+    auto_reason: bool = True
+    reason_debounce_ms: int = 1500
+    context_utterances: int = 8
+    max_utterance_ms: int = 15000
+    silence_ms: int = 650
+    vad_threshold: float = 0.012
+
+    @property
+    def db_path(self) -> Path:
+        return self.data_dir / "ctra.db"
+
+
+def load_settings() -> Settings:
+    language = _env("CTRA_ASR_LANGUAGE", "en")
+    if language is not None and language.strip().lower() == "auto":
+        language = None
+
+    extra_origins = tuple(
+        origin.strip()
+        for origin in (_env("CTRA_CORS_ORIGINS", "") or "").split(",")
+        if origin.strip()
+    )
+
+    return Settings(
+        data_dir=Path(_env("CTRA_DATA_DIR", "./data") or "./data").expanduser(),
+        asr_engine=(_env("CTRA_ASR_ENGINE", "auto") or "auto").strip().lower(),
+        asr_model=_env("CTRA_ASR_MODEL", "tiny.en") or "tiny.en",
+        asr_language=language,
+        llm_engine=(_env("CTRA_LLM_ENGINE", "auto") or "auto").strip().lower(),
+        llm_model=_env("CTRA_LLM_MODEL", "llama3.2:3b") or "llama3.2:3b",
+        ollama_url=_env("CTRA_OLLAMA_URL", "http://127.0.0.1:11434") or "http://127.0.0.1:11434",
+        cors_origins=DEFAULT_CORS_ORIGINS + extra_origins,
+        auto_reason=_env_bool("CTRA_AUTO_REASON", True),
+        reason_debounce_ms=_env_int("CTRA_REASON_DEBOUNCE_MS", 1500),
+        context_utterances=_env_int("CTRA_CONTEXT_UTTERANCES", 8),
+        max_utterance_ms=_env_int("CTRA_MAX_UTTERANCE_MS", 15000),
+        silence_ms=_env_int("CTRA_SILENCE_MS", 650),
+        vad_threshold=_env_float("CTRA_VAD_THRESHOLD", 0.012),
+    )

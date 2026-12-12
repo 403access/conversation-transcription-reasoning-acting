@@ -1,0 +1,27 @@
+{
+  "name": "ctra",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first conversation transcription, reasoning and acting with live microphone streaming.",
+  "workspaces": [
+    "apps/dashboard",
+    "apps/marketing",
+    "docs",
+    "e2e"
+  ],
+  "scripts": {
+    "dev:core": "uv run --project services/core uvicorn ctra.main:app --reload --port 8787",
+    "dev:dashboard": "npm run dev --workspace @ctra/dashboard",
+    "dev:docs": "npm run start --workspace @ctra/docs",
+    "dev:site": "npm run dev --workspace @ctra/site",
+    "build": "npm run build --workspace @ctra/dashboard && npm run build --workspace @ctra/docs && npm run build --workspace @ctra/site",
+    "typecheck": "npm run typecheck --workspace @ctra/dashboard",
+    "test:py": "uv run --project services/core pytest",
+    "test:e2e": "npm run test --workspace @ctra/e2e",
+    "lint:py": "uv run --project services/core ruff check services/core/src services/core/tests",
+    "format:py": "uv run --project services/core ruff format services/core/src services/core/tests"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

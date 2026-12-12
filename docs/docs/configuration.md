@@ -1,0 +1,93 @@
+---
+sidebar_position: 3
+title: Configuration
+description: Environment variables, session settings, engines and storage.
+---
+
+# Configuration
+
+CTRA reads process-wide settings from environment variables at startup, and
+per-session overrides through the dashboard or the WebSocket control channel.
+
+## Environment variables
+
+Copy `.env.example` and load it before starting the core:
+
+```bash
+set -a; source .env; set +a
+make dev-core
+```
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `CTRA_DATA_DIR` | `./data` | Directory containing `ctra.db` |
+| `CTRA_ASR_ENGINE` | `auto` | `auto`, `faster-whisper` or `mock` |
+| `CTRA_ASR_MODEL` | `tiny.en` | faster-whisper model name or local path |
+| `CTRA_ASR_LANGUAGE` | `en` | ISO language code; `auto` enables detection |
+| `CTRA_LLM_ENGINE` | `auto` | `auto`, `ollama` or `mock` |
+| `CTRA_LLM_MODEL` | `llama3.2:3b` | Ollama model tag |
+| `CTRA_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama base URL |
+| `CTRA_AUTO_REASON` | `true` | Default auto-reasoning for new sessions |
+| `CTRA_REASON_DEBOUNCE_MS` | `1500` | Quiet window before an automatic pass |
+| `CTRA_CONTEXT_UTTERANCES` | `8` | Number of recent utterances given to the model |
+| `CTRA_VAD_THRESHOLD` | `0.012` | Normalised RMS threshold for speech |
+| `CTRA_SILENCE_MS` | `650` | Silence needed to close an utterance |
+| `CTRA_MAX_UTTERANCE_MS` | `15000` | Hard cut so latency stays bounded |
+| `CTRA_CORS_ORIGINS` | empty | Comma-separated extra origins |
+
+Local dev origins (`localhost` / `127.0.0.1` on any port) are always allowed.
+
+## Engine selection
+
+`auto` is deliberate about transparency:
+
+1. **ASR** — if `faster_whisper` can be imported, use it. Otherwise use the mock
+   and add a note to `/api/health`.
+2. **LLM** — if Ollama answers `/api/tags` within 1.5 s and at least one model is
+   installed, use it. Otherwise use the mock and add a note.
+
+Forcing `faster-whisper` or `ollama` does not crash when unavailable; the engine
+degrades and reports why. Forcing `mock` disables network probes entirely, which
+is what tests use.
+
+## Session settings
+
+Each session stores its own settings, editable in the dashboard:
+
+| Field | Default | Notes |
+| --- | --- | --- |
+| `asr_model` | from process default | Changing it recreates the whisper engine |
+| `asr_language` | from process default | `null` means auto-detect |
+| `llm_model` | from process default | Any model pulled into Ollama |
+| `auto_reason` | `true` | Reason after each final utterance |
+| `reason_debounce_ms` | `1500` | Cancelled and rescheduled on new speech |
+| `context_utterances` | `8` | Older lines fall out of the prompt |
+| `system_prompt` | built-in | Includes the action contract |
+
+Changes are persisted immediately and acknowledged with a `session.settings`
+event.
+
+## Storage
+
+SQLite lives at `$CTRA_DATA_DIR/ctra.db` with WAL enabled. Tables:
+
+| Table | Contents |
+| --- | --- |
+| `sessions` | title, status, JSON settings, timestamps |
+| `utterances` | final transcript lines with audio offsets and ASR latency |
+| `reasoning` | model replies, engine/model, latency, trigger |
+| `actions` | proposed actions, status, execution result |
+| `artifacts` | notes and tasks created by actions |
+
+Deleting a session cascades to all child rows. There is no migration framework
+yet; the schema is created with `CREATE TABLE IF NOT EXISTS` and is considered
+pre-1.0.
+
+## Deployment notes
+
+- Run **one** uvicorn worker per database. The hub and session runtimes are
+  in-process. Horizontal scaling is a roadmap item.
+- Put the dashboard and core behind the same origin, or set `VITE_CORE_URL` at
+  build time; the dashboard derives WebSocket URLs from that value.
+- The API binds to localhost by default in the dev commands. There is no auth
+  layer yet — do not expose it to an untrusted network.

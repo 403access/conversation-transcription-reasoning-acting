@@ -1,0 +1,48 @@
+from __future__ import annotations
+
+from pydantic import BaseModel, Field
+
+DEFAULT_SYSTEM_PROMPT = (
+    "You are CTRA, a local assistant listening to a live conversation through a microphone. "
+    "You see only the recent transcript. Respond in at most 80 words: name what matters now "
+    "and what should happen next. Be concrete, never invent facts that are not in the "
+    "transcript, and prefer silence over filler.\n\n"
+    "You may propose actions. When you do, end your reply with a fenced block exactly like:\n"
+    "```actions\n"
+    '[{"type": "note.add", "payload": {"text": "..."}}]\n'
+    "```\n"
+    "Allowed actions:\n"
+    '- note.add  {"text": string}          save a note\n'
+    '- task.create {"title": string}       create a follow-up task\n'
+    "Never wrap ordinary prose in the actions block. If no action is needed, omit the block."
+)
+
+
+class SessionSettings(BaseModel):
+    asr_model: str = Field(default="tiny.en", min_length=1)
+    asr_language: str | None = "en"
+    llm_model: str = Field(default="llama3.2:3b", min_length=1)
+    auto_reason: bool = True
+    reason_debounce_ms: int = Field(default=1500, ge=250, le=15000)
+    context_utterances: int = Field(default=8, ge=1, le=50)
+    system_prompt: str = DEFAULT_SYSTEM_PROMPT
+
+
+class SessionCreate(BaseModel):
+    title: str | None = None
+    settings: SessionSettings | None = None
+
+
+class SessionPatch(BaseModel):
+    title: str | None = None
+    settings: SessionSettings | None = None
+
+
+class ReasonRequest(BaseModel):
+    prompt: str | None = None
+
+
+class HealthResponse(BaseModel):
+    status: str
+    version: str
+    engines: dict

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#08110f"/>
+      <stop offset="1" stop-color="#05090a"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5cf2b6"/>
+      <stop offset="1" stop-color="#67c7ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="980" cy="90" r="260" fill="#5cf2b6" opacity=".06"/>
+  <g transform="translate(96 178)">
+    <circle cx="32" cy="32" r="26" fill="none" stroke="#5cf2b6" stroke-width="3" opacity=".4"/>
+    <circle cx="32" cy="32" r="14" fill="#5cf2b6"/>
+  </g>
+  <text x="190" y="230" fill="#e9f4f0" font-family="SF Mono, monospace" font-size="34" letter-spacing="12">CTRA</text>
+  <text x="96" y="330" fill="#e9f4f0" font-family="Helvetica, Arial, sans-serif" font-size="58" font-weight="600">
+    Local conversation intelligence
+  </text>
+  <text x="96" y="400" fill="#93aaa4" font-family="Helvetica, Arial, sans-serif" font-size="28">
+    microphone → transcript → reasoning → actions
+  </text>
+  <rect x="96" y="450" width="420" height="4" rx="2" fill="url(#accent)"/>
+  <text x="96" y="510" fill="#5cf2b6" font-family="SF Mono, monospace" font-size="18" letter-spacing="3">
+    NO CLOUD · NO API KEYS · MIT
+  </text>
+</svg>

@@ -1,0 +1,300 @@
+---
+import Base from "../layouts/Base.astro";
+
+const base = import.meta.env.BASE_URL;
+const docs = `${base}docs/`;
+const roadmap = `${docs}roadmap/`;
+const repo = "https://github.com/403access/conversation-transcription-reasoning-acting";
+
+const pipeline = [
+  { step: "01", name: "Listen", copy: "Microphone → AudioWorklet → 16 kHz PCM over one WebSocket." },
+  { step: "02", name: "Segment", copy: "Energy VAD cuts utterances with pre-roll and a silence hangover." },
+  { step: "03", name: "Transcribe", copy: "faster-whisper runs locally on each closed utterance." },
+  { step: "04", name: "Reason", copy: "A debounced Ollama pass reads recent context and streams back." },
+  { step: "05", name: "Act", copy: "Validated actions become notes and tasks in the session store." },
+];
+
+const features = [
+  {
+    title: "Streaming, not batch",
+    copy: "Audio never waits for a recording to finish. The segmenter closes utterances on silence so transcripts land while people are still talking.",
+  },
+  {
+    title: "Local speech-to-text",
+    copy: "faster-whisper with CTranslate2. Models download once, then transcribe on your CPU or GPU with no API keys.",
+  },
+  {
+    title: "Local reasoning",
+    copy: "Ollama streams tokens from any pulled model. The dashboard renders reasoning as it appears, token by token.",
+  },
+  {
+    title: "A small action contract",
+    copy: "The model can propose notes and tasks — nothing else. The executor validates payloads before anything touches storage.",
+  },
+  {
+    title: "Everything persists",
+    copy: "Sessions, utterances, reasoning traces, actions and artifacts live in SQLite. Export any session as Markdown.",
+  },
+  {
+    title: "Deterministic by default",
+    copy: "Mock STT and reasoning make the whole pipeline demoable offline and keep the Playwright suite fast and stable.",
+  },
+];
+
+const roadmapItems = [
+  { id: "T-01", name: "Capture", state: "shipped", copy: "Worklet capture, WebSocket transport, VAD segmentation." },
+  { id: "T-02", name: "Transcribe", state: "shipped", copy: "faster-whisper engine, lazy loading, mock fallback." },
+  { id: "T-03", name: "Reason", state: "shipped", copy: "Ollama streaming, context window, action parsing." },
+  { id: "T-04", name: "Act", state: "shipped", copy: "Notes, tasks, execution receipts, artifact store." },
+  { id: "T-05", name: "Dashboard", state: "shipped", copy: "Sessions, live transcript, reasoning, artifacts, settings." },
+  { id: "T-06", name: "Quality", state: "next", copy: "Latency budgets, partial transcripts, load tests, CI gates." },
+  { id: "T-07", name: "Ship", state: "next", copy: "Docs site, marketing site, GitHub Pages, releases." },
+];
+
+const quickstart = `git clone ${repo}.git
+cd conversation-transcription-reasoning-acting
+npm install
+uv sync --project services/core
+make dev
+
+# optional: real local models
+make models          # faster-whisper + ollama pull llama3.2:3b`;
+---
+
+<Base>
+  <header class="site-nav">
+    <a class="brand" href={base} aria-label="CTRA home">
+      <span class="brand-mark" aria-hidden="true"><span /></span>
+      <span class="brand-name">CTRA</span>
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#pipeline">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#roadmap">Roadmap</a>
+      <a href={docs}>Docs</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="button ghost small" href={repo} rel="noreferrer">GitHub ↗</a>
+      <a class="button primary small" href={docs}>Get started</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="hero-copy">
+        <span class="eyebrow"><span class="pulse" /> Local-first voice intelligence</span>
+        <h1>
+          Hear the room.<br />
+          Understand it.<br />
+          <em>Act on it.</em>
+        </h1>
+        <p class="hero-sub">
+          CTRA turns a live microphone stream into a transcript, local model reasoning and
+          executed actions. Audio, inference and state stay on your machine — no cloud keys, no
+          uploads.
+        </p>
+        <div class="hero-actions">
+          <a class="button primary" href={docs}>Read the docs</a>
+          <a class="button ghost" href={repo} rel="noreferrer">Star on GitHub</a>
+        </div>
+        <dl class="hero-stats">
+          <div><dt>100%</dt><dd>local inference</dd></div>
+          <div><dt>16 kHz</dt><dd>PCM over one socket</dd></div>
+          <div><dt>MIT</dt><dd>open source</dd></div>
+        </dl>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="app-window">
+          <div class="window-bar">
+            <span class="dot dot-red" /><span class="dot dot-amber" /><span class="dot dot-green" />
+            <span class="window-title">session · product sync</span>
+            <span class="live-pill"><span /> live</span>
+          </div>
+          <div class="window-grid">
+            <div class="mock-main">
+              <div class="mock-wave">
+                {Array.from({ length: 36 }).map((_, i) => (
+                  <span style={`--i:${i}; --h:${18 + ((i * 29) % 62)}`} />
+                ))}
+              </div>
+              <div class="mock-line">
+                <span class="mock-time">00:04</span>
+                <p>Remind me to lock the latency budget before Friday.</p>
+              </div>
+              <div class="mock-line">
+                <span class="mock-time">00:09</span>
+                <p>We should demo the live transcript, not a recorded file.</p>
+              </div>
+              <div class="mock-line fading">
+                <span class="mock-time">00:15</span>
+                <p>The reasoning pass should stay fully local.</p>
+              </div>
+            </div>
+            <div class="mock-side">
+              <div class="card-tag">reasoning · ollama</div>
+              <p class="mock-reason">
+                Two decisions surfaced: cap the latency budget and demo streaming. I queued a
+                follow-up task.
+              </p>
+              <div class="action-chip"><span class="chip-icon">✓</span> task.create</div>
+              <div class="action-chip"><span class="chip-icon">✎</span> note.add</div>
+            </div>
+          </div>
+        </div>
+        <div class="local-badge">
+          <span class="local-dot" />
+          audio never leaves this machine
+        </div>
+      </div>
+    </section>
+
+    <section id="pipeline" class="section">
+      <div class="section-head">
+        <span class="eyebrow">The pipeline</span>
+        <h2>Five stages, one WebSocket</h2>
+        <p>
+          Every stage is inspectable and replaceable. The dashboard sees the same event stream the
+          pipeline produces — no polling, no hidden queues.
+        </p>
+      </div>
+      <ol class="pipeline">
+        {pipeline.map((item) => (
+          <li>
+            <span class="pipeline-step">{item.step}</span>
+            <h3>{item.name}</h3>
+            <p>{item.copy}</p>
+          </li>
+        ))}
+      </ol>
+      <div class="flowline" aria-hidden="true">
+        <span>mic</span><i /><span>pcm</span><i /><span>vad</span><i /><span>whisper</span><i /><span>ollama</span><i /><span>actions</span>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="section-head">
+        <span class="eyebrow">Built for the real thing</span>
+        <h2>Local models, honest plumbing</h2>
+        <p>
+          CTRA is a working vertical slice, not a mockup: streaming audio, real engines when they
+          are installed, and a deterministic fallback when they are not.
+        </p>
+      </div>
+      <div class="feature-grid">
+        {features.map((feature, index) => (
+          <article class="feature">
+            <span class="feature-num">{String(index + 1).padStart(2, "0")}</span>
+            <h3>{feature.title}</h3>
+            <p>{feature.copy}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="section split">
+      <div class="split-copy">
+        <span class="eyebrow">Architecture</span>
+        <h2>Small surface, sharp edges</h2>
+        <p>
+          A Python service owns segmentation, inference and storage. A React dashboard owns the
+          microphone and the view. One binary WebSocket carries PCM up and JSON events down.
+        </p>
+        <ul class="check-list">
+          <li>Energy VAD with pre-roll, silence hangover and a hard cut at 15 s.</li>
+          <li>Mock engines keep CI and offline demos deterministic.</li>
+          <li>Action payloads are validated before they reach SQLite.</li>
+          <li>Playwright drives a fake microphone through the full loop.</li>
+        </ul>
+        <a class="text-link" href={`${docs}architecture`}>Architecture notes →</a>
+      </div>
+      <div class="code-card">
+        <div class="code-head"><span>pipeline.txt</span><span class="code-dots">● ● ●</span></div>
+        <pre><code>microphone
+  └─ AudioWorklet ── 16 kHz int16 ──▶ WebSocket
+       └─ energy VAD (pre-roll + hangover)
+            └─ faster-whisper ──▶ utterance.final
+                 └─ debounce ──▶ Ollama ──▶ reasoning.delta
+                      └─ parse ```actions
+                           └─ executor ──▶ notes / tasks
+                                └─ SQLite ──▶ dashboard</code></pre>
+      </div>
+    </section>
+
+    <section id="roadmap" class="section">
+      <div class="section-head">
+        <span class="eyebrow">Roadmap</span>
+        <h2>What ships next</h2>
+        <p>
+          The public roadmap is split into seven high-level tasks, each with its own task list and
+          done criteria in the docs. Status below mirrors the repository.
+        </p>
+      </div>
+      <div class="roadmap">
+        {roadmapItems.map((item) => (
+          <a class:list={["roadmap-item", `state-${item.state}`]} href={`${roadmap}`}>
+            <span class="roadmap-id">{item.id}</span>
+            <div>
+              <h3>{item.name}</h3>
+              <p>{item.copy}</p>
+            </div>
+            <span class="roadmap-state">{item.state === "shipped" ? "shipped" : "next"}</span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="section quickstart" id="quickstart">
+      <div class="split-copy">
+        <span class="eyebrow">Quickstart</span>
+        <h2>From clone to live transcript</h2>
+        <p>
+          Node 22+, Python 3.10+ and uv are the only hard requirements. Ollama and faster-whisper
+          are optional — CTRA boots with deterministic mocks and labels them in the UI.
+        </p>
+        <ol class="steps">
+          <li><strong>Install</strong> dependencies with npm and uv.</li>
+          <li><strong>Run</strong> <code>make dev</code> for the API and dashboard.</li>
+          <li><strong>Speak</strong> after pressing Start listening on port 5173.</li>
+          <li><strong>Upgrade</strong> to real models with <code>make models</code>.</li>
+        </ol>
+        <a class="text-link" href={`${docs}getting-started`}>Full setup guide →</a>
+      </div>
+      <div class="code-card terminal">
+        <div class="code-head"><span>terminal</span><span class="code-dots">● ● ●</span></div>
+        <pre><code>{quickstart}</code></pre>
+      </div>
+    </section>
+
+    <section class="local-banner">
+      <div>
+        <span class="eyebrow">Privacy is the architecture</span>
+        <h2>If the model is on your laptop, the audio stays there.</h2>
+        <p>
+          CTRA is designed for rooms where sending audio to a vendor is not an option: meetings,
+          clinics, workshops, studios. Inspect every request, run it on a plane, or swap engines
+          without touching the UI contract.
+        </p>
+      </div>
+      <a class="button primary" href={docs}>Read the docs</a>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-brand">
+      <span class="brand-mark small" aria-hidden="true"><span /></span>
+      <div>
+        <strong>CTRA</strong>
+        <span>conversation · transcription · reasoning · acting</span>
+      </div>
+    </div>
+    <nav aria-label="Footer">
+      <a href={docs}>Docs</a>
+      <a href={roadmap}>Roadmap</a>
+      <a href={`${docs}protocol`}>Protocol</a>
+      <a href={repo} rel="noreferrer">GitHub</a>
+      <a href={`${repo}/blob/main/LICENSE`} rel="noreferrer">MIT License</a>
+    </nav>
+    <p class="footer-note">Built locally. Deployed with GitHub Pages.</p>
+  </footer>
+</Base>

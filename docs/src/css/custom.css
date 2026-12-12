@@ -1,0 +1,165 @@
+/**
+ * CTRA docs theme — dark, mint accent, monospace details.
+ */
+
+:root {
+  --ifm-color-primary: #5cf2b6;
+  --ifm-color-primary-dark: #3ed9a7;
+  --ifm-color-primary-darker: #33c896;
+  --ifm-color-primary-darkest: #219b73;
+  --ifm-color-primary-light: #7af5c4;
+  --ifm-color-primary-lighter: #8bf6cc;
+  --ifm-color-primary-lightest: #b0f9dd;
+
+  --ifm-background-color: #060a0c;
+  --ifm-background-surface-color: #0b1417;
+  --ifm-navbar-background-color: rgba(6, 10, 12, 0.9);
+  --ifm-footer-background-color: #05090a;
+  --ifm-toc-border-color: #162227;
+  --ifm-color-emphasis-300: #1c2b30;
+
+  --ifm-font-family-base: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter,
+    Roboto, sans-serif;
+  --ifm-font-family-monospace: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  --ifm-font-color-base: #e7f2ee;
+  --ifm-font-color-secondary: #93aaa4;
+  --ifm-link-color: #5cf2b6;
+  --ifm-menu-color-active: #5cf2b6;
+  --ifm-breadcrumb-color-active: #5cf2b6;
+  --ifm-code-font-size: 88%;
+  --docusaurus-highlighted-code-line-bg: rgba(92, 242, 182, 0.08);
+  --ifm-global-radius: 10px;
+}
+
+html {
+  scrollbar-color: #22343a transparent;
+}
+
+body {
+  background:
+    radial-gradient(1000px 500px at 85% -10%, rgba(92, 242, 182, 0.06), transparent 60%),
+    var(--ifm-background-color);
+}
+
+.navbar {
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid #162227;
+}
+
+.navbar__title {
+  letter-spacing: 0.18em;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.navbar__logo {
+  height: 26px;
+}
+
+.navbar__link--active {
+  color: #5cf2b6;
+}
+
+.menu__link--active:not(.menu__link--sublist) {
+  background: rgba(92, 242, 182, 0.08);
+  border-radius: 6px;
+}
+
+.theme-doc-markdown h1 {
+  letter-spacing: -0.03em;
+  font-size: 2.4rem;
+}
+
+.theme-doc-markdown h2 {
+  letter-spacing: -0.02em;
+  margin-top: 2.5rem;
+  padding-top: 0.3rem;
+  border-top: 1px solid #162227;
+}
+
+.theme-doc-markdown > p,
+.theme-doc-markdown li {
+  color: #c6d8d3;
+  line-height: 1.7;
+}
+
+.theme-doc-markdown table {
+  display: table;
+  width: 100%;
+}
+
+.theme-doc-markdown code {
+  border: 1px solid rgba(92, 242, 182, 0.12);
+  background: rgba(92, 242, 182, 0.05);
+  color: #b9d9cf;
+}
+
+.theme-code-block {
+  border: 1px solid #162227;
+  box-shadow: none;
+}
+
+.pagination-nav__link {
+  border-color: #162227;
+  background: #0a1114;
+}
+
+.pagination-nav__link:hover {
+  border-color: #2a4a42;
+}
+
+.theme-edit-this-page {
+  color: #6d8580;
+}
+
+.table-of-contents__link--active {
+  color: #5cf2b6;
+}
+
+.footer {
+  border-top: 1px solid #162227;
+}
+
+.footer__title {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #7d938e;
+}
+
+.footer__link-item {
+  color: #93aaa4;
+  font-size: 0.82rem;
+}
+
+.footer__link-item:hover {
+  color: #5cf2b6;
+}
+
+.footer__copyright {
+  color: #4f645f;
+  font-size: 0.72rem;
+}
+
+/* Roadmap checklists */
+.theme-doc-markdown li > input[type="checkbox"] {
+  accent-color: #5cf2b6;
+}
+
+/* Admonitions */
+.alert--info {
+  --ifm-alert-background-color: rgba(103, 199, 255, 0.05);
+  --ifm-alert-border-color: rgba(103, 199, 255, 0.25);
+}
+
+.alert--warning {
+  --ifm-alert-background-color: rgba(255, 209, 102, 0.06);
+  --ifm-alert-border-color: rgba(255, 209, 102, 0.28);
+}
+
+@media (max-width: 996px) {
+  .navbar__title {
+    display: inline-block;
+  }
+}

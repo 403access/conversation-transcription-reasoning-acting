@@ -1,0 +1,184 @@
+---
+sidebar_position: 5
+title: Protocol reference
+description: REST endpoints, WebSocket events and the action schema.
+---
+
+# Protocol reference
+
+Base URL in development: `http://127.0.0.1:8787`. The dashboard proxies `/api`
+and `/ws` to it, so browser code uses relative URLs.
+
+## REST
+
+### `GET /api/health`
+
+```json
+{
+  "status": "ok",
+  "version": "0.1.0",
+  "engines": {
+    "asr": { "engine": "mock", "model": "mock-asr-1", "local": true, "mock": true },
+    "llm": { "engine": "mock", "model": "mock-reasoner-1", "local": true, "mock": true },
+    "notes": ["Ollama is not running; using mock reasoning"],
+    "ollama_models": []
+  }
+}
+```
+
+### `GET /api/models`
+
+Health payload plus `asr_models`, `llm_suggestions` and `asr_languages` for UI
+pickers.
+
+### `GET /api/sessions`
+
+Returns sessions newest-first with `utterance_count`, `reasoning_count` and
+`action_count`.
+
+### `POST /api/sessions`
+
+```json
+{
+  "title": "Product sync",
+  "settings": { "auto_reason": true, "llm_model": "llama3.2:3b" }
+}
+```
+
+`title` and `settings` are optional; omitted fields use process defaults.
+Returns `201` with the session.
+
+### `GET /api/sessions/{id}`
+
+```json
+{
+  "session": { "id": "s_…", "title": "…", "status": "idle", "settings": {…} },
+  "utterances": [],
+  "reasoning": [],
+  "actions": [],
+  "artifacts": []
+}
+```
+
+### `PATCH /api/sessions/{id}`
+
+Accepts `title` and/or a full `settings` object. Settings are persisted and
+pushed to any live runtime.
+
+### `DELETE /api/sessions/{id}`
+
+`204` on success. Cascades to utterances, reasoning, actions and artifacts.
+
+### `POST /api/sessions/{id}/reason`
+
+```json
+{ "prompt": "optional operator question" }
+```
+
+Runs one reasoning pass synchronously (events still stream over the socket) and
+returns `{"status": "ok"}`. With no transcript and no prompt it is a no-op.
+
+### `GET /api/sessions/{id}/export`
+
+`text/markdown` with transcript, reasoning, actions and artifacts.
+
+## WebSocket
+
+Connect to `ws://127.0.0.1:8787/ws/{session_id}`. The server accepts, then sends:
+
+1. `session.snapshot` — full persisted state.
+2. `session.state` — status, engines, settings.
+3. `presence` — number of connected clients.
+
+Unknown session ids close with code `4404`.
+
+### Client → server
+
+| Frame | Payload |
+| --- | --- |
+| Binary | Mono int16 little-endian PCM at 16 kHz. Any chunk size; 100 ms is typical. |
+| Text | JSON control message |
+
+Control messages:
+
+```json
+{ "type": "control.reason", "prompt": null }
+{ "type": "control.update_settings", "settings": { "context_utterances": 6 } }
+{ "type": "control.ping" }
+```
+
+`update_settings` accepts a partial settings object and responds with
+`session.settings`. Invalid values produce an `error` event.
+
+### Server → client events
+
+| Event | Payload |
+| --- | --- |
+| `session.snapshot` | `session`, `utterances`, `reasoning`, `actions`, `artifacts` |
+| `session.state` | `status`, `engines`, `settings` |
+| `session.settings` | `settings`, `engines` |
+| `presence` | `clients` |
+| `audio.level` | `rms` (0–1), `speaking` (bool) |
+| `utterance.final` | `utterance` (text, start/end ms, language, ASR latency) |
+| `reasoning.start` | `id`, `trigger`, `engine`, `model` |
+| `reasoning.delta` | `id`, `text` chunk |
+| `reasoning.final` | `reasoning` record, `pending_actions` |
+| `reasoning.failed` | `id`, `message` |
+| `action.proposed` | `action` |
+| `action.executed` | `action`, `artifact` or `null` |
+| `asr.status` / `llm.status` | `engine`, `model`, optional `degraded`, `reason` |
+| `warning` / `error` | `message` |
+| `pong` | `ts` |
+
+Example utterance:
+
+```json
+{
+  "type": "utterance.final",
+  "utterance": {
+    "id": "u_9f2c1a7b04de",
+    "session_id": "s_2a51f6c0de91",
+    "text": "Let's lock the vertical slice for Friday.",
+    "start_ms": 4210,
+    "end_ms": 7180,
+    "language": "en",
+    "latency_ms": 284,
+    "created_at": "2026-12-12T17:04:22.118+00:00"
+  }
+}
+```
+
+## Action schema
+
+The model may include a fenced block:
+
+````text
+```actions
+[{"type": "note.add", "payload": {"text": "Lock the demo for Friday"}}]
+```
+````
+
+Allowed types:
+
+| Type | Payload | Effect |
+| --- | --- | --- |
+| `note.add` | `{ "text": string }` | Creates a `note` artifact |
+| `task.create` | `{ "title": string }` | Creates a `task` artifact with `status: "todo"` |
+
+Constraints:
+
+- At most four actions are executed per reasoning pass.
+- Unknown types or invalid payloads are rejected, persisted with
+  `status: "rejected"` and reported in `action.executed`.
+- Fenced blocks are stripped from the displayed reasoning text.
+
+## Error handling
+
+| Condition | Behaviour |
+| --- | --- |
+| Malformed JSON control frame | Ignored |
+| Invalid settings | `error` event, state unchanged |
+| ASR failure | Mock fallback, `asr.status` with `degraded: true`, `error` event |
+| LLM failure | Mock fallback, `llm.status` with `degraded: true`, `reasoning.failed` |
+| Unknown session | WebSocket close `4404`, REST `404` |
+| Audio backlog | Oldest segment dropped, `warning` event |
