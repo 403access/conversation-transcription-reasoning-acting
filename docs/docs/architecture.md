@@ -27,7 +27,7 @@ services/core       FastAPI service: audio, ASR, LLM, actions, SQLite
 | `ctra.recordings` | Append-only PCM recordings, WAV range responses and metadata |
 | `ctra.benchmark` | Replay segmenter, multi-model ASR benchmark and WER |
 | `ctra.audio.segmenter` | Energy VAD with pre-roll, hangover and forced cuts |
-| `ctra.asr.*` | faster-whisper adapter and deterministic mock |
+| `ctra.asr.*` | faster-whisper and sherpa-onnx/Parakeet adapters plus the deterministic mock |
 | `ctra.llm.*` | Ollama streaming adapter, mock and action block parser |
 | `ctra.tts.*` | macOS `say`, Linux `espeak` and deterministic mock voice |
 | `ctra.actions` | Validation and execution of the tiny action surface |

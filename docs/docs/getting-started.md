@@ -16,6 +16,7 @@ description: Run the core service, the dashboard and the optional local models.
 | [uv](https://docs.astral.sh/uv/) | any recent | Python environment and runner |
 | [Ollama](https://ollama.com) | optional | Real local reasoning |
 | faster-whisper | optional extra | Real local speech-to-text |
+| sherpa-onnx + Parakeet model | optional extra | Alternative CPU-only speech-to-text |
 | `say` (macOS) or `espeak-ng` (Linux) | optional | Real local voice output |
 
 :::tip No models yet?
@@ -78,6 +79,17 @@ first utterance triggers a download and may take noticeably longer. The default
 `base` checkpoint is multilingual and includes German. Failures
 degrade the session to mock ASR and surface the reason in the dashboard.
 
+For a CPU-first alternative, install Parakeet through sherpa-onnx:
+
+```bash
+uv sync --project services/core --extra stt-sherpa
+make models-sherpa
+```
+
+Restart the core, then choose **Settings → STT engine → sherpa-onnx**. See
+[Configuration](./configuration.md#alternative-stt-engine-parakeet) for the
+measured trade-offs.
+
 To use the Gemma profiles, pull their reasoning checkpoints too:
 
 ```bash
@@ -90,7 +102,8 @@ That runs `ollama pull gemma3:4b` and `ollama pull gemma3:12b`. The
 ## German conversations
 
 The default `base` model is multilingual and the language defaults to
-auto-detect. For better German accuracy use `small`:
+auto-detect. For better German accuracy use `small`, or install the optional
+Parakeet engine:
 
 ```bash
 CTRA_ASR_MODEL=small CTRA_ASR_LANGUAGE=de make dev
@@ -110,9 +123,15 @@ curl -s http://127.0.0.1:8787/api/health | jq
   "status": "ok",
   "version": "0.1.0",
   "engines": {
-    "asr": { "engine": "mock", "model": "mock-asr-1", "local": true, "mock": true },
+    "asr": {
+      "engine": "mock",
+      "model": "mock-asr-1",
+      "local": true,
+      "mock": true,
+      "available": ["mock"]
+    },
     "llm": { "engine": "mock", "model": "mock-reasoner-1", "local": true, "mock": true },
-    "notes": ["faster-whisper not installed; using mock ASR ..."],
+    "notes": ["No local STT engine is available; using mock ASR ..."],
     "ollama_models": []
   }
 }

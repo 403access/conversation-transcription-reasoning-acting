@@ -19,7 +19,8 @@ audio cannot leave the building (clinics, legal, studios, workshops).
 
 Run speech-to-text and reasoning on the host by default:
 
-- **ASR:** faster-whisper / CTranslate2.
+- **ASR:** faster-whisper / CTranslate2, with optional Parakeet TDT v3 via
+  sherpa-onnx. Both run on the host.
 - **LLM:** Ollama over localhost.
 - **State:** SQLite on disk.
 - **UI:** static dashboard served locally.

@@ -35,8 +35,20 @@ sessions.
 ### Do I need a GPU?
 
 No. `tiny.en` and `base.en` work on CPU. faster-whisper falls back to CPU with
-int8 if an accelerated device fails to load. Reasoning speed depends on the
-Ollama model; a 3B model is comfortable on Apple Silicon.
+int8 if an accelerated device fails to load. Parakeet via sherpa-onnx is also
+CPU-only int8. Reasoning speed depends on the Ollama model; a 3B model is
+comfortable on Apple Silicon.
+
+### Which STT engine should I use?
+
+`auto` prefers faster-whisper when it is installed and falls back to
+sherpa-onnx/Parakeet, then the mock. Use **Settings → STT engine** to force one:
+
+- **faster-whisper** — broadest language coverage and already the default.
+- **sherpa-onnx** — Parakeet TDT v3, CPU int8, 25 European languages including
+  German. On the M3 it measured ~0.03–0.05 RTF on short clips, faster than
+  Whisper `base`/`small`, with better German output on the same sample.
+- **mock** — deterministic offline fallback for tests and demos.
 
 ### Why is reasoning sometimes a mock?
 
@@ -46,14 +58,17 @@ in the dashboard. This keeps demos, tests and offline work functional.
 
 ### Which Chinese, German, … languages are supported?
 
-faster-whisper supports many languages. Set the session language or choose
-auto-detect. The default `tiny.en` is English-only; use `tiny`, `base`, `small`
-or larger multilingual checkpoints for other languages.
+faster-whisper supports many languages, and Parakeet covers 25 European
+languages including German. Set the session language or choose auto-detect. The
+default `base` is multilingual; use `tiny`, `small` or larger Whisper
+checkpoints for other languages.
 
 ### Can I use another STT or LLM?
 
-The protocols in `asr/base.py` and `llm/base.py` are small. Add an adapter and a
-branch in `engines.py`. The event contract does not change.
+The protocols in `asr/base.py` and `llm/base.py` are small. CTRA already ships
+two real STT engines (`faster-whisper` and `sherpa-onnx`) plus the mock. Add
+another adapter and register it in `ctra/asr/catalog.py` and `engines.py`; the
+event contract does not change.
 
 ### Why WebSockets instead of HTTP POST per chunk?
 

@@ -38,6 +38,12 @@ publish it on a network interface.
    settings are passed through from `.env` (`CTRA_TTS_*`). See
    [Local voice output](./voice.md).
 
+5. The image installs the `stt` extra only. Parakeet through sherpa-onnx is not
+   baked into the default image; build a custom image with the `stt-sherpa`
+   extra and download the model into `/data/models` if you need that engine in
+   Docker. The native `make models-sherpa` flow is the supported path on a
+   workstation.
+
 Check what actually served the session:
 
 ```bash

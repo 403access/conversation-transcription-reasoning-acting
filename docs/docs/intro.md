@@ -16,7 +16,7 @@ one machine.
 flowchart LR
   MIC[Microphone] -->|16 kHz PCM| WS[WebSocket]
   WS --> VAD[Energy VAD]
-  VAD --> ASR[faster-whisper]
+  VAD --> ASR[faster-whisper / Parakeet]
   ASR --> BUS[(Event bus)]
   BUS --> DASH[Dashboard]
   ASR --> DEB[Debounce]
@@ -46,6 +46,7 @@ action surface small enough to trust.
 | WebSocket transport with per-session fan-out | Shipped |
 | Energy-based VAD with pre-roll, hangover and forced cuts | Shipped |
 | faster-whisper transcription with lazy loading and mock fallback | Shipped |
+| Optional Parakeet TDT v3 through sherpa-onnx with per-session selection | Shipped |
 | Ollama streaming reasoning with debounce and context window | Shipped |
 | Action parsing, validation and execution (notes, tasks) | Shipped |
 | SQLite persistence and Markdown export | Shipped |
@@ -58,7 +59,7 @@ action surface small enough to trust.
 | Partial transcripts, diarization, streaming voice chunks, multi-user | Roadmap |
 
 :::info Mock engines
-If `faster-whisper` is not installed or Ollama is not running, CTRA starts with
+If no real STT engine is installed, or Ollama is not running, CTRA starts with
 deterministic mocks. The full pipeline — segmentation, events, persistence,
 actions — still runs. The dashboard labels the active engines so a demo is never
 mistaken for real inference.

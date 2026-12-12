@@ -47,7 +47,7 @@ flowchart LR
 ## Quickstart
 
 Requirements: Node 22+, Python 3.12+, [uv](https://docs.astral.sh/uv/).
-Ollama and faster-whisper are optional.
+Ollama, faster-whisper and sherpa-onnx are optional.
 
 ```bash
 git clone https://github.com/403access/conversation-transcription-reasoning-acting.git

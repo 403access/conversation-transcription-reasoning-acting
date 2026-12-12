@@ -61,7 +61,9 @@ Requirements are evaluated against the process-wide engine detection:
 
 | Situation | Result |
 | --- | --- |
-| faster-whisper not installed, profile wants it | unavailable; mock fallback if started |
+| No real STT engine installed, profile wants one | unavailable; mock fallback if started |
+| faster-whisper requested but missing | unavailable; mock fallback if started |
+| sherpa-onnx requested but package/model missing | unavailable with the `make models-sherpa` hint |
 | Ollama unreachable | unavailable; mock reasoning if started |
 | Model tag not pulled | unavailable with the exact `ollama pull` command |
 | Profile forces `mock` | always available, no downloads |
@@ -74,8 +76,8 @@ shows the effective engines, not the process defaults.
 ## Custom profiles
 
 The **Profiles** page has a **New profile** button. A custom profile bundles the
-same fields as a built-in one: a Whisper model, an Ollama model, a pipeline
-cadence, context size and the reasoning switch. Saving it writes
+same fields as a built-in one: an STT model, an Ollama model, a pipeline cadence,
+context size and the reasoning switch. Saving it writes
 `<CTRA_DATA_DIR>/profiles.json`; the file is read again on the next start.
 
 Custom profiles appear in the gallery with a **local** tag and can be deleted
@@ -110,8 +112,8 @@ Accepted fields:
 | `id` | lowercase letters, digits and dashes, 2–32 chars; must be unused |
 | `name`, `tagline`, `description` | display copy (the tagline and description get a generated default) |
 | `pipeline` | `realtime`, `digest`, `assist`, `capture` |
-| `asr_engine`, `llm_engine` | `auto`, `faster-whisper` / `ollama`, or `mock` |
-| `asr_model` | any Whisper size, for example `tiny`, `base`, `small`, `medium` |
+| `asr_engine`, `llm_engine` | `auto`, `faster-whisper` / `sherpa-onnx` / `ollama`, or `mock` |
+| `asr_model` | any Whisper size, or `parakeet-tdt-0.6b-v3` for sherpa-onnx |
 | `asr_language` | a short code such as `de` or `en`, or `null` for auto-detect |
 | `llm_model` | any model tag present in Ollama, for example `gemma3:4b` |
 | `reasoning_enabled`, `auto_reason` | booleans; `capture` always disables reasoning |
