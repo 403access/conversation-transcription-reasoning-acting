@@ -3,6 +3,25 @@ import { formatClock } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import type { Utterance } from "../lib/protocol";
 
+const SPEAKER_PALETTE = ["#5cf2b6", "#67c7ff", "#ffd166", "#c7a6ff", "#ff9ecb", "#8ee6a8"];
+
+function speakerLabel(value: string): string {
+  const cleaned = value.replace(/[_-]+/g, " ").trim();
+  if (!cleaned) return "?";
+  if (/^speaker\s*\d+$/i.test(cleaned)) {
+    return cleaned.replace(/^speaker\s*/i, "Speaker ");
+  }
+  return cleaned;
+}
+
+function speakerColor(value: string): string {
+  let hash = 0;
+  for (const char of value.toLowerCase()) {
+    hash = (hash * 31 + char.charCodeAt(0)) % SPEAKER_PALETTE.length;
+  }
+  return SPEAKER_PALETTE[hash];
+}
+
 export function TranscriptPanel({
   utterances,
   speaking,
@@ -85,10 +104,22 @@ export function TranscriptPanel({
               const realtime =
                 utterance.latency_ms > 0 ? (audioMs / utterance.latency_ms).toFixed(1) : null;
               const words = utterance.text.split(/\s+/).filter(Boolean).length;
+              const speaker = utterance.speaker?.trim();
               return (
                 <li key={utterance.id} className="transcript-line" data-testid="transcript-item">
                   <span className="transcript-time">{formatClock(utterance.start_ms)}</span>
                   <div className="transcript-copy">
+                    {speaker ? (
+                      <span
+                        className="transcript-speaker"
+                        style={{ color: speakerColor(speaker) }}
+                        title={`${t("transcript.speaker")}: ${speakerLabel(speaker)}`}
+                        data-testid="transcript-speaker"
+                      >
+                        <span className="transcript-speaker-dot" aria-hidden="true" />
+                        {speakerLabel(speaker)}
+                      </span>
+                    ) : null}
                     <p>{utterance.text}</p>
                     <div className="transcript-meta">
                       <span>

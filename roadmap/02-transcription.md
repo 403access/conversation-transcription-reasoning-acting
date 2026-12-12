@@ -75,8 +75,8 @@ latency predictable, and never take the session down when a model fails.
 ### TRA-6 · Speaker diarization — 💭 Exploring
 
 - [ ] Evaluate a local diarization model (e.g. pyannote) on 16 kHz segments.
-- [ ] Add `speaker` to the utterance schema with a stable local label.
-- [ ] Show speaker colours in the transcript.
+- [x] Add `speaker` to the utterance schema with a stable local label.
+- [x] Show speaker colours in the transcript.
 - [ ] Decide whether diarization is per-utterance or session-wide.
 
 ### TRA-8 · German and multilingual — ✅
