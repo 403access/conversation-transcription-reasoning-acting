@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { formatClock } from "../lib/format";
+import { useI18n } from "../lib/i18n";
 import type { Utterance } from "../lib/protocol";
 
 export function TranscriptPanel({
@@ -13,6 +14,7 @@ export function TranscriptPanel({
   micActive: boolean;
   connection: string;
 }) {
+  const { t } = useI18n();
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -23,8 +25,8 @@ export function TranscriptPanel({
     <section className="panel transcript-panel">
       <header className="panel-head">
         <div>
-          <h2>Live transcript</h2>
-          <p>{utterances.length} utterances this session</p>
+          <h2>{t("transcript.title")}</h2>
+          <p>{t("transcript.subtitle", { count: utterances.length })}</p>
         </div>
         <span
           className={`vad ${
@@ -32,7 +34,7 @@ export function TranscriptPanel({
           }`}
         >
           <span className="vad-bar" />
-          {speaking ? "speech" : micActive ? "listening" : "mic off"}
+          {speaking ? t("common.speech") : micActive ? t("common.listening") : t("common.micOff")}
         </span>
       </header>
 
@@ -44,11 +46,11 @@ export function TranscriptPanel({
               <span />
               <span />
             </div>
-            <h3>Nothing transcribed yet</h3>
+            <h3>{t("transcript.empty.title")}</h3>
             <p>
               {connection === "open"
-                ? "Press “Start listening”, allow the microphone, and speak. Audio is segmented on the server and transcribed locally."
-                : "Waiting for the core service. Start it with `make dev-core` and this panel will reconnect."}
+                ? t("transcript.empty.bodyOpen")
+                : t("transcript.empty.bodyClosed")}
             </p>
           </div>
         ) : (
@@ -59,8 +61,12 @@ export function TranscriptPanel({
                 <div className="transcript-copy">
                   <p>{utterance.text}</p>
                   <div className="transcript-meta">
-                    <span>{((utterance.end_ms - utterance.start_ms) / 1000).toFixed(1)}s audio</span>
-                    <span>asr {utterance.latency_ms}ms</span>
+                    <span>
+                      {t("transcript.audio", {
+                        seconds: ((utterance.end_ms - utterance.start_ms) / 1000).toFixed(1),
+                      })}
+                    </span>
+                    <span>{t("transcript.asr", { ms: utterance.latency_ms })}</span>
                     {utterance.language ? <span>{utterance.language}</span> : null}
                   </div>
                 </div>

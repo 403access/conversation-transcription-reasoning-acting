@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
+import { useI18n } from "../lib/i18n";
 import type { ReasoningEntry } from "../lib/useSession";
 
 export function ReasoningPanel({ entries }: { entries: ReasoningEntry[] }) {
+  const { t } = useI18n();
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -12,19 +14,16 @@ export function ReasoningPanel({ entries }: { entries: ReasoningEntry[] }) {
     <section className="panel reasoning-panel">
       <header className="panel-head">
         <div>
-          <h2>Reasoning</h2>
-          <p>Local model reflections on the recent context</p>
+          <h2>{t("reasoning.title")}</h2>
+          <p>{t("reasoning.subtitle")}</p>
         </div>
         <span className="badge badge-muted">{entries.length}</span>
       </header>
       <div className="panel-body reasoning-body">
         {entries.length === 0 ? (
           <div className="empty compact">
-            <h3>No reasoning yet</h3>
-            <p>
-              Once an utterance lands, CTRA debounces the stream and asks the local model what
-              matters. You can also press “Reason now”.
-            </p>
+            <h3>{t("reasoning.empty.title")}</h3>
+            <p>{t("reasoning.empty.body")}</p>
           </div>
         ) : (
           <ol className="reasoning-list">
@@ -39,12 +38,16 @@ export function ReasoningPanel({ entries }: { entries: ReasoningEntry[] }) {
                     {entry.engine}/{entry.model}
                   </span>
                   {entry.latency_ms != null ? (
-                    <span className="muted">{entry.latency_ms}ms</span>
+                    <span className="muted">
+                      {t("reasoning.latency", { ms: entry.latency_ms })}
+                    </span>
                   ) : (
-                    <span className="muted">streaming…</span>
+                    <span className="muted">{t("reasoning.streaming")}</span>
                   )}
                   {entry.pendingActions > 0 ? (
-                    <span className="muted">{entry.pendingActions} actions</span>
+                    <span className="muted">
+                      {t("reasoning.actions", { count: entry.pendingActions })}
+                    </span>
                   ) : null}
                 </div>
                 <p className="entry-text">

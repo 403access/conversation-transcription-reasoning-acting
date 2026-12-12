@@ -1,19 +1,19 @@
 import { useEffect, useState } from "react";
+import { useI18n } from "../lib/i18n";
 import type { Engines, SessionSettings } from "../lib/protocol";
 import { Icon } from "./Icon";
 
 const LANGUAGES: { value: string; label: string }[] = [
+  { value: "de", label: "Deutsch" },
   { value: "en", label: "English" },
-  { value: "de", label: "German" },
-  { value: "fr", label: "French" },
-  { value: "es", label: "Spanish" },
-  { value: "it", label: "Italian" },
-  { value: "nl", label: "Dutch" },
-  { value: "pl", label: "Polish" },
-  { value: "auto", label: "Auto-detect" },
+  { value: "fr", label: "Français" },
+  { value: "es", label: "Español" },
+  { value: "it", label: "Italiano" },
+  { value: "nl", label: "Nederlands" },
+  { value: "pl", label: "Polski" },
 ];
 
-const ASR_MODELS = ["tiny.en", "base.en", "small.en", "medium.en"];
+const ASR_MODELS = ["tiny", "base", "small", "medium", "large-v3", "tiny.en", "base.en"];
 
 export function SettingsPanel({
   settings,
@@ -26,6 +26,7 @@ export function SettingsPanel({
   onApply: (settings: SessionSettings) => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState<SessionSettings>(settings);
   useEffect(() => setDraft(settings), [settings]);
 
@@ -36,10 +37,15 @@ export function SettingsPanel({
     <section className="panel settings-panel">
       <header className="panel-head">
         <div>
-          <h2>Session settings</h2>
-          <p>Applied to this session immediately</p>
+          <h2>{t("settings.title")}</h2>
+          <p>{t("settings.subtitle")}</p>
         </div>
-        <button type="button" className="icon-button" onClick={onClose} aria-label="Close settings">
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onClose}
+          aria-label={t("common.close")}
+        >
           <Icon name="close" size={16} />
         </button>
       </header>
@@ -52,7 +58,7 @@ export function SettingsPanel({
         }}
       >
         <label className="field">
-          <span>Reasoning model</span>
+          <span>{t("settings.reasoningModel")}</span>
           <input
             value={draft.llm_model}
             onChange={(event) => update("llm_model", event.target.value)}
@@ -64,12 +70,12 @@ export function SettingsPanel({
               <option key={model} value={model} />
             ))}
           </datalist>
-          <em>Any model pulled into Ollama works. Mock mode is active when Ollama is offline.</em>
+          <em>{t("settings.modelHint")}</em>
         </label>
 
         <div className="field-row">
           <label className="field">
-            <span>ASR model</span>
+            <span>{t("settings.asrModel")}</span>
             <select
               value={draft.asr_model}
               onChange={(event) => update("asr_model", event.target.value)}
@@ -82,13 +88,14 @@ export function SettingsPanel({
             </select>
           </label>
           <label className="field">
-            <span>Language</span>
+            <span>{t("settings.language")}</span>
             <select
               value={draft.asr_language ?? "auto"}
               onChange={(event) =>
                 update("asr_language", event.target.value === "auto" ? null : event.target.value)
               }
             >
+              <option value="auto">{t("common.auto")}</option>
               {LANGUAGES.map((language) => (
                 <option key={language.value} value={language.value}>
                   {language.label}
@@ -98,9 +105,13 @@ export function SettingsPanel({
           </label>
         </div>
 
+        {draft.asr_model.endsWith(".en") ? (
+          <p className="field-warning">{t("settings.englishOnly")}</p>
+        ) : null}
+
         <div className="field-row">
           <label className="field">
-            <span>Debounce (ms)</span>
+            <span>{t("settings.debounce")}</span>
             <input
               type="number"
               min={250}
@@ -113,7 +124,7 @@ export function SettingsPanel({
             />
           </label>
           <label className="field">
-            <span>Context utterances</span>
+            <span>{t("settings.context")}</span>
             <input
               type="number"
               min={1}
@@ -130,11 +141,11 @@ export function SettingsPanel({
             checked={draft.auto_reason}
             onChange={(event) => update("auto_reason", event.target.checked)}
           />
-          <span>Reason automatically after each utterance</span>
+          <span>{t("settings.autoReason")}</span>
         </label>
 
         <details className="advanced">
-          <summary>System prompt</summary>
+          <summary>{t("settings.systemPrompt")}</summary>
           <textarea
             rows={7}
             value={draft.system_prompt}
@@ -144,10 +155,10 @@ export function SettingsPanel({
 
         <div className="form-actions">
           <button type="button" className="button ghost" onClick={() => setDraft(settings)}>
-            Reset
+            {t("common.reset")}
           </button>
           <button type="submit" className="button primary">
-            Apply
+            {t("common.apply")}
           </button>
         </div>
       </form>

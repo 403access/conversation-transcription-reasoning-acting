@@ -8,10 +8,12 @@ import { SettingsPanel } from "../components/SettingsPanel";
 import { TranscriptPanel } from "../components/TranscriptPanel";
 import { api } from "../lib/api";
 import { MicStream } from "../lib/audio";
+import { useI18n } from "../lib/i18n";
 import { useSession } from "../lib/useSession";
 
 export function SessionPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
+  const { t } = useI18n();
   const { state, sendAudio, reason, updateSettings, setLocalLevel, clearError } =
     useSession(sessionId);
   const micRef = useRef(new MicStream());
@@ -51,8 +53,8 @@ export function SessionPage() {
     } catch (err) {
       setMicError(
         err instanceof Error
-          ? `${err.message}. Check the browser microphone permission for this site.`
-          : "Could not open the microphone.",
+          ? t("session.micUnavailable.permission", { message: err.message })
+          : t("session.micUnavailable.open"),
       );
     } finally {
       setMicBusy(false);
@@ -70,13 +72,10 @@ export function SessionPage() {
             <span />
             <span />
           </div>
-          <h2>Connecting to the core service…</h2>
-          <p>
-            The dashboard is trying to open a session socket. If this persists, verify that the
-            FastAPI service is running on port 8787.
-          </p>
+          <h2>{t("session.connectingTitle")}</h2>
+          <p>{t("session.connectingBody")}</p>
           <Link className="button ghost" to="/">
-            <Icon name="back" /> Back to sessions
+            <Icon name="back" /> {t("session.back")}
           </Link>
         </div>
       </div>
@@ -93,16 +92,16 @@ export function SessionPage() {
       <header className="session-head">
         <div className="session-title">
           <Link to="/" className="back-link">
-            <Icon name="back" size={14} /> All sessions
+            <Icon name="back" size={14} /> {t("session.allSessions")}
           </Link>
-          <h1>{state.session?.title ?? "Session"}</h1>
+          <h1>{state.session?.title ?? t("sessions.title")}</h1>
           <div className="session-meta">
             <StatusBadge status={state.status} />
             <ConnectionDot connection={state.connection} />
-            <EngineBadge label="STT" engine={state.engines?.asr} />
-            <EngineBadge label="LLM" engine={state.engines?.llm} />
+            <EngineBadge label={t("common.stt")} engine={state.engines?.asr} />
+            <EngineBadge label={t("common.llm")} engine={state.engines?.llm} />
             <span className="muted small">
-              {state.clients} client{state.clients === 1 ? "" : "s"}
+              {t("session.clients", { count: state.clients })}
             </span>
             <code>{sessionId}</code>
           </div>
@@ -116,7 +115,11 @@ export function SessionPage() {
             aria-pressed={micActive}
           >
             <Icon name={micActive ? "stop" : "mic"} />
-            {micBusy ? "Starting…" : micActive ? "Stop listening" : "Start listening"}
+            {micBusy
+              ? t("common.starting")
+              : micActive
+                ? t("common.stopListening")
+                : t("common.startListening")}
           </button>
           <button
             type="button"
@@ -125,11 +128,11 @@ export function SessionPage() {
             disabled={!state.utterances.length || state.connection !== "open"}
           >
             <Icon name="sparkles" />
-            Reason now
+            {t("common.reasonNow")}
           </button>
           <a className="button ghost" href={api.exportUrl(sessionId)} download>
             <Icon name="download" />
-            Export
+            {t("common.export")}
           </a>
           <button
             type="button"
@@ -138,7 +141,7 @@ export function SessionPage() {
             aria-expanded={showSettings}
           >
             <Icon name="settings" />
-            Settings
+            {t("common.settings")}
           </button>
         </div>
       </header>
@@ -146,7 +149,10 @@ export function SessionPage() {
       <div className={`meter ${micActive ? "meter-live" : ""}`} aria-hidden="true">
         {Array.from({ length: levelBars }).map((_, index) => {
           const baseline = 0.18 + 0.22 * Math.abs(Math.sin(index * 1.7));
-          const height = Math.max(0.08, Math.min(1, baseline + meterLevel * (0.4 + (index % 5) / 8)));
+          const height = Math.max(
+            0.08,
+            Math.min(1, baseline + meterLevel * (0.4 + (index % 5) / 8)),
+          );
           return (
             <span
               key={index}
@@ -161,10 +167,15 @@ export function SessionPage() {
         <div className="banner banner-error">
           <Icon name="alert" />
           <div>
-            <strong>Microphone unavailable</strong>
+            <strong>{t("session.micUnavailable.title")}</strong>
             <span>{micError}</span>
           </div>
-          <button type="button" className="icon-button" onClick={() => setMicError(null)}>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={() => setMicError(null)}
+            aria-label={t("common.close")}
+          >
             <Icon name="close" size={14} />
           </button>
         </div>
@@ -174,10 +185,15 @@ export function SessionPage() {
         <div className="banner banner-warn">
           <Icon name="alert" />
           <div>
-            <strong>Pipeline notice</strong>
+            <strong>{t("session.pipelineNotice")}</strong>
             <span>{state.lastError}</span>
           </div>
-          <button type="button" className="icon-button" onClick={clearError}>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={clearError}
+            aria-label={t("common.close")}
+          >
             <Icon name="close" size={14} />
           </button>
         </div>
@@ -187,11 +203,8 @@ export function SessionPage() {
         <div className="banner banner-info">
           <Icon name="wave" />
           <div>
-            <strong>Mock engines active</strong>
-            <span>
-              The pipeline, event stream and action executor are real; transcription and reasoning
-              are deterministic placeholders. {state.engines?.notes[0] ?? ""}
-            </span>
+            <strong>{t("session.mock.title")}</strong>
+            <span>{t("session.mock.body")}</span>
           </div>
         </div>
       ) : null}

@@ -3,21 +3,25 @@ import { EngineBadge } from "../components/Badges";
 import { Icon } from "../components/Icon";
 import { api } from "../lib/api";
 import { links } from "../lib/format";
+import { useI18n, type TranslationKey } from "../lib/i18n";
 import type { ModelsResponse } from "../lib/protocol";
 
-const ENV_ROWS = [
-  ["CTRA_DATA_DIR", "./data", "SQLite location for sessions and artifacts"],
-  ["CTRA_ASR_ENGINE", "auto", "auto · faster-whisper · mock"],
-  ["CTRA_ASR_MODEL", "tiny.en", "Whisper model size (downloaded on first use)"],
-  ["CTRA_LLM_ENGINE", "auto", "auto · ollama · mock"],
-  ["CTRA_LLM_MODEL", "llama3.2:3b", "Default Ollama model per session"],
-  ["CTRA_OLLAMA_URL", "http://127.0.0.1:11434", "Local Ollama endpoint"],
-  ["CTRA_AUTO_REASON", "true", "Reason automatically after each utterance"],
-  ["CTRA_REASON_DEBOUNCE_MS", "1500", "Quiet window before an automatic reasoning pass"],
-  ["CTRA_VAD_THRESHOLD", "0.012", "RMS energy threshold for speech"],
+const ENV_ROWS: [string, string, TranslationKey][] = [
+  ["CTRA_DATA_DIR", "./data", "env.dataDir"],
+  ["CTRA_ASR_ENGINE", "auto", "env.asrEngine"],
+  ["CTRA_ASR_MODEL", "base", "env.asrModel"],
+  ["CTRA_ASR_LANGUAGE", "auto", "env.asrLanguage"],
+  ["CTRA_LLM_ENGINE", "auto", "env.llmEngine"],
+  ["CTRA_LLM_MODEL", "llama3.2:3b", "env.llmModel"],
+  ["CTRA_LLM_NUM_CTX", "4096", "env.numCtx"],
+  ["CTRA_OLLAMA_URL", "http://127.0.0.1:11434", "env.ollamaUrl"],
+  ["CTRA_AUTO_REASON", "true", "env.autoReason"],
+  ["CTRA_REASON_DEBOUNCE_MS", "1500", "env.debounce"],
+  ["CTRA_VAD_THRESHOLD", "0.012", "env.vad"],
 ];
 
 export function SettingsPage() {
+  const { t } = useI18n();
   const [models, setModels] = useState<ModelsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,20 +30,17 @@ export function SettingsPage() {
       .models()
       .then(setModels)
       .catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : "Could not reach the core service."),
+        setError(err instanceof Error ? err.message : t("sessions.coreDown.title")),
       );
-  }, []);
+  }, [t]);
 
   return (
     <div className="page">
       <header className="page-head">
         <div>
-          <span className="eyebrow">Runtime</span>
-          <h1>Local engines</h1>
-          <p className="lede">
-            CTRA never needs a hosted API. It talks to faster-whisper and Ollama over localhost and
-            degrades to deterministic mock engines when either is missing.
-          </p>
+          <span className="eyebrow">{t("runtime.eyebrow")}</span>
+          <h1>{t("runtime.title")}</h1>
+          <p className="lede">{t("runtime.lede")}</p>
         </div>
       </header>
 
@@ -47,7 +48,7 @@ export function SettingsPage() {
         <div className="banner banner-error">
           <Icon name="alert" />
           <div>
-            <strong>Core service unreachable</strong>
+            <strong>{t("sessions.coreDown.title")}</strong>
             <span>{error}</span>
           </div>
         </div>
@@ -57,63 +58,61 @@ export function SettingsPage() {
         <section className="panel runtime-card">
           <header className="panel-head">
             <div>
-              <h2>Speech-to-text</h2>
-              <p>faster-whisper · CTranslate2</p>
+              <h2>{t("runtime.stt.title")}</h2>
+              <p>{t("runtime.stt.subtitle")}</p>
             </div>
-            <EngineBadge label="STT" engine={models?.asr} />
+            <EngineBadge label={t("common.stt")} engine={models?.asr} />
           </header>
           <div className="panel-body">
             <dl className="kv">
               <div>
-                <dt>Active engine</dt>
+                <dt>{t("runtime.activeEngine")}</dt>
                 <dd>{models?.asr.engine ?? "…"}</dd>
               </div>
               <div>
-                <dt>Model</dt>
+                <dt>{t("runtime.model")}</dt>
                 <dd>{models?.asr.model ?? "…"}</dd>
               </div>
               <div>
-                <dt>Suggested sizes</dt>
+                <dt>{t("runtime.suggested")}</dt>
                 <dd>{models?.asr_models.join(" · ") ?? "…"}</dd>
               </div>
             </dl>
-            <p className="muted small">
-              Install the real engine with <code>make models</code>. Models download once and stay
-              in the local Hugging Face cache.
-            </p>
+            <p className="muted small">{t("runtime.sttHint")}</p>
           </div>
         </section>
 
         <section className="panel runtime-card">
           <header className="panel-head">
             <div>
-              <h2>Reasoning</h2>
-              <p>Ollama chat completions</p>
+              <h2>{t("runtime.llm.title")}</h2>
+              <p>{t("runtime.llm.subtitle")}</p>
             </div>
-            <EngineBadge label="LLM" engine={models?.llm} />
+            <EngineBadge label={t("common.llm")} engine={models?.llm} />
           </header>
           <div className="panel-body">
             <dl className="kv">
               <div>
-                <dt>Active engine</dt>
+                <dt>{t("runtime.activeEngine")}</dt>
                 <dd>{models?.llm.engine ?? "…"}</dd>
               </div>
               <div>
-                <dt>Model</dt>
+                <dt>{t("runtime.model")}</dt>
                 <dd>{models?.llm.model ?? "…"}</dd>
               </div>
               <div>
-                <dt>Installed models</dt>
+                <dt>{t("runtime.installed")}</dt>
                 <dd>
                   {models?.ollama_models?.length
                     ? models.ollama_models.join(" · ")
-                    : "none detected"}
+                    : t("runtime.none")}
                 </dd>
               </div>
             </dl>
             <p className="muted small">
-              Suggested: {models?.llm_suggestions.join(" · ") ?? "…"}. Pull one with{" "}
-              <code>ollama pull llama3.2:3b</code>.
+              {t("runtime.llmHint", {
+                models: models?.llm_suggestions.join(" · ") ?? "…",
+              })}
             </p>
           </div>
         </section>
@@ -123,7 +122,7 @@ export function SettingsPage() {
         <div className="banner banner-info">
           <Icon name="wave" />
           <div>
-            <strong>Engine notes</strong>
+            <strong>{t("runtime.engineNotes")}</strong>
             <span>{models.notes.join(" · ")}</span>
           </div>
         </div>
@@ -132,11 +131,11 @@ export function SettingsPage() {
       <section className="panel">
         <header className="panel-head">
           <div>
-            <h2>Configuration</h2>
-            <p>Environment variables read at startup</p>
+            <h2>{t("runtime.config.title")}</h2>
+            <p>{t("runtime.config.subtitle")}</p>
           </div>
           <a className="text-link" href={links.docs} target="_blank" rel="noreferrer">
-            Docs <Icon name="external" size={13} />
+            {t("runtime.docs")} <Icon name="external" size={13} />
           </a>
         </header>
         <div className="panel-body">
@@ -144,9 +143,9 @@ export function SettingsPage() {
             <table className="config-table">
               <thead>
                 <tr>
-                  <th>Variable</th>
-                  <th>Default</th>
-                  <th>Purpose</th>
+                  <th>{t("table.variable")}</th>
+                  <th>{t("table.default")}</th>
+                  <th>{t("table.purpose")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -158,7 +157,7 @@ export function SettingsPage() {
                     <td>
                       <code>{fallback}</code>
                     </td>
-                    <td>{purpose}</td>
+                    <td>{t(purpose)}</td>
                   </tr>
                 ))}
               </tbody>
