@@ -377,7 +377,9 @@ export function Dropdown({
         ) : null}
         {prefix ? <span className="dropdown-prefix">{prefix}</span> : null}
         {selected?.emoji ? (
-          <span className="dropdown-value-emoji">{selected.emoji}</span>
+          <span className="dropdown-value-emoji" aria-hidden="true">
+            {selected.emoji}
+          </span>
         ) : null}
         <span className="dropdown-value">{selected?.label ?? value}</span>
         <Icon name="chevron" size={14} className="dropdown-chevron" />
@@ -458,7 +460,10 @@ export function Dropdown({
                         onClick={() => choose(option)}
                       >
                         {option.emoji ? (
-                          <span className="dropdown-option-emoji">
+                          <span
+                            className="dropdown-option-emoji"
+                            aria-hidden="true"
+                          >
                             {option.emoji}
                           </span>
                         ) : option.icon ? (

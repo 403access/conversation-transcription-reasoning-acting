@@ -8,6 +8,7 @@ import { api } from "../lib/api";
 import { formatBytes, languageFlag } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import type { ModelsResponse, VoiceInfo } from "../lib/protocol";
+import { voiceKind, voiceKindEmoji, type VoiceKind } from "../lib/voices";
 
 type PullState = {
   model: string;
@@ -18,7 +19,7 @@ type PullState = {
 
 type SortMode = "name" | "name-desc" | "active" | "language";
 
-type GroupMode = "none" | "language";
+type GroupMode = "none" | "language" | "kind";
 
 function sortItems<T>(
   items: T[],
@@ -280,6 +281,22 @@ export function ModelsPage() {
         .filter((language): language is string => Boolean(language)),
     ),
   ).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  const voiceKindLabels: Record<VoiceKind, string> = {
+    female: t("models.voiceKind.female"),
+    male: t("models.voiceKind.male"),
+    character: t("models.voiceKind.character"),
+    novelty: t("models.voiceKind.novelty"),
+    robotic: t("models.voiceKind.robotic"),
+    neutral: t("models.voiceKind.neutral"),
+  };
+  const voiceKinds: VoiceKind[] = [
+    "female",
+    "male",
+    "character",
+    "novelty",
+    "robotic",
+    "neutral",
+  ];
   const ttsFilterOptions: DropdownOption[] = [
     {
       value: "all",
@@ -287,6 +304,14 @@ export function ModelsPage() {
       icon: "layers",
       count: voices.length,
     },
+    ...voiceKinds
+      .map((kind) => ({
+        value: `kind:${kind}`,
+        label: voiceKindLabels[kind],
+        emoji: voiceKindEmoji[kind],
+        count: voices.filter((voice) => voiceKind(voice.name) === kind).length,
+      }))
+      .filter((option) => option.count > 0),
     ...voiceLanguages.map((language) => ({
       value: language,
       label: language.toUpperCase(),
@@ -298,6 +323,7 @@ export function ModelsPage() {
   const ttsGroupOptions: DropdownOption[] = [
     { value: "none", label: t("models.group.none"), icon: "layers" },
     { value: "language", label: t("models.group.language"), icon: "globe" },
+    { value: "kind", label: t("models.group.kind"), icon: "chip" },
   ];
 
   const visibleAsrModels = sortItems(
@@ -330,9 +356,13 @@ export function ModelsPage() {
   );
   const showInstalled = llmFilter !== "suggested";
   const showSuggested = llmFilter !== "installed" && llmFilter !== "active";
+  const kindFilter = ttsFilter.startsWith("kind:")
+    ? (ttsFilter.slice("kind:".length) as VoiceKind)
+    : null;
   const visibleVoices = sortItems(
     voices.filter((voice) => {
       if (!matchesQuery(ttsQuery, voice.name, voice.language)) return false;
+      if (kindFilter) return voiceKind(voice.name) === kindFilter;
       if (ttsFilter !== "all" && voice.language !== ttsFilter) return false;
       return true;
     }),
@@ -344,7 +374,7 @@ export function ModelsPage() {
   const voiceGroups: {
     key: string;
     label: string | null;
-    flag: string;
+    emoji: string;
     voices: VoiceInfo[];
   }[] =
     ttsGroup === "language"
@@ -365,10 +395,21 @@ export function ModelsPage() {
           .map(([language, groupVoices]) => ({
             key: language || "default",
             label: language || t("runtime.voiceDefault"),
-            flag: languageFlag(language),
+            emoji: languageFlag(language),
             voices: groupVoices,
           }))
-      : [{ key: "all", label: null, flag: "", voices: visibleVoices }];
+      : ttsGroup === "kind"
+        ? voiceKinds
+            .map((kind) => ({
+              key: kind,
+              label: voiceKindLabels[kind],
+              emoji: voiceKindEmoji[kind],
+              voices: visibleVoices.filter(
+                (voice) => voiceKind(voice.name) === kind,
+              ),
+            }))
+            .filter((group) => group.voices.length > 0)
+        : [{ key: "all", label: null, emoji: "", voices: visibleVoices }];
   const sttFiltered = Boolean(sttQuery.trim()) || sttFilter !== "all";
   const ttsFiltered = Boolean(ttsQuery.trim()) || ttsFilter !== "all";
 
@@ -717,9 +758,12 @@ export function ModelsPage() {
                               role="presentation"
                             >
                               <span className="model-list-group-label">
-                                {group.flag ? (
-                                  <span className="model-list-group-flag">
-                                    {group.flag}
+                                {group.emoji ? (
+                                  <span
+                                    className="model-list-group-emoji"
+                                    aria-hidden="true"
+                                  >
+                                    {group.emoji}
                                   </span>
                                 ) : null}
                                 {group.label}
@@ -738,7 +782,10 @@ export function ModelsPage() {
                                 {ttsGroup === "language" ? null : (
                                   <span className="badge badge-muted">
                                     {languageFlag(voice.language) ? (
-                                      <span className="model-flag">
+                                      <span
+                                        className="model-flag"
+                                        aria-hidden="true"
+                                      >
                                         {languageFlag(voice.language)}
                                       </span>
                                     ) : null}
