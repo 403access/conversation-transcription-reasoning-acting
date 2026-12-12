@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from ctra.profiles.balanced import PROFILE as BALANCED
 from ctra.profiles.base import PipelineMode, Profile
+from ctra.profiles.low_latency import PROFILE as LOW_LATENCY
 
 if TYPE_CHECKING:
     from ctra.engines import EngineStatus
@@ -25,7 +26,7 @@ __all__ = [
     "profile_payload",
 ]
 
-PROFILES: tuple[Profile, ...] = (BALANCED,)
+PROFILES: tuple[Profile, ...] = (BALANCED, LOW_LATENCY)
 
 DEFAULT_PROFILE_ID = "balanced"
 
