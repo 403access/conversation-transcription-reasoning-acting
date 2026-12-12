@@ -53,6 +53,8 @@ async def list_models(base_url: str, timeout: float = 1.5) -> list[str]:
             response = await client.get("/api/tags")
             response.raise_for_status()
             data = response.json()
-            return sorted(model.get("name", "") for model in data.get("models", []) if model.get("name"))
+            return sorted(
+                model.get("name", "") for model in data.get("models", []) if model.get("name")
+            )
     except (httpx.HTTPError, ValueError):
         return []

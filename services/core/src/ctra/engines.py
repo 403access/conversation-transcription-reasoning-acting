@@ -77,7 +77,8 @@ async def detect_engines(settings: Settings) -> EngineStatus:
                 notes.append("Ollama is unreachable; using mock reasoning")
             else:
                 notes.append(
-                    "Ollama is not running; using mock reasoning (start it and pull a model to enable)"
+                    "Ollama is not running; using mock reasoning "
+                    "(start it and pull a model to enable)"
                 )
             llm_engine = "mock"
     elif llm_engine != "mock":

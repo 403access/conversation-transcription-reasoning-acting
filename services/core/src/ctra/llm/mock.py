@@ -55,13 +55,13 @@ class MockReasoner:
 
 
 def _last_line(transcript: str) -> str:
-    lines = [line.strip() for line in transcript.splitlines() if line.strip()]
-    if not lines:
-        return "no speech yet"
-    last = lines[-1]
     import re
 
-    last = re.sub(r"^\[[\d.]+s\]\s*", "", last)
+    lines = [line.strip() for line in transcript.splitlines() if line.strip()]
+    spoken = [line for line in lines if re.match(r"^\[\d+(?:\.\d+)?s\]", line)]
+    if not spoken:
+        return "no speech yet"
+    last = re.sub(r"^\[\d+(?:\.\d+)?s\]\s*", "", spoken[-1])
     return last[:180]
 
 

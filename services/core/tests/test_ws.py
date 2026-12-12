@@ -31,17 +31,22 @@ def test_stream_produces_transcript_reasoning_and_actions(client: TestClient) ->
         websocket.send_json({"type": "control.reason"})
 
         reasoning = None
+        stream_ids: set[str] = set()
         actions = []
         for _ in range(200):
             message = websocket.receive_json()
-            if message["type"] == "reasoning.final":
+            if message["type"] == "reasoning.start":
+                stream_ids.add(message["id"])
+            elif message["type"] == "reasoning.final":
                 reasoning = message["reasoning"]
+                stream_ids.add(reasoning["id"])
             elif message["type"] == "action.executed":
                 actions.append(message)
             if reasoning is not None and len(actions) >= 2:
                 break
 
         assert reasoning is not None
+        assert len(stream_ids) == 1, "streaming and stored reasoning ids must match"
         assert reasoning["engine"] == "mock"
         assert "```" not in reasoning["text"]
         assert {item["action"]["type"] for item in actions} == {"note.add", "task.create"}

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3
 import threading
@@ -87,10 +88,8 @@ def _decode(row: sqlite3.Row) -> dict[str, Any]:
     item = dict(row)
     for key in JSON_COLUMNS:
         if key in item and item[key] is not None:
-            try:
+            with contextlib.suppress(TypeError, json.JSONDecodeError):
                 item[key] = json.loads(item[key])
-            except (TypeError, json.JSONDecodeError):
-                pass
     return item
 
 
@@ -125,7 +124,9 @@ class Store:
 
     def get_session(self, session_id: str) -> dict[str, Any] | None:
         with self._lock:
-            row = self._conn.execute("SELECT * FROM sessions WHERE id = ?", (session_id,)).fetchone()
+            row = self._conn.execute(
+                "SELECT * FROM sessions WHERE id = ?", (session_id,)
+            ).fetchone()
         return _decode(row) if row else None
 
     def list_sessions(self, limit: int = 100) -> list[dict[str, Any]]:
@@ -244,9 +245,10 @@ class Store:
         *,
         trigger: str | None = None,
         prompt: str | None = None,
+        reasoning_id: str | None = None,
     ) -> dict[str, Any]:
         row = {
-            "id": new_id("r_"),
+            "id": reasoning_id or new_id("r_"),
             "session_id": session_id,
             "trigger": trigger,
             "prompt": prompt,

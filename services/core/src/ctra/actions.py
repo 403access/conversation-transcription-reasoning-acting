@@ -43,12 +43,16 @@ class ActionExecutor:
         if action_type == "note.add":
             text = payload.get("text")
             if not isinstance(text, str) or not text.strip():
-                return ExecutionResult(status="rejected", result={"error": "note.add requires text"})
+                return ExecutionResult(
+                    status="rejected", result={"error": "note.add requires text"}
+                )
             clean = text.strip()[:4000]
             artifact = self._store.add_artifact(
                 session_id, "note", {"text": clean}, action_id=action_id
             )
-            return ExecutionResult(status="executed", result={"note_id": artifact["id"]}, artifact=artifact)
+            return ExecutionResult(
+                status="executed", result={"note_id": artifact["id"]}, artifact=artifact
+            )
 
         if action_type == "task.create":
             title = payload.get("title")

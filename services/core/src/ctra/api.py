@@ -92,9 +92,7 @@ def get_session(request: Request, session_id: str) -> dict[str, Any]:
 
 
 @router.patch("/sessions/{session_id}")
-async def patch_session(
-    request: Request, session_id: str, payload: SessionPatch
-) -> dict[str, Any]:
+async def patch_session(request: Request, session_id: str, payload: SessionPatch) -> dict[str, Any]:
     _get_session_or_404(request, session_id)
     store = _store(request)
     session = store.update_session(
@@ -103,7 +101,7 @@ async def patch_session(
         settings=payload.settings.model_dump() if payload.settings else None,
     )
     if payload.settings is not None:
-        runtime = (await _hub(request).get(session_id))
+        runtime = await _hub(request).get(session_id)
         if runtime is not None and runtime.connections:
             await runtime.handle_control(
                 {"type": "control.update_settings", "settings": payload.settings.model_dump()}
@@ -164,16 +162,17 @@ def export_session(request: Request, session_id: str) -> PlainTextResponse:
     actions = snapshot["actions"]
     if actions:
         for action in actions:
-            lines.append(
-                f"- `{action['type']}` — {action['status']} — {json.dumps(action['payload'], ensure_ascii=False)}"
-            )
+            payload = json.dumps(action["payload"], ensure_ascii=False)
+            lines.append(f"- `{action['type']}` — {action['status']} — {payload}")
     else:
         lines.append("_No actions._")
     lines += ["", "## Artifacts", ""]
     artifacts = snapshot["artifacts"]
     if artifacts:
         for artifact in artifacts:
-            lines.append(f"- **{artifact['kind']}** — {json.dumps(artifact['payload'], ensure_ascii=False)}")
+            lines.append(
+                f"- **{artifact['kind']}** — {json.dumps(artifact['payload'], ensure_ascii=False)}"
+            )
     else:
         lines.append("_No artifacts._")
     return PlainTextResponse("\n".join(lines) + "\n")

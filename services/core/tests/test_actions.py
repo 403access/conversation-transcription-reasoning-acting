@@ -13,7 +13,9 @@ def test_note_action_creates_artifact(tmp_path) -> None:
     store = make_store(tmp_path)
     session = store.create_session("t", {"auto_reason": False})
     action = store.add_action(session["id"], "note.add", {"text": "hello"})
-    result = ActionExecutor(store).execute(session["id"], action["id"], "note.add", {"text": "hello"})
+    result = ActionExecutor(store).execute(
+        session["id"], action["id"], "note.add", {"text": "hello"}
+    )
 
     assert result.status == "executed"
     assert result.artifact is not None

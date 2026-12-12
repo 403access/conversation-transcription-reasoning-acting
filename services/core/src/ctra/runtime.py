@@ -178,7 +178,10 @@ class SessionRuntime:
             with _suppress():
                 self.audio_queue.put_nowait(segment)
             await self.broadcast(
-                {"type": "warning", "message": "Audio backlog; dropped the oldest utterance segment."}
+                {
+                    "type": "warning",
+                    "message": "Audio backlog; dropped the oldest utterance segment.",
+                }
             )
 
     async def handle_control(self, message: dict[str, Any]) -> None:
@@ -265,7 +268,9 @@ class SessionRuntime:
         await self.broadcast(
             {
                 "type": "error",
-                "message": f"Speech-to-text failed ({exc}). Switched this session to mock transcription.",
+                "message": (
+                    f"Speech-to-text failed ({exc}). Switched this session to mock transcription."
+                ),
             }
         )
 
@@ -330,9 +335,7 @@ class SessionRuntime:
             await asyncio.sleep(self.settings.reason_debounce_ms / 1000)
         await self.reason_now(trigger=trigger)
 
-    async def reason_now(
-        self, *, trigger: str | None = None, prompt: str | None = None
-    ) -> None:
+    async def reason_now(self, *, trigger: str | None = None, prompt: str | None = None) -> None:
         async with self._reason_lock:
             utterances = self.store.list_utterances(
                 self.session_id, limit=self.settings.context_utterances
@@ -398,6 +401,7 @@ class SessionRuntime:
                 latency_ms,
                 trigger=trigger,
                 prompt=prompt,
+                reasoning_id=reasoning_id,
             )
             await self.broadcast(
                 {
@@ -407,9 +411,7 @@ class SessionRuntime:
                 }
             )
             for proposed_action in proposed[:4]:
-                await self._execute_action(
-                    proposed_action, reasoning_id=record["id"]
-                )
+                await self._execute_action(proposed_action, reasoning_id=record["id"])
 
     async def _execute_action(self, proposed: dict[str, Any], *, reasoning_id: str) -> None:
         action_type = str(proposed.get("type", ""))
@@ -420,9 +422,7 @@ class SessionRuntime:
         )
         await self.broadcast({"type": "action.proposed", "action": action})
 
-        result = self.executor.execute(
-            self.session_id, action["id"], action_type, payload
-        )
+        result = self.executor.execute(self.session_id, action["id"], action_type, payload)
         updated = self.store.update_action(action["id"], result.status, result.result)
         await self.broadcast(
             {
@@ -468,7 +468,9 @@ class _suppress:
     def __enter__(self) -> None:
         return None
 
-    def __exit__(self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: object) -> bool:
+    def __exit__(
+        self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: object
+    ) -> bool:
         return exc_type is not None and issubclass(exc_type, (Exception, asyncio.CancelledError))
 
     async def __aenter__(self) -> None:
