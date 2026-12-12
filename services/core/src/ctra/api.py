@@ -1,14 +1,24 @@
 from __future__ import annotations
 
+import base64
 import json
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import PlainTextResponse
+import numpy as np
+from fastapi import APIRouter, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import PlainTextResponse, StreamingResponse
 
 from ctra import __version__
-from ctra.engines import EngineStatus
+from ctra.asr.mock import MockTranscriber
+from ctra.engines import (
+    EngineStatus,
+    fallback_reasoner,
+    make_reasoner,
+    make_speech_synthesizer,
+    make_transcriber,
+)
+from ctra.llm.ollama import list_models, pull_model, show_model
 from ctra.profiles import (
     DEFAULT_PROFILE_ID,
     Profile,
@@ -19,12 +29,15 @@ from ctra.resources import catalog_payload, detect_system, estimate_stack, profi
 from ctra.runtime import RuntimeHub, parse_control
 from ctra.schemas import (
     HealthResponse,
+    ModelChatRequest,
+    ModelPullRequest,
     ProfileCreate,
     ReasonRequest,
     ResourceRequest,
     SessionCreate,
     SessionPatch,
     SessionSettings,
+    SpeakPreviewRequest,
     SpeakRequest,
 )
 from ctra.store import Store
@@ -135,6 +148,173 @@ def models(request: Request) -> dict[str, Any]:
         "asr_languages": [None, "en", "de", "fr", "es", "it", "nl", "pl"],
         "tts_engines": ["auto", "say", "espeak", "mock"],
         "default_profile": request.app.state.settings.default_profile,
+    }
+
+
+def _refresh_llm_engine(request: Request, installed: list[str]) -> None:
+    settings = request.app.state.settings
+    engines = _engines(request)
+    engines.ollama_models = installed
+    if installed and settings.llm_engine in {"auto", "ollama"}:
+        engines.llm_engine = "ollama"
+        engines.llm_model = settings.llm_model if settings.llm_model in installed else installed[0]
+        engines.notes = [note for note in engines.notes if "Ollama is" not in note]
+
+
+@router.post("/models/pull")
+async def pull_model_endpoint(request: Request, payload: ModelPullRequest) -> StreamingResponse:
+    """Proxy an Ollama pull as NDJSON progress events for the dashboard."""
+    settings = request.app.state.settings
+    model = payload.model
+
+    async def events():
+        try:
+            async for event in pull_model(settings.ollama_url, model):
+                yield json.dumps({"type": "progress", "model": model, **event}) + "\n"
+        except Exception as exc:  # noqa: BLE001 - surfaced to the dashboard
+            detail = str(exc) or exc.__class__.__name__
+            yield json.dumps({"type": "error", "detail": detail}) + "\n"
+            return
+        installed = await list_models(settings.ollama_url)
+        _refresh_llm_engine(request, installed)
+        yield json.dumps({"type": "done", "model": model, "models": installed}) + "\n"
+
+    return StreamingResponse(events(), media_type="application/x-ndjson")
+
+
+@router.get("/models/capabilities")
+async def model_capabilities(
+    request: Request, model: str = Query(min_length=1, max_length=64)
+) -> dict[str, Any]:
+    info = await show_model(request.app.state.settings.ollama_url, model)
+    capabilities = [str(item) for item in (info.get("capabilities") or [])]
+    details = info.get("details") or {}
+    families = {
+        str(item).lower()
+        for item in [
+            details.get("family"),
+            *(details.get("families") or []),
+        ]
+        if item
+    }
+    vision = "vision" in capabilities or bool(families & {"clip", "mllama", "vision", "llava"})
+    audio = "audio" in capabilities or bool(families & {"audio", "whisper"})
+    return {
+        "model": model,
+        "available": bool(info),
+        "capabilities": capabilities,
+        "vision": vision,
+        "audio": audio,
+    }
+
+
+@router.post("/models/chat")
+async def chat_preview(request: Request, payload: ModelChatRequest) -> StreamingResponse:
+    """Stream a preview conversation against one Ollama model."""
+    settings = request.app.state.settings
+    engines = _engines(request)
+    messages: list[dict[str, Any]] = []
+    for message in payload.messages:
+        item: dict[str, Any] = {"role": message.role, "content": message.content}
+        if message.images:
+            item["images"] = message.images
+        messages.append(item)
+
+    use_ollama = settings.llm_engine != "mock" and (
+        engines.llm_engine == "ollama" or payload.model in engines.ollama_models
+    )
+
+    async def events():
+        reasoner = (
+            make_reasoner(payload.model, settings.ollama_url, payload.num_ctx)
+            if use_ollama
+            else fallback_reasoner()
+        )
+        try:
+            yield (
+                json.dumps({"type": "start", "engine": reasoner.engine, "model": reasoner.model})
+                + "\n"
+            )
+            async for chunk in reasoner.stream_chat(messages):
+                yield json.dumps({"type": "delta", "text": chunk}) + "\n"
+            yield json.dumps({"type": "done"}) + "\n"
+        except Exception as exc:  # noqa: BLE001 - surfaced to the dashboard
+            detail = str(exc) or exc.__class__.__name__
+            yield json.dumps({"type": "error", "detail": detail}) + "\n"
+        finally:
+            await reasoner.close()
+
+    return StreamingResponse(events(), media_type="application/x-ndjson")
+
+
+def _preview_transcriber(request: Request, model: str):
+    cache = getattr(request.app.state, "preview_transcribers", None)
+    if cache is None:
+        cache = {}
+        request.app.state.preview_transcribers = cache
+    transcriber = cache.get(model)
+    if transcriber is None:
+        transcriber = make_transcriber(model)
+        cache[model] = transcriber
+    return transcriber
+
+
+@router.post("/models/transcribe")
+async def transcribe_preview(
+    request: Request,
+    model: str = Query(min_length=1, max_length=64),
+    language: str | None = Query(default=None, max_length=8),
+) -> dict[str, Any]:
+    """Transcribe raw 16 kHz mono int16 PCM captured by the preview recorder."""
+    body = await request.body()
+    if not body or len(body) % 2:
+        raise HTTPException(status_code=400, detail="Expected raw int16 PCM audio")
+    if len(body) > 16_000 * 2 * 120:
+        raise HTTPException(status_code=413, detail="Preview audio is longer than 120 seconds")
+    pcm = np.frombuffer(body, dtype=np.int16)
+
+    engines = _engines(request)
+    if engines.asr_engine == "faster-whisper":
+        transcriber = _preview_transcriber(request, model)
+    else:
+        transcriber = MockTranscriber()
+    try:
+        transcript = await transcriber.transcribe(pcm, 16_000, language or None)
+    except Exception as exc:  # noqa: BLE001 - surfaced to the dashboard
+        raise HTTPException(status_code=500, detail=str(exc) or exc.__class__.__name__) from exc
+    finally:
+        if isinstance(transcriber, MockTranscriber):
+            await transcriber.close()
+
+    return {
+        "text": transcript.text,
+        "language": transcript.language,
+        "engine": transcriber.engine,
+        "model": transcriber.model,
+    }
+
+
+@router.post("/models/speak")
+async def speak_preview(request: Request, payload: SpeakPreviewRequest) -> dict[str, Any]:
+    """Synthesize a short sample with the configured local TTS engine."""
+    engines = _engines(request)
+    synthesizer = make_speech_synthesizer(engines.tts_engine, engines.tts_voices)
+    try:
+        speech = await synthesizer.synthesize(
+            payload.text, language=payload.language, voice=payload.voice
+        )
+    except Exception as exc:  # noqa: BLE001 - surfaced to the dashboard
+        raise HTTPException(status_code=500, detail=str(exc) or exc.__class__.__name__) from exc
+    finally:
+        await synthesizer.close()
+
+    return {
+        "engine": speech.engine,
+        "model": speech.model,
+        "voice": speech.voice,
+        "mime": speech.mime,
+        "duration_ms": speech.duration_ms,
+        "audio": base64.b64encode(speech.audio).decode("ascii"),
     }
 
 

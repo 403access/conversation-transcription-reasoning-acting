@@ -39,6 +39,74 @@ Health payload plus `asr_models`, `llm_suggestions`, `asr_languages`,
 `tts_engines` and `default_profile` for UI pickers. The active TTS voices are
 under `tts.voices`.
 
+### `POST /api/models/pull`
+
+Starts an Ollama pull and proxies its progress as newline-delimited JSON:
+
+```json
+{"type": "progress", "model": "gemma3:4b", "status": "downloading", "total": 2470000000, "completed": 920000000}
+{"type": "done", "model": "gemma3:4b", "models": ["gemma3:4b", "llama3.2:3b"]}
+```
+
+Ollama failures arrive as `{"type": "error", "detail": "..."}`. A successful
+pull refreshes the installed-model list used by `/api/models` and switches the
+process from mock reasoning to Ollama when auto-detection had fallen back.
+
+### `GET /api/models/capabilities?model=…`
+
+Best-effort metadata from Ollama's `/api/show`:
+
+```json
+{
+  "model": "llava:7b",
+  "available": true,
+  "capabilities": ["completion", "vision"],
+  "vision": true,
+  "audio": false
+}
+```
+
+The dashboard uses `vision` to decide whether to offer image attachments in the
+chat preview and always offers voice input through the STT preview.
+
+### `POST /api/models/chat`
+
+Streams one preview conversation against a local Ollama model as newline-delimited
+JSON:
+
+```json
+{"model": "llama3.2:3b", "messages": [{"role": "user", "content": "Hello"}]}
+```
+
+Events are `start` (effective engine/model), `delta` (text chunk), `done`, or
+`error`. Messages may carry up to four base64 `images` for vision models. When
+the process runs with mock reasoning, the preview uses the deterministic mock
+reasoner instead.
+
+### `POST /api/models/transcribe?model=…&language=…`
+
+Accepts raw mono **int16 PCM at 16 kHz** as the request body, capped at two
+minutes, and returns:
+
+```json
+{"text": "…", "language": "en", "engine": "faster-whisper", "model": "base"}
+```
+
+The browser records through the existing AudioWorklet, so no server-side audio
+decoding is needed. With mock ASR detected at startup the response says
+`"engine": "mock"`.
+
+### `POST /api/models/speak`
+
+Synthesizes a short preview with the configured local TTS engine:
+
+```json
+{"text": "Hello", "voice": "Samantha", "language": "en"}
+```
+
+Returns base64 WAV audio plus `engine`, `model`, `voice`, `mime` and
+`duration_ms`.
+
 ### `GET /api/profiles`
 
 Returns the curated pipeline profiles and the current default:

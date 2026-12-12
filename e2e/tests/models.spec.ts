@@ -1,0 +1,110 @@
+import { expect, test } from "@playwright/test";
+
+test("models page reports a failed Ollama pull", async ({ page }) => {
+  await page.route("**/api/models/pull", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/x-ndjson",
+      body: `${JSON.stringify({ type: "error", detail: "Ollama is not running" })}\n`,
+    });
+  });
+
+  await page.goto("/models");
+  await expect(page.getByRole("heading", { level: 1, name: "Models" })).toBeVisible();
+
+  await page.getByLabel("Pull model").fill("qwen2.5:7b");
+  await page.getByRole("button", { name: "Pull model" }).click();
+
+  await expect(page.getByText("Could not install the model")).toBeVisible();
+  await expect(page.getByText("Ollama is not running")).toBeVisible();
+});
+
+test("models page opens a recording preview for an STT size", async ({ page }) => {
+  await page.goto("/models");
+  await page.getByTestId("preview-asr-base").click();
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole("heading", { name: "Record with base" }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Record" })).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
+test("models page records and transcribes a sample", async ({ page }) => {
+  await page.goto("/models");
+  await page.getByTestId("preview-asr-base").click();
+
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Record" }).click();
+  await expect(dialog.getByRole("button", { name: "Stop" })).toBeVisible();
+  await page.waitForTimeout(800);
+  await dialog.getByRole("button", { name: "Stop" }).click();
+
+  await expect(dialog.getByText("Transcript")).toBeVisible();
+  await expect(dialog.getByText("mock · mock-asr-1")).toBeVisible();
+});
+
+test("models page previews an installed LLM with streaming chat", async ({ page }) => {
+  await page.route("**/api/models", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.ollama_models = ["llama3.2:3b"];
+    await route.fulfill({ response, json: body });
+  });
+  await page.route("**/api/models/capabilities?*", async (route) => {
+    await route.fulfill({
+      json: {
+        model: "llama3.2:3b",
+        available: true,
+        capabilities: ["completion"],
+        vision: false,
+        audio: false,
+      },
+    });
+  });
+  await page.route("**/api/models/chat", async (route) => {
+    const events = [
+      { type: "start", engine: "mock", model: "mock-reasoner-1" },
+      { type: "delta", text: "Hello from the " },
+      { type: "delta", text: "mock preview." },
+      { type: "done" },
+    ];
+    await route.fulfill({
+      status: 200,
+      contentType: "application/x-ndjson",
+      body: `${events.map((event) => JSON.stringify(event)).join("\n")}\n`,
+    });
+  });
+
+  await page.goto("/models");
+  await page.getByTestId("preview-llm-llama3.2:3b").click();
+
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("heading", { name: "Chat with llama3.2:3b" }),
+  ).toBeVisible();
+  await dialog.getByPlaceholder("Message the model…").fill("Hello");
+  await dialog.getByRole("button", { name: "Send" }).click();
+
+  await expect(dialog.getByText("Hello from the mock preview.")).toBeVisible();
+  await expect(dialog.getByText("mock · mock-reasoner-1")).toBeVisible();
+});
+
+test("models page speaks a sample with a TTS voice", async ({ page }) => {
+  await page.goto("/models");
+  await page.getByTestId("preview-tts-mock").click();
+
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("heading", { name: "Voice preview · mock" }),
+  ).toBeVisible();
+  await dialog.getByPlaceholder("Text to speak…").fill("Preview this local voice");
+  await dialog.getByRole("button", { name: "Speak" }).click();
+
+  await expect(dialog.getByText("mock · mock-tts-1")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Play again" })).toBeVisible();
+});

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import base64
+import json
+
 from fastapi.testclient import TestClient
 
 
@@ -18,6 +21,124 @@ def test_models(client: TestClient) -> None:
     assert "gemma3:4b" in body["llm_suggestions"]
     assert "gemma3:12b" in body["llm_suggestions"]
     assert body["llm"]["mock"] is True
+
+
+def test_pull_model_streams_progress_and_refreshes_models(client: TestClient, monkeypatch) -> None:
+    async def fake_pull(base_url: str, model: str):
+        assert base_url
+        assert model == "gemma3:4b"
+        yield {"status": "pulling manifest"}
+        yield {"status": "downloading", "total": 100, "completed": 40}
+
+    async def fake_list(base_url: str) -> list[str]:
+        assert base_url
+        return ["gemma3:4b", "llama3.2:3b"]
+
+    monkeypatch.setattr("ctra.api.pull_model", fake_pull)
+    monkeypatch.setattr("ctra.api.list_models", fake_list)
+
+    response = client.post("/api/models/pull", json={"model": "gemma3:4b"})
+    assert response.status_code == 200
+    events = [json.loads(line) for line in response.text.splitlines() if line]
+    assert events[0] == {
+        "type": "progress",
+        "model": "gemma3:4b",
+        "status": "pulling manifest",
+    }
+    assert events[1]["completed"] == 40
+    assert events[-1] == {
+        "type": "done",
+        "model": "gemma3:4b",
+        "models": ["gemma3:4b", "llama3.2:3b"],
+    }
+    assert client.app.state.engines.ollama_models == ["gemma3:4b", "llama3.2:3b"]
+
+
+def test_pull_model_reports_ollama_errors(client: TestClient, monkeypatch) -> None:
+    async def fake_pull(base_url: str, model: str):
+        raise RuntimeError("pull model manifest: file does not exist")
+        yield {}  # pragma: no cover - makes this an async generator
+
+    monkeypatch.setattr("ctra.api.pull_model", fake_pull)
+
+    response = client.post("/api/models/pull", json={"model": "missing:1b"})
+    assert response.status_code == 200
+    events = [json.loads(line) for line in response.text.splitlines() if line]
+    assert events == [
+        {
+            "type": "error",
+            "detail": "pull model manifest: file does not exist",
+        }
+    ]
+
+
+def test_pull_model_rejects_invalid_tags(client: TestClient) -> None:
+    assert client.post("/api/models/pull", json={"model": "bad model"}).status_code == 422
+
+
+def test_model_capabilities_reports_vision(client: TestClient, monkeypatch) -> None:
+    async def fake_show(base_url: str, model: str) -> dict:
+        assert model == "llava:7b"
+        return {
+            "capabilities": ["completion", "vision"],
+            "details": {"families": ["llama", "clip"]},
+        }
+
+    monkeypatch.setattr("ctra.api.show_model", fake_show)
+    body = client.get("/api/models/capabilities", params={"model": "llava:7b"}).json()
+    assert body["available"] is True
+    assert body["vision"] is True
+    assert body["audio"] is False
+    assert body["capabilities"] == ["completion", "vision"]
+
+
+def test_chat_preview_streams_with_mock_engine(client: TestClient) -> None:
+    response = client.post(
+        "/api/models/chat",
+        json={"model": "llama3.2:3b", "messages": [{"role": "user", "content": "Hello"}]},
+    )
+    assert response.status_code == 200
+    events = [json.loads(line) for line in response.text.splitlines() if line]
+    assert events[0]["type"] == "start"
+    assert events[0]["engine"] == "mock"
+    assert "".join(event["text"] for event in events if event["type"] == "delta")
+    assert events[-1]["type"] == "done"
+
+
+def test_transcribe_preview_uses_mock_pcm(client: TestClient) -> None:
+    body = b"\x00\x00" * 16_000
+    response = client.post(
+        "/api/models/transcribe",
+        params={"model": "base"},
+        content=body,
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["engine"] == "mock"
+    assert payload["text"]
+
+
+def test_transcribe_preview_rejects_invalid_pcm(client: TestClient) -> None:
+    response = client.post(
+        "/api/models/transcribe",
+        params={"model": "base"},
+        content=b"\x00",
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert response.status_code == 400
+
+
+def test_speak_preview_returns_wav(client: TestClient) -> None:
+    response = client.post(
+        "/api/models/speak",
+        json={"text": "Hello from the local voice", "voice": "mock"},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["engine"] == "mock"
+    assert payload["mime"] == "audio/wav"
+    assert base64.b64decode(payload["audio"]).startswith(b"RIFF")
 
 
 def test_session_lifecycle(client: TestClient) -> None:

@@ -2,15 +2,28 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { EngineBadge } from "../components/Badges";
 import { Icon } from "../components/Icon";
+import { ModelPreview, type PreviewTarget } from "../components/ModelPreview";
 import { api } from "../lib/api";
+import { formatBytes } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import type { ModelsResponse } from "../lib/protocol";
 
+type PullState = {
+  model: string;
+  status: string;
+  completed: number;
+  total: number;
+};
+
 export function ModelsPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [models, setModels] = useState<ModelsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [pullInput, setPullInput] = useState("");
+  const [pull, setPull] = useState<PullState | null>(null);
+  const [pullError, setPullError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PreviewTarget | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -28,11 +41,53 @@ export function ModelsPage() {
     void load();
   }, [load]);
 
+  const startPull = async (rawModel: string) => {
+    const model = rawModel.trim();
+    if (!model || pull !== null) return;
+    setPullError(null);
+    setPull({ model, status: t("models.pull.starting"), completed: 0, total: 0 });
+    try {
+      await api.pullModel(model, (event) => {
+        if (event.type === "progress") {
+          setPull({
+            model,
+            status: event.status || t("models.pull.starting"),
+            completed: event.completed ?? 0,
+            total: event.total ?? 0,
+          });
+        } else if (event.type === "done") {
+          setModels((current) =>
+            current ? { ...current, ollama_models: event.models } : current,
+          );
+        }
+      });
+      setPullInput("");
+      await load();
+    } catch (err) {
+      setPullError(err instanceof Error ? err.message : t("models.pull.failed"));
+    } finally {
+      setPull(null);
+    }
+  };
+
   const installed = models?.ollama_models ?? [];
   const suggestions = (models?.llm_suggestions ?? []).filter(
     (model) => !installed.includes(model),
   );
   const voices = models?.tts.voices ?? [];
+  const pulling = pull !== null;
+  const asrChoices = models?.asr_models ?? [];
+  const activeAsr = models?.asr.model;
+  const previewAsrModel =
+    activeAsr && asrChoices.includes(activeAsr)
+      ? activeAsr
+      : asrChoices.includes("base")
+        ? "base"
+        : (asrChoices[0] ?? "base");
+  const pullPercent =
+    pull && pull.total > 0
+      ? Math.min(100, Math.round((pull.completed / pull.total) * 100))
+      : null;
 
   return (
     <div className="page">
@@ -119,6 +174,15 @@ export function ModelsPage() {
                           {active ? (
                             <span className="badge badge-live">{t("models.active")}</span>
                           ) : null}
+                          <button
+                            type="button"
+                            className="button ghost tiny"
+                            data-testid={`preview-asr-${model}`}
+                            onClick={() => setPreview({ kind: "asr", model })}
+                          >
+                            <Icon name="play" />
+                            {t("models.preview")}
+                          </button>
                         </span>
                       </li>
                     );
@@ -148,6 +212,35 @@ export function ModelsPage() {
                 <EngineBadge label={t("common.llm")} engine={models.llm} />
               </header>
               <div className="panel-body">
+                {pull ? (
+                  <div className="model-pull-status" role="status">
+                    <div className="model-pull-head">
+                      <code>{pull.model}</code>
+                      <span className="muted small">
+                        {pull.total > 0
+                          ? `${pull.status} · ${formatBytes(pull.completed, lang)} / ${formatBytes(pull.total, lang)}`
+                          : pull.status}
+                      </span>
+                    </div>
+                    <div
+                      className={`model-pull-bar${pullPercent === null ? " is-indeterminate" : ""}`}
+                    >
+                      <span
+                        style={pullPercent === null ? undefined : { width: `${pullPercent}%` }}
+                      />
+                    </div>
+                  </div>
+                ) : null}
+                {pullError ? (
+                  <div className="banner banner-error model-pull-error">
+                    <Icon name="alert" />
+                    <div>
+                      <strong>{t("models.pull.failed")}</strong>
+                      <span>{pullError}</span>
+                    </div>
+                  </div>
+                ) : null}
+
                 <div className="model-subhead">
                   <span className="subhead">{t("models.installed")}</span>
                   <span className="model-count">{installed.length}</span>
@@ -167,6 +260,15 @@ export function ModelsPage() {
                             ) : (
                               <span className="badge badge-muted">{t("models.installed")}</span>
                             )}
+                            <button
+                              type="button"
+                              className="button ghost tiny"
+                              data-testid={`preview-llm-${model}`}
+                              onClick={() => setPreview({ kind: "llm", model })}
+                            >
+                              <Icon name="sparkles" />
+                              {t("models.preview")}
+                            </button>
                           </span>
                         </li>
                       );
@@ -187,11 +289,19 @@ export function ModelsPage() {
                         <div className="model-row-main">
                           <code>{model}</code>
                           <span className="model-row-hint">
-                            {t("models.llm.pull", { model })}
+                            {t("models.llm.notInstalled")}
                           </span>
                         </div>
                         <span className="model-tags">
-                          <span className="badge badge-muted">{t("models.suggested")}</span>
+                          <button
+                            type="button"
+                            className="button ghost tiny"
+                            onClick={() => void startPull(model)}
+                            disabled={pulling}
+                          >
+                            <Icon name="download" />
+                            {t("models.install")}
+                          </button>
                         </span>
                       </li>
                     ))}
@@ -199,6 +309,33 @@ export function ModelsPage() {
                 ) : (
                   <p className="model-empty">{t("models.none")}</p>
                 )}
+
+                <form
+                  className="model-pull-form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void startPull(pullInput);
+                  }}
+                >
+                  <input
+                    value={pullInput}
+                    onChange={(event) => setPullInput(event.target.value)}
+                    placeholder={t("models.pull.placeholder")}
+                    aria-label={t("models.pull.custom")}
+                    pattern="[A-Za-z0-9][A-Za-z0-9._:/+-]{0,63}"
+                    maxLength={64}
+                    spellCheck={false}
+                    disabled={pulling}
+                  />
+                  <button
+                    type="submit"
+                    className="button ghost tiny"
+                    disabled={pulling || !pullInput.trim()}
+                  >
+                    <Icon name="download" />
+                    {t("models.pull.custom")}
+                  </button>
+                </form>
               </div>
             </section>
 
@@ -226,6 +363,22 @@ export function ModelsPage() {
                           <span className="badge badge-muted">
                             {voice.language ?? t("runtime.voiceDefault")}
                           </span>
+                          <button
+                            type="button"
+                            className="button ghost tiny"
+                            data-testid={`preview-tts-${voice.name}`}
+                            onClick={() =>
+                              setPreview({
+                                kind: "tts",
+                                model: voice.name,
+                                voice: voice.name,
+                                language: voice.language,
+                              })
+                            }
+                          >
+                            <Icon name="volume" />
+                            {t("models.preview")}
+                          </button>
                         </span>
                       </li>
                     ))}
@@ -260,6 +413,14 @@ export function ModelsPage() {
           ) : null}
         </>
       )}
+
+      {preview ? (
+        <ModelPreview
+          target={preview}
+          asrModel={previewAsrModel}
+          onClose={() => setPreview(null)}
+        />
+      ) : null}
     </div>
   );
 }

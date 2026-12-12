@@ -89,6 +89,34 @@ class ProfileCreate(BaseModel):
         return language
 
 
+class ModelPullRequest(BaseModel):
+    """Ollama model tag to download."""
+
+    model: str = Field(min_length=1, max_length=64, pattern=_MODEL_PATTERN)
+
+
+class ChatMessage(BaseModel):
+    role: Literal["system", "user", "assistant"] = "user"
+    content: str = Field(default="", max_length=8000)
+    images: list[str] = Field(default_factory=list, max_length=4)
+
+
+class ModelChatRequest(BaseModel):
+    """One preview conversation against a local Ollama model."""
+
+    model: str = Field(min_length=1, max_length=64, pattern=_MODEL_PATTERN)
+    messages: list[ChatMessage] = Field(min_length=1, max_length=40)
+    num_ctx: int = Field(default=4096, ge=512, le=131072)
+
+
+class SpeakPreviewRequest(BaseModel):
+    """Text to synthesize with one local voice for a preview."""
+
+    text: str = Field(min_length=1, max_length=600)
+    voice: str | None = None
+    language: str | None = None
+
+
 class ResourceRequest(BaseModel):
     """Stack passed to the resource calculator."""
 

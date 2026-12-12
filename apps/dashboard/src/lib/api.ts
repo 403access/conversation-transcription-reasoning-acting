@@ -36,10 +36,161 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
+export type ModelPullEvent =
+  | {
+      type: "progress";
+      model: string;
+      status?: string;
+      digest?: string;
+      total?: number;
+      completed?: number;
+    }
+  | { type: "done"; model: string; models: string[] }
+  | { type: "error"; detail: string };
+
+export type ModelCapabilities = {
+  model: string;
+  available: boolean;
+  capabilities: string[];
+  vision: boolean;
+  audio: boolean;
+};
+
+export type ChatMessage = {
+  role: "system" | "user" | "assistant";
+  content: string;
+  images?: string[];
+};
+
+export type ChatPreviewEvent =
+  | { type: "start"; engine: string; model: string }
+  | { type: "delta"; text: string }
+  | { type: "done" }
+  | { type: "error"; detail: string };
+
+export type TranscribePreviewResult = {
+  text: string;
+  language: string | null;
+  engine: string;
+  model: string;
+};
+
+export type SpeakPreviewResult = {
+  engine: string;
+  model: string;
+  voice: string | null;
+  mime: string;
+  duration_ms: number;
+  audio: string;
+};
+
+async function readError(response: Response): Promise<string> {
+  let detail = `${response.status} ${response.statusText}`;
+  try {
+    const body = (await response.json()) as { detail?: string };
+    if (body.detail) detail = body.detail;
+  } catch {
+    /* not JSON */
+  }
+  return detail;
+}
+
+async function streamEvents<T extends { type: string }>(
+  response: Response,
+  onEvent: (event: T) => void,
+): Promise<void> {
+  if (!response.body) throw new Error("Streaming is not supported by this browser");
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const handle = (line: string) => {
+    if (!line.trim()) return;
+    const event = JSON.parse(line) as T;
+    if (event.type === "error") {
+      throw new Error((event as { detail?: string }).detail ?? "Stream error");
+    }
+    onEvent(event);
+  };
+
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let index = buffer.indexOf("\n");
+      while (index >= 0) {
+        handle(buffer.slice(0, index));
+        buffer = buffer.slice(index + 1);
+        index = buffer.indexOf("\n");
+      }
+    }
+    buffer += decoder.decode();
+    handle(buffer);
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export const api = {
   health: () =>
     request<{ status: string; version: string; engines: Engines }>("/api/health"),
   models: () => request<ModelsResponse>("/api/models"),
+  modelCapabilities: (model: string) =>
+    request<ModelCapabilities>(
+      `/api/models/capabilities?model=${encodeURIComponent(model)}`,
+    ),
+  chatModel: async (
+    model: string,
+    messages: ChatMessage[],
+    onEvent: (event: ChatPreviewEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<void> => {
+    const response = await fetch(`${base}/api/models/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, messages }),
+      signal,
+    });
+    if (!response.ok) throw new Error(await readError(response));
+    await streamEvents(response, onEvent);
+  },
+  transcribeSample: async (
+    model: string,
+    pcm: Int16Array,
+    language?: string | null,
+    signal?: AbortSignal,
+  ): Promise<TranscribePreviewResult> => {
+    const params = new URLSearchParams({ model });
+    if (language) params.set("language", language);
+    const response = await fetch(`${base}/api/models/transcribe?${params}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: pcm.slice().buffer,
+      signal,
+    });
+    if (!response.ok) throw new Error(await readError(response));
+    return (await response.json()) as TranscribePreviewResult;
+  },
+  speakSample: (text: string, voice?: string | null, language?: string | null) =>
+    request<SpeakPreviewResult>("/api/models/speak", {
+      method: "POST",
+      body: JSON.stringify({ text, voice, language }),
+    }),
+  pullModel: async (
+    model: string,
+    onEvent: (event: ModelPullEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<void> => {
+    const response = await fetch(`${base}/api/models/pull`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model }),
+      signal,
+    });
+    if (!response.ok) throw new Error(await readError(response));
+    await streamEvents(response, onEvent);
+  },
   profiles: () => request<ProfilesResponse>("/api/profiles"),
   createProfile: (payload: ProfileCreatePayload) =>
     request<ProfileInfo>("/api/profiles", {

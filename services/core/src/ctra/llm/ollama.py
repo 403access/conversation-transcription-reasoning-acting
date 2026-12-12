@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 from collections.abc import AsyncIterator
@@ -57,6 +58,39 @@ class OllamaReasoner:
 
     async def close(self) -> None:
         await self._client.aclose()
+
+
+async def pull_model(base_url: str, model: str) -> AsyncIterator[dict[str, Any]]:
+    """Stream progress events from Ollama while pulling a model tag."""
+    timeout = httpx.Timeout(connect=3.0, read=None, write=30.0, pool=5.0)
+    async with (
+        httpx.AsyncClient(base_url=base_url.rstrip("/"), timeout=timeout) as client,
+        client.stream("POST", "/api/pull", json={"model": model, "stream": True}) as response,
+    ):
+        if response.status_code >= 400:
+            detail = (await response.aread()).decode(errors="replace").strip()
+            with contextlib.suppress(ValueError):
+                detail = str(json.loads(detail).get("error") or detail)
+            raise RuntimeError(detail or f"Ollama returned {response.status_code}")
+        async for line in response.aiter_lines():
+            if not line.strip():
+                continue
+            data = json.loads(line)
+            if data.get("error"):
+                raise RuntimeError(str(data["error"]))
+            yield data
+
+
+async def show_model(base_url: str, model: str, timeout: float = 5.0) -> dict[str, Any]:
+    """Best-effort metadata lookup used to pick preview input controls."""
+    try:
+        async with httpx.AsyncClient(base_url=base_url.rstrip("/"), timeout=timeout) as client:
+            response = await client.post("/api/show", json={"model": model})
+            response.raise_for_status()
+            data = response.json()
+            return data if isinstance(data, dict) else {}
+    except (httpx.HTTPError, ValueError):
+        return {}
 
 
 async def list_models(base_url: str, timeout: float = 1.5) -> list[str]:
