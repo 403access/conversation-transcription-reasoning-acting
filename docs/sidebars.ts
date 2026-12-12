@@ -18,7 +18,7 @@ const sidebars: SidebarsConfig = {
     {
       type: "category",
       label: "Decisions",
-      items: ["adr/0001-local-first", "adr/0002-single-websocket"],
+      items: ["adr/local-first", "adr/single-websocket"],
     },
     {
       type: "category",

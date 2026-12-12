@@ -41,7 +41,7 @@ test("websocket streams audio into transcript, reasoning and action artifacts", 
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Sessions" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Sessions" })).toBeVisible();
 
   await page.getByRole("button", { name: "New session" }).click();
   await expect(page).toHaveURL(/\/sessions\/s_/);

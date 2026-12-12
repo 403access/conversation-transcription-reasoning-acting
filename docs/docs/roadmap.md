@@ -1,5 +1,6 @@
 ---
 sidebar_position: 7
+slug: /roadmap-overview
 title: Roadmap
 description: Milestones and links to the seven task-level roadmaps.
 ---
@@ -24,13 +25,13 @@ risks. The canonical files live in [`roadmap/`](https://github.com/403access/con
 
 | Id | Task | Stage | Link |
 | --- | --- | --- | --- |
-| T-01 | Capture | Shipped | [Capture](/roadmap/01-capture) |
-| T-02 | Transcribe | Shipped | [Transcribe](/roadmap/02-transcription) |
-| T-03 | Reason | Shipped | [Reason](/roadmap/03-reasoning) |
-| T-04 | Act | Shipped | [Act](/roadmap/04-acting) |
-| T-05 | Dashboard | Shipped | [Dashboard](/roadmap/05-dashboard) |
-| T-06 | Quality | In progress | [Quality](/roadmap/06-quality) |
-| T-07 | Ship | In progress | [Ship](/roadmap/07-ship) |
+| T-01 | Capture | Shipped | [Capture](/roadmap/capture) |
+| T-02 | Transcribe | Shipped | [Transcribe](/roadmap/transcription) |
+| T-03 | Reason | Shipped | [Reason](/roadmap/reasoning) |
+| T-04 | Act | Shipped | [Act](/roadmap/acting) |
+| T-05 | Dashboard | Shipped | [Dashboard](/roadmap/dashboard) |
+| T-06 | Quality | In progress | [Quality](/roadmap/quality) |
+| T-07 | Ship | In progress | [Ship](/roadmap/ship) |
 
 ## Working agreement
 

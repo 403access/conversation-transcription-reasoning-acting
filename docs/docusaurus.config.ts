@@ -17,7 +17,7 @@ const config: Config = {
   baseUrl,
   organizationName: org,
   projectName: repo,
-  trailingSlash: false,
+  trailingSlash: true,
   onBrokenLinks: "throw",
   markdown: {
     mermaid: true,

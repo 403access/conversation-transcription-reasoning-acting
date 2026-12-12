@@ -7,6 +7,7 @@ const coreWs = core.replace(/^http/, "ws");
 export default defineConfig({
   plugins: [react()],
   server: {
+    host: "127.0.0.1",
     port: 5173,
     proxy: {
       "/api": { target: core, changeOrigin: true },
@@ -14,6 +15,7 @@ export default defineConfig({
     },
   },
   preview: {
+    host: "127.0.0.1",
     port: 4173,
     proxy: {
       "/api": { target: core, changeOrigin: true },
