@@ -18,6 +18,23 @@ export function formatClock(ms: number): string {
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
+export function formatBytes(bytes: number | null | undefined, lang: Language = "en"): string {
+  if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return "—";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let value = Math.max(0, bytes);
+  let index = 0;
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024;
+    index += 1;
+  }
+  const digits = value >= 100 || index <= 1 ? 0 : 1;
+  const formatted = value.toLocaleString(lang === "de" ? "de-DE" : "en-GB", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+  return `${formatted} ${units[index]}`;
+}
+
 export function formatDateTime(iso: string, lang: Language = "en"): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;

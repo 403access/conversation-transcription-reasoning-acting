@@ -180,3 +180,43 @@ test("capture-only sessions expose transcripts without reasoning", async ({ page
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
+
+test("creates a local profile and removes it again", async ({ page, request }) => {
+  const id = `e2e-stack-${Date.now()}`;
+  try {
+    await page.goto("/profiles");
+    await page.getByRole("button", { name: "New profile" }).click();
+    await page.getByLabel("Name", { exact: true }).fill("E2E Stack");
+    await page.getByPlaceholder("interview-stack").fill(id);
+    await page.getByLabel("Reasoning model").fill("gemma3:4b");
+    await page.getByRole("button", { name: "Save profile" }).click();
+
+    const card = page.getByTestId("profile-card").filter({ hasText: "E2E Stack" });
+    await expect(card).toBeVisible();
+    await expect(card.getByText("local", { exact: true })).toBeVisible();
+    await expect(card.getByText(/RAM /)).toBeVisible();
+
+    const body = await (await request.get(`${CORE}/api/profiles`)).json();
+    const created = body.profiles.find((profile: { id: string }) => profile.id === id);
+    expect(created.custom).toBe(true);
+    expect(created.stack.llm_model).toBe("gemma3:4b");
+  } finally {
+    await request.delete(`${CORE}/api/profiles/${id}`);
+  }
+});
+
+test("resource planner compares a stack with this machine", async ({ page }) => {
+  await page.goto("/resources");
+  await expect(page.getByRole("heading", { level: 1, name: "Resources" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "This machine", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stack calculator" })).toBeVisible();
+
+  await page.getByLabel("Start from a profile").selectOption("offline-demo");
+  await expect(
+    page.getByText(/Runs comfortably|Runs, with caveats|Not enough resources/),
+  ).toBeVisible();
+
+  await page.getByLabel("Start from a profile").selectOption("quality-review");
+  await expect(page.getByText("Breakdown")).toBeVisible();
+  await expect(page.getByText("Reasoning model").first()).toBeVisible();
+});

@@ -19,6 +19,7 @@ from ctra.profiles.german_office import PROFILE as GERMAN_OFFICE
 from ctra.profiles.low_latency import PROFILE as LOW_LATENCY
 from ctra.profiles.offline_demo import PROFILE as OFFLINE_DEMO
 from ctra.profiles.quality_review import PROFILE as QUALITY_REVIEW
+from ctra.profiles.registry import ProfileRegistry
 
 if TYPE_CHECKING:
     from ctra.engines import EngineStatus
@@ -28,6 +29,7 @@ __all__ = [
     "PROFILES",
     "PipelineMode",
     "Profile",
+    "ProfileRegistry",
     "get_profile",
     "profile_availability",
     "profile_payload",
@@ -72,9 +74,13 @@ def profile_availability(profile: Profile, engines: EngineStatus) -> tuple[bool,
     return (not missing, missing)
 
 
-def profile_payload(profile: Profile, engines: EngineStatus) -> dict[str, Any]:
+def profile_payload(
+    profile: Profile,
+    engines: EngineStatus,
+    resources: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     available, missing = profile_availability(profile, engines)
-    return {
+    payload = {
         "id": profile.id,
         "name": profile.name,
         "name_de": profile.name_de,
@@ -101,4 +107,8 @@ def profile_payload(profile: Profile, engines: EngineStatus) -> dict[str, Any]:
         },
         "available": available,
         "missing": missing,
+        "custom": profile.custom,
     }
+    if resources is not None:
+        payload["resources"] = resources
+    return payload

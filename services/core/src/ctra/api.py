@@ -11,14 +11,17 @@ from ctra import __version__
 from ctra.engines import EngineStatus
 from ctra.profiles import (
     DEFAULT_PROFILE_ID,
-    PROFILES,
-    get_profile,
+    Profile,
+    ProfileRegistry,
     profile_payload,
 )
+from ctra.resources import catalog_payload, detect_system, estimate_stack, profile_estimate
 from ctra.runtime import RuntimeHub, parse_control
 from ctra.schemas import (
     HealthResponse,
+    ProfileCreate,
     ReasonRequest,
+    ResourceRequest,
     SessionCreate,
     SessionPatch,
     SessionSettings,
@@ -40,6 +43,27 @@ def _hub(request: Request) -> RuntimeHub:
 
 def _engines(request: Request) -> EngineStatus:
     return request.app.state.engines
+
+
+def _registry(request: Request) -> ProfileRegistry:
+    return request.app.state.profiles
+
+
+def _system(request: Request):
+    return detect_system(request.app.state.settings.data_dir)
+
+
+def _num_ctx(request: Request) -> int:
+    return request.app.state.settings.llm_num_ctx
+
+
+def _resource_payload(request: Request, profile: Profile, system) -> dict[str, Any]:
+    return profile_estimate(
+        profile,
+        system,
+        num_ctx=_num_ctx(request),
+        installed_models=_engines(request).ollama_models,
+    )
 
 
 def _get_session_or_404(request: Request, session_id: str) -> dict[str, Any]:
@@ -65,13 +89,14 @@ def _fallback_settings(core: Any) -> SessionSettings:
 
 def _resolve_session_settings(request: Request, payload: SessionCreate) -> SessionSettings:
     core = request.app.state.settings
+    registry = _registry(request)
     requested = payload.profile or core.default_profile
-    profile = get_profile(requested)
+    profile = registry.get(requested)
 
     if payload.profile is not None and profile is None:
         raise HTTPException(status_code=400, detail=f"Unknown profile: {payload.profile}")
     if profile is None and payload.profile is None:
-        profile = get_profile(DEFAULT_PROFILE_ID)
+        profile = registry.get(DEFAULT_PROFILE_ID)
 
     settings = (
         SessionSettings(**profile.session_fields())
@@ -106,29 +131,137 @@ def models(request: Request) -> dict[str, Any]:
     return {
         **engines.to_dict(),
         "asr_models": ["tiny", "base", "small", "medium", "large-v3", "tiny.en", "base.en"],
-        "llm_suggestions": [
-            "llama3.2:3b",
-            "qwen2.5:7b",
-            "gemma3:4b",
-            "gemma3:12b",
-            "phi4-mini",
-        ],
+        "llm_suggestions": [item["id"] for item in catalog_payload()["llm_models"]],
         "asr_languages": [None, "en", "de", "fr", "es", "it", "nl", "pl"],
         "tts_engines": ["auto", "say", "espeak", "mock"],
         "default_profile": request.app.state.settings.default_profile,
     }
 
 
+@router.get("/system")
+def system_resources(request: Request) -> dict[str, Any]:
+    settings = request.app.state.settings
+    engines = _engines(request)
+    system = _system(request)
+    return {
+        "system": system.to_dict(),
+        "catalog": catalog_payload(),
+        "defaults": {
+            "asr_engine": settings.asr_engine,
+            "asr_model": settings.asr_model,
+            "llm_engine": settings.llm_engine,
+            "llm_model": settings.llm_model,
+            "num_ctx": settings.llm_num_ctx,
+            "tts_engine": settings.tts_engine,
+        },
+        "effective": {
+            "asr_engine": engines.asr_engine,
+            "llm_engine": engines.llm_engine,
+            "ollama_models": engines.ollama_models,
+        },
+    }
+
+
+@router.post("/resources/estimate")
+def estimate_resources(request: Request, payload: ResourceRequest) -> dict[str, Any]:
+    engines = _engines(request)
+    system = _system(request)
+    estimate = estimate_stack(
+        asr_engine=payload.asr_engine,
+        asr_model=payload.asr_model,
+        llm_engine=payload.llm_engine,
+        llm_model=payload.llm_model,
+        reasoning_enabled=payload.reasoning_enabled,
+        num_ctx=payload.num_ctx,
+        tts_engine=payload.tts_engine,
+        system=system,
+        installed_models=engines.ollama_models,
+    )
+    return {"system": system.to_dict(), "estimate": estimate}
+
+
 @router.get("/profiles")
 def profiles(request: Request) -> dict[str, Any]:
     engines = _engines(request)
+    registry = _registry(request)
+    system = _system(request)
     default = request.app.state.settings.default_profile
-    if get_profile(default) is None:
+    if registry.get(default) is None:
         default = DEFAULT_PROFILE_ID
     return {
         "default": default,
-        "profiles": [profile_payload(profile, engines) for profile in PROFILES],
+        "profiles": [
+            profile_payload(profile, engines, _resource_payload(request, profile, system))
+            for profile in registry.profiles
+        ],
     }
+
+
+def _build_custom_profile(payload: ProfileCreate) -> Profile:
+    pipeline = payload.pipeline
+    reasoning_enabled = payload.reasoning_enabled and pipeline != "capture"
+    auto_reason = payload.auto_reason and reasoning_enabled and pipeline != "assist"
+    asr_model = "mock-asr-1" if payload.asr_engine == "mock" else payload.asr_model
+    llm_model = payload.llm_model
+    requirements: list[str] = []
+    if payload.asr_engine != "mock":
+        requirements.append("faster-whisper")
+    if reasoning_enabled and payload.llm_engine != "mock":
+        requirements.append(f"ollama:{llm_model}")
+    tagline = payload.tagline or f"A local profile built on {asr_model} and {llm_model}."
+    description = payload.description or (
+        f"Custom {pipeline} profile created in the dashboard: {asr_model} for "
+        f"transcription and {llm_model} for reasoning."
+    )
+    name = payload.name.strip()
+    return Profile(
+        id=payload.id,
+        name=name,
+        name_de=name,
+        tagline=tagline,
+        tagline_de=tagline,
+        description=description,
+        description_de=description,
+        pipeline=pipeline,
+        asr_engine=payload.asr_engine,
+        asr_model=asr_model,
+        asr_language=payload.asr_language,
+        llm_engine=payload.llm_engine,
+        llm_model=llm_model,
+        reasoning_enabled=reasoning_enabled,
+        auto_reason=auto_reason,
+        reason_every=payload.reason_every if auto_reason else 1,
+        reason_debounce_ms=payload.reason_debounce_ms,
+        context_utterances=payload.context_utterances,
+        tags=("local", "custom", pipeline),
+        requirements=tuple(requirements),
+        custom=True,
+    )
+
+
+@router.post("/profiles", status_code=201)
+def create_profile(request: Request, payload: ProfileCreate) -> dict[str, Any]:
+    registry = _registry(request)
+    if registry.is_builtin(payload.id):
+        raise HTTPException(status_code=409, detail=f"Profile id '{payload.id}' is reserved")
+    if registry.get(payload.id) is not None:
+        raise HTTPException(status_code=409, detail=f"Profile id '{payload.id}' already exists")
+    profile = registry.add(_build_custom_profile(payload))
+    system = _system(request)
+    return profile_payload(
+        profile,
+        _engines(request),
+        _resource_payload(request, profile, system),
+    )
+
+
+@router.delete("/profiles/{profile_id}", status_code=204)
+def delete_profile(request: Request, profile_id: str) -> None:
+    registry = _registry(request)
+    if registry.is_builtin(profile_id):
+        raise HTTPException(status_code=409, detail="Built-in profiles cannot be deleted")
+    if not registry.remove(profile_id):
+        raise HTTPException(status_code=404, detail="Profile not found")
 
 
 @router.get("/sessions")
@@ -248,9 +381,7 @@ def export_session(request: Request, session_id: str) -> PlainTextResponse:
         for utterance in utterances:
             speaker = utterance.get("speaker")
             prefix = f" **{speaker}**" if speaker else ""
-            lines.append(
-                f"- **{utterance['start_ms'] / 1000:6.1f}s**{prefix} {utterance['text']}"
-            )
+            lines.append(f"- **{utterance['start_ms'] / 1000:6.1f}s**{prefix} {utterance['text']}")
     else:
         lines.append("_No utterances._")
     lines += ["", "## Reasoning", ""]

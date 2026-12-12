@@ -7,6 +7,7 @@ import { FlowPage } from "./pages/FlowPage";
 import { ModelsPage } from "./pages/ModelsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { ProfilesPage } from "./pages/ProfilesPage";
+import { ResourcesPage } from "./pages/ResourcesPage";
 import { SessionPage } from "./pages/SessionPage";
 import { SessionsPage } from "./pages/SessionsPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -21,6 +22,7 @@ createRoot(document.getElementById("root")!).render(
             <Route index element={<SessionsPage />} />
             <Route path="profiles" element={<ProfilesPage />} />
             <Route path="models" element={<ModelsPage />} />
+            <Route path="resources" element={<ResourcesPage />} />
             <Route path="sessions/:sessionId" element={<SessionPage />} />
             <Route path="flow" element={<FlowPage />} />
             <Route path="settings" element={<SettingsPage />} />

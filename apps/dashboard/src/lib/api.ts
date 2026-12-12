@@ -1,10 +1,14 @@
 import type {
   Engines,
+  EstimateResponse,
   ModelsResponse,
+  ProfileCreatePayload,
+  ProfileInfo,
   ProfilesResponse,
   Session,
   SessionSettings,
   Snapshot,
+  SystemResponse,
   Utterance,
 } from "./protocol";
 
@@ -37,6 +41,27 @@ export const api = {
     request<{ status: string; version: string; engines: Engines }>("/api/health"),
   models: () => request<ModelsResponse>("/api/models"),
   profiles: () => request<ProfilesResponse>("/api/profiles"),
+  createProfile: (payload: ProfileCreatePayload) =>
+    request<ProfileInfo>("/api/profiles", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteProfile: (id: string) =>
+    request<void>(`/api/profiles/${id}`, { method: "DELETE" }),
+  system: () => request<SystemResponse>("/api/system"),
+  estimate: (payload: {
+    asr_engine: string;
+    asr_model: string;
+    llm_engine: string;
+    llm_model: string;
+    reasoning_enabled: boolean;
+    num_ctx: number;
+    tts_engine: string;
+  }) =>
+    request<EstimateResponse>("/api/resources/estimate", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   listSessions: () => request<Session[]>("/api/sessions"),
   createSession: (payload: {
     title?: string;
@@ -70,4 +95,13 @@ export function wsUrl(path: string): string {
   return `${protocol}//${window.location.host}${path}`;
 }
 
-export type { Engines, ModelsResponse, Session, Snapshot, Utterance };
+export type {
+  Engines,
+  EstimateResponse,
+  ModelsResponse,
+  ProfileInfo,
+  Session,
+  Snapshot,
+  SystemResponse,
+  Utterance,
+};

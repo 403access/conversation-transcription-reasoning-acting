@@ -2,7 +2,11 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+PIPELINE_MODES = ("realtime", "digest", "assist", "capture")
+_MODEL_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,63}$"
+_PROFILE_ID_PATTERN = r"^[a-z0-9][a-z0-9-]{1,31}$"
 
 DEFAULT_SYSTEM_PROMPT = (
     "You are CTRA, a local assistant listening to a live conversation through a microphone. "
@@ -53,6 +57,48 @@ class SessionPatch(BaseModel):
 
 class ReasonRequest(BaseModel):
     prompt: str | None = None
+
+
+class ProfileCreate(BaseModel):
+    """Fields a dashboard user may set for a custom profile."""
+
+    id: str = Field(pattern=_PROFILE_ID_PATTERN)
+    name: str = Field(min_length=1, max_length=60)
+    tagline: str | None = Field(default=None, max_length=160)
+    description: str | None = Field(default=None, max_length=600)
+    pipeline: Literal["realtime", "digest", "assist", "capture"] = "realtime"
+    asr_engine: Literal["auto", "faster-whisper", "mock"] = "auto"
+    asr_model: str = Field(default="base", pattern=_MODEL_PATTERN)
+    asr_language: str | None = None
+    llm_engine: Literal["auto", "ollama", "mock"] = "auto"
+    llm_model: str = Field(default="llama3.2:3b", pattern=_MODEL_PATTERN)
+    reasoning_enabled: bool = True
+    auto_reason: bool = True
+    reason_every: int = Field(default=1, ge=1, le=10)
+    reason_debounce_ms: int = Field(default=1500, ge=250, le=15000)
+    context_utterances: int = Field(default=8, ge=1, le=50)
+
+    @field_validator("asr_language")
+    @classmethod
+    def _language(cls, value: str | None) -> str | None:
+        if value is None or value == "" or value == "auto":
+            return None
+        language = value.strip().lower()
+        if not (2 <= len(language) <= 8 and language.replace("-", "").isalnum()):
+            raise ValueError("language must be a short code such as de or en")
+        return language
+
+
+class ResourceRequest(BaseModel):
+    """Stack passed to the resource calculator."""
+
+    asr_engine: Literal["auto", "faster-whisper", "mock"] = "auto"
+    asr_model: str = Field(default="base", pattern=_MODEL_PATTERN)
+    llm_engine: Literal["auto", "ollama", "mock"] = "auto"
+    llm_model: str = Field(default="llama3.2:3b", pattern=_MODEL_PATTERN)
+    reasoning_enabled: bool = True
+    num_ctx: int = Field(default=4096, ge=512, le=131072)
+    tts_engine: Literal["auto", "say", "espeak", "mock"] = "auto"
 
 
 class SpeakRequest(BaseModel):

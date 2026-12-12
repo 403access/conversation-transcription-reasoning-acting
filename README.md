@@ -13,7 +13,10 @@ inference and state stay on your machine.
 - **German and multilingual** — multilingual Whisper by default, language-locked
   reasoning, language-matched voices, German action payloads and a complete
   EN/DE dashboard.
-- **Pipeline profiles** — swap model stacks and reasoning cadences per scenario.
+- **Pipeline profiles** — swap model stacks and reasoning cadences per scenario,
+  or create and keep your own from the dashboard.
+- **Resource planner** — compare the RAM, disk and CPU a stack needs with what
+  this machine can actually serve.
 - **Validated actions** — notes and tasks written to SQLite, never shell access.
 - **Live dashboard** for sessions, transcripts, reasoning traces, artifacts and
   spoken replies.
@@ -87,7 +90,10 @@ Then restart the core. The startup log reports `asr=faster-whisper/…` and
 | `offline-demo` | Realtime | mocks | Demos, CI, air-gapped machines |
 
 Select a profile per session in the dashboard, with `POST /api/sessions`, or set
-`CTRA_PROFILE=<id>` for the default. Details:
+`CTRA_PROFILE=<id>` for the default. The **Profiles** page also lets you create a
+custom profile; it is stored in `<CTRA_DATA_DIR>/profiles.json`. **Resources**
+shows this machine's CPU, RAM, disk and GPU next to a live estimate for any
+stack you assemble. Details:
 [docs/profiles](https://403access.github.io/conversation-transcription-reasoning-acting/docs/profiles/).
 
 ## Project layout

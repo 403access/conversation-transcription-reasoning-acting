@@ -19,6 +19,8 @@ service.
 - [x] The runtime honours per-session engine choices and reasoning cadence.
 - [x] The dashboard lists profiles with availability and missing requirements.
 - [x] Every scenario has a documented profile and an automated check.
+- [x] Operators can create and delete custom profiles from the dashboard.
+- [x] A resource planner compares a stack's RAM, disk and CPU needs with the host.
 - [x] Docs describe the catalog, pipeline modes and selection rules.
 
 ## Tasks
@@ -62,13 +64,13 @@ service.
 - [x] Digest cadence test (every N utterances).
 - [x] e2e profile gallery and offline demo run.
 
-### PRO-6 · User-defined profiles — ⏳ Next
+### PRO-6 · User-defined profiles — ✅
 
-- [ ] Load additional profiles from `CTRA_PROFILE_DIR/*.yaml`.
-- [ ] Validate unknown keys and report errors in the UI.
-- [ ] Show custom profiles in the gallery with a "local" tag.
-- [ ] Document a schema and provide two example files.
-- [ ] Keep built-in ids reserved.
+- [x] Create and delete profiles from the dashboard gallery.
+- [x] Persist them in `<CTRA_DATA_DIR>/profiles.json` and reload on startup.
+- [x] Validate ids and models, and keep built-in ids reserved.
+- [x] Show custom profiles in the gallery with a "local" tag.
+- [x] Document the schema and the REST endpoints.
 
 ### PRO-7 · Model preflight — ⏳ Next
 
@@ -84,6 +86,15 @@ service.
       disabling reasoning.
 - [ ] Preview the resulting policy in the settings panel.
 - [ ] Add an ADR before shipping policy overrides.
+
+### PRO-9 · Resource planner — ✅
+
+- [x] Detect CPU, total/available RAM, free disk and GPU without extra packages.
+- [x] Estimate Whisper, Ollama weights, KV cache, TTS and runtime overhead.
+- [x] Return a comfortable/tight/insufficient verdict with warnings.
+- [x] Show per-profile estimates on the gallery cards.
+- [x] Add a Resources page with a live stack calculator.
+- [x] Cover the estimator, custom profiles and endpoints with tests.
 
 ## Dependencies
 

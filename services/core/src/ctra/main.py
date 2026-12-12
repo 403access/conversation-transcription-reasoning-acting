@@ -11,7 +11,7 @@ from ctra import __version__
 from ctra.api import router, ws_router
 from ctra.config import Settings, load_settings
 from ctra.engines import detect_engines
-from ctra.profiles import get_profile
+from ctra.profiles import PROFILES, ProfileRegistry
 from ctra.runtime import RuntimeHub
 from ctra.store import Store
 
@@ -31,10 +31,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         store = Store(settings.db_path)
         engines = await detect_engines(settings)
         hub = RuntimeHub(store, settings, engines)
+        profiles = ProfileRegistry.load(PROFILES, settings.data_dir)
         app.state.settings = settings
         app.state.store = store
         app.state.engines = engines
         app.state.hub = hub
+        app.state.profiles = profiles
         log.info(
             "CTRA %s ready · asr=%s/%s · llm=%s/%s · tts=%s/%s",
             __version__,
@@ -47,7 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         for note in engines.notes:
             log.info("engine note: %s", note)
-        if get_profile(settings.default_profile) is None:
+        if profiles.get(settings.default_profile) is None:
             log.warning(
                 "Unknown CTRA_PROFILE '%s'; falling back to the balanced profile",
                 settings.default_profile,

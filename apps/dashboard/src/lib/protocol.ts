@@ -48,6 +48,118 @@ export type SessionSettings = {
 
 export type PipelineMode = "realtime" | "digest" | "assist" | "capture";
 
+export type ResourceComponent = {
+  id: "runtime" | "asr" | "llm" | "tts";
+  model?: string;
+  ram_bytes: number;
+  disk_bytes: number;
+  download_bytes?: number;
+  kv_bytes?: number;
+  installed: boolean;
+};
+
+export type EstimateResource = {
+  ok: boolean;
+  verdict: "comfortable" | "tight" | "insufficient";
+  warnings: string[];
+  ram: {
+    required: number;
+    total: number | null;
+    available: number | null;
+    headroom: number | null;
+    ratio_total: number | null;
+    ratio_available: number | null;
+  };
+  disk: {
+    models_total: number;
+    download_required: number;
+    needed_now: number;
+    free: number | null;
+    headroom: number | null;
+    ratio: number | null;
+  };
+  cpu: { required_cores: number; cores: number; ok: boolean };
+  gpu: {
+    name: string | null;
+    backend: string;
+    memory: number | null;
+    unified: boolean;
+  };
+  num_ctx: number;
+  components: ResourceComponent[];
+};
+
+export type SystemResources = {
+  platform: string;
+  machine: string;
+  cpu: { name: string | null; count: number };
+  memory: { total: number | null; available: number | null };
+  disk: { path: string; total: number | null; free: number | null };
+  gpu: { name: string | null; backend: string; memory: number | null; unified: boolean };
+};
+
+export type ModelFootprint = {
+  id: string;
+  disk_bytes: number;
+  ram_bytes: number;
+  cpu_cores: number;
+};
+
+export type LlmFootprint = {
+  id: string;
+  params_b: number;
+  disk_bytes: number;
+  weights_bytes: number;
+  kv_bytes_per_1k: number;
+  cpu_cores: number;
+};
+
+export type SystemResponse = {
+  system: SystemResources;
+  catalog: {
+    asr_models: ModelFootprint[];
+    llm_models: LlmFootprint[];
+    asr_languages: (string | null)[];
+    tts_engines: string[];
+  };
+  defaults: {
+    asr_engine: string;
+    asr_model: string;
+    llm_engine: string;
+    llm_model: string;
+    num_ctx: number;
+    tts_engine: string;
+  };
+  effective: {
+    asr_engine: string;
+    llm_engine: string;
+    ollama_models: string[];
+  };
+};
+
+export type EstimateResponse = {
+  system: SystemResources;
+  estimate: EstimateResource;
+};
+
+export type ProfileCreatePayload = {
+  id: string;
+  name: string;
+  tagline?: string;
+  description?: string;
+  pipeline: PipelineMode;
+  asr_engine: "auto" | "faster-whisper" | "mock";
+  asr_model: string;
+  asr_language: string | null;
+  llm_engine: "auto" | "ollama" | "mock";
+  llm_model: string;
+  reasoning_enabled: boolean;
+  auto_reason: boolean;
+  reason_every: number;
+  reason_debounce_ms: number;
+  context_utterances: number;
+};
+
 export type ProfileInfo = {
   id: string;
   name: string;
@@ -75,6 +187,8 @@ export type ProfileInfo = {
   };
   available: boolean;
   missing: string[];
+  custom: boolean;
+  resources?: EstimateResource;
 };
 
 export type ProfilesResponse = {

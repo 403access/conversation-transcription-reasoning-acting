@@ -37,6 +37,10 @@ function Shell({ children }: { children: ReactNode }) {
             <Icon name="chip" />
             {t("nav.models")}
           </NavLink>
+          <NavLink to="/resources">
+            <Icon name="range" />
+            {t("nav.resources")}
+          </NavLink>
           <NavLink to="/settings">
             <Icon name="settings" />
             {t("nav.runtime")}

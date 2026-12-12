@@ -77,6 +77,12 @@
   color: #9aada8;
 }
 
+.badge-warn {
+  color: var(--warn);
+  border-color: rgba(255, 209, 102, 0.28);
+  background: rgba(255, 209, 102, 0.06);
+}
+
 @keyframes breathe {
   0%,
   100% {

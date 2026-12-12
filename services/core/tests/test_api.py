@@ -114,3 +114,110 @@ def test_profile_accepts_explicit_overrides(client: TestClient) -> None:
 def test_unknown_profile_is_rejected(client: TestClient) -> None:
     response = client.post("/api/sessions", json={"profile": "does-not-exist"})
     assert response.status_code == 400
+
+
+def test_system_endpoint_reports_hardware_and_catalog(client: TestClient) -> None:
+    body = client.get("/api/system").json()
+    assert body["system"]["cpu"]["count"] >= 1
+    assert "memory" in body["system"]
+    assert any(item["id"] == "base" for item in body["catalog"]["asr_models"])
+    assert any(item["id"] == "llama3.2:3b" for item in body["catalog"]["llm_models"])
+    assert body["defaults"]["num_ctx"] == 4096
+
+
+def test_estimate_resources_compares_stack_with_machine(client: TestClient) -> None:
+    response = client.post(
+        "/api/resources/estimate",
+        json={
+            "asr_engine": "auto",
+            "asr_model": "base",
+            "llm_engine": "ollama",
+            "llm_model": "llama3.2:3b",
+            "reasoning_enabled": True,
+            "num_ctx": 4096,
+            "tts_engine": "say",
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["estimate"]["ram"]["required"] > 0
+    assert body["estimate"]["verdict"] in {"comfortable", "tight", "insufficient"}
+    assert body["system"]["cpu"]["count"] >= 1
+
+
+def test_custom_profile_lifecycle(client: TestClient) -> None:
+    created = client.post(
+        "/api/profiles",
+        json={
+            "id": "my-desk",
+            "name": "My Desk",
+            "pipeline": "realtime",
+            "asr_model": "small",
+            "llm_model": "gemma3:4b",
+            "reason_every": 1,
+            "context_utterances": 12,
+            "reason_debounce_ms": 900,
+        },
+    )
+    assert created.status_code == 201
+    profile = created.json()
+    assert profile["custom"] is True
+    assert profile["stack"]["asr_model"] == "small"
+    assert profile["resources"]["ram"]["required"] > 0
+
+    listed = client.get("/api/profiles").json()
+    ids = [item["id"] for item in listed["profiles"]]
+    assert ids[-1] == "my-desk"
+    assert len(ids) == 10
+
+    session = client.post("/api/sessions", json={"profile": "my-desk"}).json()
+    assert session["settings"]["profile"] == "my-desk"
+    assert session["settings"]["asr_model"] == "small"
+    assert session["settings"]["context_utterances"] == 12
+
+    assert client.delete("/api/profiles/my-desk").status_code == 204
+    assert [item["id"] for item in client.get("/api/profiles").json()["profiles"]] == [
+        "balanced",
+        "low-latency",
+        "german-office",
+        "gemma-local",
+        "quality-review",
+        "gemma-quality",
+        "digest",
+        "capture-only",
+        "offline-demo",
+    ]
+
+
+def test_custom_profile_keeps_digest_cadence(client: TestClient) -> None:
+    created = client.post(
+        "/api/profiles",
+        json={
+            "id": "digest-local",
+            "name": "Digest Local",
+            "pipeline": "digest",
+            "reason_every": 4,
+        },
+    )
+    assert created.status_code == 201
+    assert created.json()["pipeline_config"]["reason_every"] == 4
+
+    session = client.post("/api/sessions", json={"profile": "digest-local"}).json()
+    assert session["settings"]["reason_every"] == 4
+
+
+def test_custom_profile_validation(client: TestClient) -> None:
+    assert client.post("/api/profiles", json={"id": "Balanced", "name": "Bad"}).status_code == 422
+    assert (
+        client.post("/api/profiles", json={"id": "balanced", "name": "Reserved"}).status_code == 409
+    )
+
+
+def test_built_in_profile_cannot_be_deleted(client: TestClient) -> None:
+    assert client.delete("/api/profiles/balanced").status_code == 409
+    assert client.delete("/api/profiles/nope").status_code == 404
+
+
+def test_custom_profile_is_persisted_in_the_data_dir(client: TestClient, settings) -> None:
+    client.post("/api/profiles", json={"id": "kept", "name": "Kept"})
+    assert (settings.data_dir / "profiles.json").exists()

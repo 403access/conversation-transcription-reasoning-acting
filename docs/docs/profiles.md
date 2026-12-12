@@ -71,6 +71,101 @@ The dashboard shows **Start (degraded)** for unavailable profiles. Starting
 anyway is allowed: the runtime falls back per session and the session header
 shows the effective engines, not the process defaults.
 
+## Custom profiles
+
+The **Profiles** page has a **New profile** button. A custom profile bundles the
+same fields as a built-in one: a Whisper model, an Ollama model, a pipeline
+cadence, context size and the reasoning switch. Saving it writes
+`<CTRA_DATA_DIR>/profiles.json`; the file is read again on the next start.
+
+Custom profiles appear in the gallery with a **local** tag and can be deleted
+again. Built-in ids are reserved, so `balanced`, `low-latency` and the other
+shipped profiles cannot be overwritten or removed. Changing a custom profile's
+fields later means saving a new profile with a new id; sessions keep the
+settings they were created with.
+
+```bash
+curl -s -X POST http://127.0.0.1:8787/api/profiles \
+  -H 'content-type: application/json' \
+  -d '{
+    "id": "interview-stack",
+    "name": "Interview Stack",
+    "pipeline": "realtime",
+    "asr_model": "small",
+    "llm_model": "gemma3:4b",
+    "reasoning_enabled": true,
+    "auto_reason": true,
+    "reason_every": 1,
+    "context_utterances": 10,
+    "reason_debounce_ms": 1200
+  }'
+
+curl -s -X DELETE http://127.0.0.1:8787/api/profiles/interview-stack
+```
+
+Accepted fields:
+
+| Field | Values |
+| --- | --- |
+| `id` | lowercase letters, digits and dashes, 2–32 chars; must be unused |
+| `name`, `tagline`, `description` | display copy (the tagline and description get a generated default) |
+| `pipeline` | `realtime`, `digest`, `assist`, `capture` |
+| `asr_engine`, `llm_engine` | `auto`, `faster-whisper` / `ollama`, or `mock` |
+| `asr_model` | any Whisper size, for example `tiny`, `base`, `small`, `medium` |
+| `asr_language` | a short code such as `de` or `en`, or `null` for auto-detect |
+| `llm_model` | any model tag present in Ollama, for example `gemma3:4b` |
+| `reasoning_enabled`, `auto_reason` | booleans; `capture` always disables reasoning |
+| `reason_every` | 1–10 |
+| `reason_debounce_ms` | 250–15000 |
+| `context_utterances` | 1–50 |
+
+## Resource planning
+
+Before a session starts, the **Resources** page answers whether this machine can
+actually serve a stack. It detects the CPU, total and currently available RAM,
+free disk and GPU, then estimates the stack's footprint:
+
+- **Whisper** — disk size and peak RSS per model size.
+- **Ollama** — checkpoint size, weights in memory and the KV cache for the
+  selected context window (4096 tokens keeps a 3B model near 2.6 GB).
+- **Runtime and voice output** — a fixed overhead for the core process and the
+  local TTS engine.
+
+The calculator shows three verdicts:
+
+| Verdict | Meaning |
+| --- | --- |
+| **Runs comfortably** | Memory, disk and CPU have headroom for the stack. |
+| **Runs, with caveats** | It fits, but RAM, disk, CPU or GPU are close to a limit. |
+| **Not enough resources** | The stack needs more memory or disk than the machine has right now. |
+
+Each profile card also carries a compact estimate (required RAM, download size,
+verdict) for the process context window. Available RAM and free disk are read
+live, so the numbers move when other applications close.
+
+The same data is available over HTTP:
+
+```bash
+curl -s http://127.0.0.1:8787/api/system | jq
+
+curl -s -X POST http://127.0.0.1:8787/api/resources/estimate \
+  -H 'content-type: application/json' \
+  -d '{
+    "asr_engine": "auto",
+    "asr_model": "base",
+    "llm_engine": "auto",
+    "llm_model": "gemma3:4b",
+    "reasoning_enabled": true,
+    "num_ctx": 4096,
+    "tts_engine": "auto"
+  }' | jq .estimate
+```
+
+Estimates are planning numbers from the project's hardware analysis, not
+benchmarks of the exact model version installed. Treat a *comfortable* result as
+a green light and a *tight* result as a reason to lower the context window,
+choose a smaller Whisper size or close other applications.
+
 ## Selecting a profile
 
 ### Dashboard
@@ -130,7 +225,10 @@ new sessions.
 | Compliance recording, no LLM allowed | `capture-only` |
 | Constrained CPU / instant feedback | `low-latency` |
 
-## Adding a profile
+## Adding a built-in profile
+
+Custom profiles created in the dashboard are the normal path for one-off
+setups. A profile that should ship with the project lives in Python:
 
 1. Create `services/core/src/ctra/profiles/<name>.py` exporting a `PROFILE`.
 2. Register it in `PROFILES` in `services/core/src/ctra/profiles/__init__.py`.
@@ -140,4 +238,4 @@ new sessions.
 5. Run `make test` and `make test-e2e`.
 
 Profile ids are persisted on sessions; treat renames as breaking changes and
-add a new id instead.
+add a new id instead. Built-in ids are also reserved against custom profiles.
