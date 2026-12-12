@@ -145,7 +145,7 @@ export function ProfilesPage() {
                 <div>
                   <dt>{t("profiles.context")}</dt>
                   <dd>
-                    {t("profiles.context", {
+                    {t("profiles.contextValue", {
                       count: profile.pipeline_config.context_utterances,
                     })}
                   </dd>
