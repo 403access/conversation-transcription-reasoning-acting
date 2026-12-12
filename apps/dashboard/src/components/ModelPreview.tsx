@@ -18,6 +18,7 @@ export type PreviewTarget =
 type Props = {
   target: PreviewTarget;
   asrModel: string;
+  language?: string | null;
   onClose: () => void;
 };
 
@@ -80,7 +81,15 @@ function EngineBadge({ engine, model }: { engine: string; model: string }) {
   );
 }
 
-function ChatPreview({ model, asrModel }: { model: string; asrModel: string }) {
+function ChatPreview({
+  model,
+  asrModel,
+  language,
+}: {
+  model: string;
+  asrModel: string;
+  language?: string | null;
+}) {
   const { t } = useI18n();
   const [capabilities, setCapabilities] = useState<ModelCapabilities | null>(null);
   const [messages, setMessages] = useState<UiMessage[]>([]);
@@ -149,7 +158,7 @@ function ChatPreview({ model, asrModel }: { model: string; asrModel: string }) {
           setError(t("models.preview.noAudio"));
           return;
         }
-        const result = await api.transcribeSample(asrModel, pcm);
+        const result = await api.transcribeSample(asrModel, pcm, language);
         setDraft((current) =>
           current ? `${current} ${result.text}` : result.text,
         );
@@ -365,7 +374,13 @@ function ChatPreview({ model, asrModel }: { model: string; asrModel: string }) {
   );
 }
 
-function TranscribePreview({ model }: { model: string }) {
+function TranscribePreview({
+  model,
+  language,
+}: {
+  model: string;
+  language?: string | null;
+}) {
   const { t } = useI18n();
   const recorder = useRecorder();
   const [busy, setBusy] = useState(false);
@@ -382,7 +397,7 @@ function TranscribePreview({ model }: { model: string }) {
           setError(t("models.preview.noAudio"));
           return;
         }
-        setResult(await api.transcribeSample(model, pcm));
+        setResult(await api.transcribeSample(model, pcm, language));
       } catch (err) {
         setError(err instanceof Error ? err.message : t("models.preview.error"));
       } finally {
@@ -524,7 +539,7 @@ function SpeakPreview({
   );
 }
 
-export function ModelPreview({ target, asrModel, onClose }: Props) {
+export function ModelPreview({ target, asrModel, language, onClose }: Props) {
   const { t } = useI18n();
 
   useEffect(() => {
@@ -567,9 +582,9 @@ export function ModelPreview({ target, asrModel, onClose }: Props) {
         </header>
         <div className="preview-body">
           {target.kind === "llm" ? (
-            <ChatPreview model={target.model} asrModel={asrModel} />
+            <ChatPreview model={target.model} asrModel={asrModel} language={language} />
           ) : target.kind === "asr" ? (
-            <TranscribePreview model={target.model} />
+            <TranscribePreview model={target.model} language={language} />
           ) : (
             <SpeakPreview voice={target.voice} language={target.language} />
           )}

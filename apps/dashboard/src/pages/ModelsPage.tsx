@@ -5,8 +5,9 @@ import { Dropdown, type DropdownOption } from "../components/Dropdown";
 import { Icon } from "../components/Icon";
 import { ModelPreview, type PreviewTarget } from "../components/ModelPreview";
 import { api } from "../lib/api";
-import { formatBytes, languageFlag } from "../lib/format";
+import { formatBytes, languageFlag, languageName } from "../lib/format";
 import { useI18n } from "../lib/i18n";
+import { getExpectedLanguage, storeExpectedLanguage } from "../lib/preferences";
 import type { ModelsResponse, VoiceInfo } from "../lib/protocol";
 import { voiceKind, voiceKindEmoji, type VoiceKind } from "../lib/voices";
 
@@ -147,6 +148,9 @@ export function ModelsPage() {
   const [ttsSort, setTtsSort] = useState<SortMode>("name");
   const [ttsFilter, setTtsFilter] = useState("all");
   const [ttsGroup, setTtsGroup] = useState<GroupMode>("language");
+  const [expectedLanguage, setExpectedLanguage] = useState<string | null>(
+    () => getExpectedLanguage(lang),
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -163,6 +167,10 @@ export function ModelsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    setExpectedLanguage(getExpectedLanguage(lang));
+  }, [lang]);
 
   const startPull = async (rawModel: string) => {
     const model = rawModel.trim();
@@ -217,6 +225,18 @@ export function ModelsPage() {
     { value: "name-desc", label: t("models.sort.nameDesc"), icon: "sortDesc" },
     { value: "active", label: t("models.sort.active"), icon: "bolt" },
   ];
+  const expectedLanguageOptions: DropdownOption[] = (
+    models?.asr_languages?.length ? models.asr_languages : [null]
+  ).map((code) =>
+    code
+      ? { value: code, label: languageName(code, lang), icon: "globe" }
+      : { value: "auto", label: t("common.auto"), icon: "layers" },
+  );
+  const changeExpectedLanguage = (value: string) => {
+    const next = value === "auto" ? null : value;
+    setExpectedLanguage(next);
+    storeExpectedLanguage(next);
+  };
   const voiceSortOptions: DropdownOption[] = [
     { value: "name", label: t("models.sort.name"), icon: "sortAsc" },
     { value: "name-desc", label: t("models.sort.nameDesc"), icon: "sortDesc" },
@@ -481,6 +501,21 @@ export function ModelsPage() {
                 <EngineBadge label={t("common.stt")} engine={models.asr} />
               </header>
               <div className="panel-body">
+                <div className="model-preference">
+                  <Dropdown
+                    label={t("models.expectedLanguage")}
+                    menuTitle={t("models.expectedLanguage")}
+                    prefix={t("models.expectedLanguage")}
+                    value={expectedLanguage ?? "auto"}
+                    options={expectedLanguageOptions}
+                    onChange={changeExpectedLanguage}
+                    triggerIcon="globe"
+                    searchable={expectedLanguageOptions.length > 10}
+                  />
+                  <p className="model-preference-hint">
+                    {t("models.expectedLanguageHint")}
+                  </p>
+                </div>
                 <ModelToolbar
                   query={sttQuery}
                   onQuery={setSttQuery}
@@ -854,6 +889,7 @@ export function ModelsPage() {
         <ModelPreview
           target={preview}
           asrModel={previewAsrModel}
+          language={expectedLanguage}
           onClose={() => setPreview(null)}
         />
       ) : null}

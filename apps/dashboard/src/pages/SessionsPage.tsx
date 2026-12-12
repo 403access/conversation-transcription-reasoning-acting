@@ -5,6 +5,7 @@ import { Icon } from "../components/Icon";
 import { api } from "../lib/api";
 import { relativeTime } from "../lib/format";
 import { useI18n } from "../lib/i18n";
+import { getExpectedLanguage } from "../lib/preferences";
 import type { Engines, Session } from "../lib/protocol";
 
 export function SessionsPage() {
@@ -42,7 +43,7 @@ export function SessionsPage() {
       });
       const session = await api.createSession({
         title: t("session.defaultTitle", { date }),
-        settings: { asr_language: lang },
+        settings: { asr_language: getExpectedLanguage(lang) },
       });
       navigate(`/sessions/${session.id}`);
     } catch (err) {
