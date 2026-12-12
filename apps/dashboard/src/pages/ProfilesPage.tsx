@@ -43,7 +43,14 @@ const EMPTY_FORM: FormState = {
 };
 
 const ASR_CHOICES = ["tiny", "base", "small", "medium", "large-v3", "tiny.en", "base.en"];
-const LLM_CHOICES = ["llama3.2:3b", "gemma3:4b", "qwen2.5:7b", "gemma3:12b", "phi4-mini"];
+const LLM_CHOICES = [
+  "llama3.2:3b",
+  "gemma3:4b",
+  "gemma4:e4b-it-qat",
+  "qwen2.5:7b",
+  "gemma3:12b",
+  "phi4-mini",
+];
 const LANGUAGE_CHOICES: (string | null)[] = [null, "en", "de", "fr", "es", "it", "nl", "pl"];
 
 function slug(value: string): string {

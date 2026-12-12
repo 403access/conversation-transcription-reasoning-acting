@@ -20,6 +20,7 @@ def test_models(client: TestClient) -> None:
     assert "tiny.en" in body["asr_models"]
     assert "gemma3:4b" in body["llm_suggestions"]
     assert "gemma3:12b" in body["llm_suggestions"]
+    assert "gemma4:e4b-it-qat" in body["llm_suggestions"]
     assert body["llm"]["mock"] is True
 
 

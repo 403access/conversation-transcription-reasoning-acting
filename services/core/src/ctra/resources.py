@@ -92,6 +92,10 @@ LLM_FOOTPRINTS: dict[str, LlmFootprint] = {
     "qwen2.5:7b": _llm(7.6, 4.7, 4.9, 0.26),
     "gemma3:12b": _llm(12.2, 8.1, 8.5, 0.44),
     "phi4-mini": _llm(3.8, 2.5, 2.6, 0.14),
+    # Gemma 4 E4B (4.5B effective, 7.5B with embeddings, 128K context).
+    # The plain ``gemma4:e4b`` tag is an nvfp4 build; this QAT Q4 build runs
+    # on Apple Metal.
+    "gemma4:e4b-it-qat": _llm(7.5, 6.1, 5.4, 0.18),
     "mistral:7b": _llm(7.2, 4.4, 4.6, 0.25),
 }
 

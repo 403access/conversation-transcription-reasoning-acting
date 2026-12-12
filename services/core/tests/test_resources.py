@@ -109,6 +109,15 @@ def test_context_growth_increases_memory() -> None:
     assert large["ram"]["required"] - small["ram"]["required"] > 1 * 1024**3
 
 
+def test_gemma4_e4b_uses_its_measured_footprint() -> None:
+    footprint = llm_footprint("gemma4:e4b-it-qat")
+    # E4B is 4.5B effective (7.5B with embeddings), so it needs more disk than
+    # the 4B gemma3 checkpoint but still fits a 24 GB machine.
+    assert footprint.params_b == 7.5
+    assert footprint.disk_bytes >= 6 * 1024**3
+    assert footprint.disk_bytes > llm_footprint("gemma3:4b").disk_bytes
+
+
 def test_unknown_models_get_a_conservative_estimate() -> None:
     footprint = llm_footprint("some-9b:q4")
     assert footprint.params_b == 9
