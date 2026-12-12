@@ -173,91 +173,92 @@ export function SessionPage() {
             <code>{sessionId}</code>
           </div>
         </div>
-        <div className="session-actions">
-          <button
-            type="button"
-            className={`button ${micActive ? "danger" : "primary"}`}
-            onClick={() => void toggleMic()}
-            disabled={micBusy || state.connection !== "open"}
-            aria-pressed={micActive}
-          >
-            <Icon name={micActive ? "stop" : "mic"} />
-            {micBusy
-              ? t("common.starting")
-              : micActive
-                ? t("common.stopListening")
-                : t("common.startListening")}
-          </button>
-          <button
-            type="button"
-            className="button ghost"
-            onClick={() => reason()}
-            disabled={
-              !state.utterances.length ||
-              state.connection !== "open" ||
-              state.session?.settings.reasoning_enabled === false
-            }
-          >
-            <Icon name="sparkles" />
-            {t("common.reasonNow")}
-          </button>
-          <button
-            type="button"
-            className={`button ghost voice-toggle ${voiceOn ? "is-on" : ""}`.trim()}
-            onClick={toggleVoice}
-            disabled={!state.session || state.connection !== "open"}
-            aria-pressed={voiceOn}
-            title={voiceOn ? t("common.voiceOn") : t("common.voiceOff")}
-            data-testid="voice-toggle"
-          >
-            <Icon name={voiceOn ? "volume" : "volumeOff"} />
-            {voiceOn ? t("common.voiceOn") : t("common.voiceOff")}
-          </button>
-          <a className="button ghost" href={api.exportUrl(sessionId)} download>
-            <Icon name="download" />
-            {t("common.export")}
-          </a>
+        <div className="session-controls">
+          <div className="session-tabs" role="tablist" aria-label={t("session.tabs.label")}>
+            <button
+              type="button"
+              role="tab"
+              id="session-tab-live"
+              className={`session-tab ${tab === "live" ? "is-active" : ""}`.trim()}
+              aria-selected={tab === "live"}
+              aria-controls="session-panel-live"
+              onClick={() => setTab("live")}
+            >
+              <Icon name="wave" size={15} />
+              {t("session.tabs.live")}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="session-tab-recording"
+              className={`session-tab ${tab === "recording" ? "is-active" : ""}`.trim()}
+              aria-selected={tab === "recording"}
+              aria-controls="session-panel-recording"
+              onClick={() => setTab("recording")}
+            >
+              <Icon name="wave" size={15} />
+              {t("session.tabs.recording")}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="session-tab-settings"
+              className={`session-tab ${tab === "settings" ? "is-active" : ""}`.trim()}
+              aria-selected={tab === "settings"}
+              aria-controls="session-panel-settings"
+              onClick={() => setTab("settings")}
+            >
+              <Icon name="settings" size={15} />
+              {t("session.tabs.settings")}
+            </button>
+          </div>
+          <div className="session-actions">
+            <button
+              type="button"
+              className={`button ${micActive ? "danger" : "primary"}`}
+              onClick={() => void toggleMic()}
+              disabled={micBusy || state.connection !== "open"}
+              aria-pressed={micActive}
+            >
+              <Icon name={micActive ? "stop" : "mic"} />
+              {micBusy
+                ? t("common.starting")
+                : micActive
+                  ? t("common.stopListening")
+                  : t("common.startListening")}
+            </button>
+            <button
+              type="button"
+              className="button ghost"
+              onClick={() => reason()}
+              disabled={
+                !state.utterances.length ||
+                state.connection !== "open" ||
+                state.session?.settings.reasoning_enabled === false
+              }
+            >
+              <Icon name="sparkles" />
+              {t("common.reasonNow")}
+            </button>
+            <button
+              type="button"
+              className={`button ghost voice-toggle ${voiceOn ? "is-on" : ""}`.trim()}
+              onClick={toggleVoice}
+              disabled={!state.session || state.connection !== "open"}
+              aria-pressed={voiceOn}
+              title={voiceOn ? t("common.voiceOn") : t("common.voiceOff")}
+              data-testid="voice-toggle"
+            >
+              <Icon name={voiceOn ? "volume" : "volumeOff"} />
+              {voiceOn ? t("common.voiceOn") : t("common.voiceOff")}
+            </button>
+            <a className="button ghost" href={api.exportUrl(sessionId)} download>
+              <Icon name="download" />
+              {t("common.export")}
+            </a>
+          </div>
         </div>
       </header>
-
-      <div className="session-tabs" role="tablist" aria-label={t("session.tabs.label")}>
-        <button
-          type="button"
-          role="tab"
-          id="session-tab-live"
-          className={`session-tab ${tab === "live" ? "is-active" : ""}`.trim()}
-          aria-selected={tab === "live"}
-          aria-controls="session-panel-live"
-          onClick={() => setTab("live")}
-        >
-          <Icon name="wave" size={15} />
-          {t("session.tabs.live")}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="session-tab-recording"
-          className={`session-tab ${tab === "recording" ? "is-active" : ""}`.trim()}
-          aria-selected={tab === "recording"}
-          aria-controls="session-panel-recording"
-          onClick={() => setTab("recording")}
-        >
-          <Icon name="wave" size={15} />
-          {t("session.tabs.recording")}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="session-tab-settings"
-          className={`session-tab ${tab === "settings" ? "is-active" : ""}`.trim()}
-          aria-selected={tab === "settings"}
-          aria-controls="session-panel-settings"
-          onClick={() => setTab("settings")}
-        >
-          <Icon name="settings" size={15} />
-          {t("session.tabs.settings")}
-        </button>
-      </div>
 
       <div className={`meter ${micActive ? "meter-live" : ""}`} aria-hidden="true">
         {Array.from({ length: levelBars }).map((_, index) => {
