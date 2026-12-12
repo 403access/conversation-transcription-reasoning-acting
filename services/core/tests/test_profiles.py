@@ -53,3 +53,64 @@ def test_profile_reports_missing_model_and_engines() -> None:
     available, missing = profile_availability(profile, mock_engines())
     assert available is False
     assert any("faster-whisper" in item for item in missing)
+
+
+def test_all_profiles_are_registered_and_localized() -> None:
+    from ctra.profiles import PROFILES
+
+    ids = [profile.id for profile in PROFILES]
+    assert ids == [
+        "balanced",
+        "low-latency",
+        "german-office",
+        "quality-review",
+        "digest",
+        "capture-only",
+        "offline-demo",
+    ]
+    assert len(set(ids)) == len(ids)
+    for profile in PROFILES:
+        assert profile.name and profile.name_de
+        assert profile.tagline and profile.tagline_de
+        assert profile.description and profile.description_de
+
+
+def test_german_office_pins_language_and_small_model() -> None:
+    profile = get_profile("german-office")
+    assert profile is not None
+    assert profile.asr_language == "de"
+    assert profile.asr_model == "small"
+
+
+def test_offline_demo_needs_no_engines() -> None:
+    profile = get_profile("offline-demo")
+    assert profile is not None
+    available, missing = profile_availability(profile, mock_engines())
+    assert available is True
+    assert missing == []
+    assert profile.asr_engine == "mock"
+    assert profile.llm_engine == "mock"
+
+
+def test_capture_only_does_not_require_an_llm() -> None:
+    profile = get_profile("capture-only")
+    assert profile is not None
+    engines = EngineStatus(
+        asr_engine="faster-whisper",
+        asr_model="base",
+        llm_engine="mock",
+        llm_model="mock-reasoner-1",
+        ollama_models=[],
+    )
+    available, missing = profile_availability(profile, engines)
+    assert available is True
+    assert missing == []
+    assert profile.reasoning_enabled is False
+
+
+def test_digest_reasons_every_fourth_utterance() -> None:
+    profile = get_profile("digest")
+    assert profile is not None
+    assert profile.pipeline == "digest"
+    assert profile.auto_reason is True
+    assert profile.reason_every == 4
