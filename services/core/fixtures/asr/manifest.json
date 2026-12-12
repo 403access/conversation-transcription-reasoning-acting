@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "note": "TRA-3 accuracy fixtures. Each scene comes from a US public-domain film whose YouTube upload carries an uploader-written English subtitle track. The subtitles are the reference transcript; keep windows inside dialogue so no music-only caption text leaks into WER.",
+  "fixtures": [
+    {
+      "id": "clean-interrogation",
+      "profile": "clean",
+      "language": "en",
+      "start": 1047.31,
+      "end": 1091.01,
+      "audio": "clean-interrogation.wav",
+      "reference": "clean-interrogation.txt",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=WGyEelzJaMs",
+        "title": "Kansas City Confidential (1952)",
+        "year": 1952,
+        "license": "public domain (US), copyright not renewed",
+        "captions": "uploader-provided English"
+      },
+      "notes": "Interrogation room, overlapping male voices, no music bed. Studio-era optical soundtrack with limited bandwidth."
+    },
+    {
+      "id": "accented-kindler",
+      "profile": "accented",
+      "language": "en",
+      "start": 4908.23,
+      "end": 4952.72,
+      "audio": "accented-kindler.wav",
+      "reference": "accented-kindler.txt",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=Q-iglYhLl-8",
+        "title": "The Stranger (1946)",
+        "year": 1946,
+        "license": "public domain (US), copyright not renewed",
+        "captions": "uploader-provided English"
+      },
+      "notes": "Orson Welles as Franz Kindler speaks German-accented English against an American scene partner."
+    },
+    {
+      "id": "noisy-interview",
+      "profile": "noisy",
+      "language": "en",
+      "start": 2895.85,
+      "end": 2940.23,
+      "audio": "noisy-interview.wav",
+      "reference": "noisy-interview.txt",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=BhbPMf7Jz10",
+        "title": "D.O.A. (1950)",
+        "year": 1950,
+        "license": "public domain (US), copyright not renewed",
+        "captions": "uploader-provided English"
+      },
+      "notes": "Fast overlapping dialogue with a continuous score underneath, the hardest of the three for a segment-level model."
+    }
+  ]
+}
