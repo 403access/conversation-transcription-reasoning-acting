@@ -18,6 +18,7 @@ export type IconName =
   | "alert"
   | "wave"
   | "flow"
+  | "range"
   | "close";
 
 const paths: Record<IconName, ReactNode> = {
@@ -110,6 +111,13 @@ const paths: Record<IconName, ReactNode> = {
       <circle cx="18" cy="12" r="2" />
       <circle cx="6" cy="18" r="2" />
       <path d="M7.8 7.1L16.2 11M7.8 16.9L16.2 13" />
+    </>
+  ),
+  range: (
+    <>
+      <path d="M8 3H4v18h4" />
+      <path d="M16 3h4v18h-4" />
+      <path d="M9 12h6" />
     </>
   ),
   close: <path d="M6 6l12 12M18 6L6 18" />,

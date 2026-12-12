@@ -8,11 +8,15 @@ export function TranscriptPanel({
   speaking,
   micActive,
   connection,
+  range,
+  totalCount,
 }: {
   utterances: Utterance[];
   speaking: boolean;
   micActive: boolean;
   connection: string;
+  range?: { start: number; end: number } | null;
+  totalCount?: number;
 }) {
   const { t } = useI18n();
   const endRef = useRef<HTMLDivElement>(null);
@@ -26,33 +30,54 @@ export function TranscriptPanel({
       <header className="panel-head">
         <div>
           <h2>{t("transcript.title")}</h2>
-          <p>{t("transcript.subtitle", { count: utterances.length })}</p>
+          <p>
+            {range
+              ? t("transcript.filteredSubtitle", {
+                  count: utterances.length,
+                  total: totalCount ?? utterances.length,
+                })
+              : t("transcript.subtitle", { count: utterances.length })}
+          </p>
         </div>
-        <span
-          className={`vad ${
-            speaking ? "vad-speaking" : micActive ? "vad-listening" : "vad-idle"
-          }`}
-        >
-          <span className="vad-bar" />
-          {speaking ? t("common.speech") : micActive ? t("common.listening") : t("common.micOff")}
-        </span>
+        <div className="transcript-tags">
+          {range ? (
+            <span className="badge badge-accent" data-testid="transcript-range-badge">
+              {formatClock(range.start)}–{formatClock(range.end)}
+            </span>
+          ) : null}
+          <span
+            className={`vad ${
+              speaking ? "vad-speaking" : micActive ? "vad-listening" : "vad-idle"
+            }`}
+          >
+            <span className="vad-bar" />
+            {speaking ? t("common.speech") : micActive ? t("common.listening") : t("common.micOff")}
+          </span>
+        </div>
       </header>
 
       <div className="panel-body transcript-body">
         {utterances.length === 0 ? (
-          <div className="empty">
-            <div className="empty-orbit" aria-hidden="true">
-              <span />
-              <span />
-              <span />
+          range ? (
+            <div className="empty compact" data-testid="transcript-range-empty">
+              <h3>{t("transcript.rangeEmpty.title")}</h3>
+              <p>{t("transcript.rangeEmpty.body")}</p>
             </div>
-            <h3>{t("transcript.empty.title")}</h3>
-            <p>
-              {connection === "open"
-                ? t("transcript.empty.bodyOpen")
-                : t("transcript.empty.bodyClosed")}
-            </p>
-          </div>
+          ) : (
+            <div className="empty">
+              <div className="empty-orbit" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </div>
+              <h3>{t("transcript.empty.title")}</h3>
+              <p>
+                {connection === "open"
+                  ? t("transcript.empty.bodyOpen")
+                  : t("transcript.empty.bodyClosed")}
+              </p>
+            </div>
+          )
         ) : (
           <ol className="transcript-list">
             {utterances.map((utterance) => (

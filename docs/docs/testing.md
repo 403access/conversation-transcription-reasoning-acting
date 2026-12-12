@@ -62,9 +62,25 @@ What happens:
 6. A second spec verifies settings persistence through the REST API.
 7. A German spec switches the UI to German, uses `asr_language: de`, and asserts
    German mock transcription, reasoning and action payloads.
+8. `time-range.spec.ts` drives the session range sliders from the keyboard,
+   checks the filtered transcript badge and empty state, then resets the range.
 
 The fake device loops the WAV, so the segmenter produces a new utterance every
 few seconds without a human in the loop.
+
+### Visual captures
+
+With a core and dashboard already running, and at least one session containing
+utterances, capture the time-range states:
+
+```bash
+npm run capture:time-range --workspace @ctra/e2e -- \
+  --url http://127.0.0.1:4180
+```
+
+The script resolves the newest session with audio (or `--session <id>`),
+drags both borders, and writes full, trimmed and mobile screenshots to
+`e2e/test-results/time-range/`.
 
 ## CI
 
@@ -93,4 +109,6 @@ same commit and deploys them together to GitHub Pages.
 - [ ] Settings survive a page reload.
 - [ ] Export contains transcript, reasoning, actions and artifacts.
 - [ ] Mock banner appears only when an engine is actually mocked.
+- [ ] Both range borders drag, the window shifts, keyboard arrows nudge, and the
+      transcript follows the selection.
 - [ ] Layout holds at 360 px, 768 px and 1440 px widths.

@@ -6,6 +6,7 @@
   "scripts": {
     "test": "python3 scripts/make_fixture.py && playwright test",
     "test:headed": "python3 scripts/make_fixture.py && playwright test --headed",
+    "capture:time-range": "node scripts/capture_time_range.mjs",
     "report": "playwright show-report"
   },
   "devDependencies": {
