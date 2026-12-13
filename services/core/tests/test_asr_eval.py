@@ -176,6 +176,31 @@ def test_summarise_weights_wer_by_reference_words() -> None:
     assert summary[0]["mean_realtime_factor"] == pytest.approx(1.5)
 
 
+def test_summarise_pools_utterance_latencies() -> None:
+    def row(p95: float, latencies: list[float]) -> dict[str, object]:
+        return {
+            "model": "small",
+            "engine": "faster-whisper",
+            "wer": 0.1,
+            "reference_words": 100,
+            "p95_ms": p95,
+            "latencies_ms": latencies,
+            "realtime_factor": 2.0,
+            "error": None,
+        }
+
+    summary = summarise(
+        [
+            row(9000.0, [100.0] * 19 + [9000.0]),
+            row(200.0, [200.0] * 20),
+        ],
+        ["small"],
+    )
+
+    # The single slow utterance is the 40th of 41 values, so it stays out of p95.
+    assert summary[0]["p95_ms"] == pytest.approx(200.0)
+
+
 def test_format_table_and_budgets() -> None:
     summary = [
         {

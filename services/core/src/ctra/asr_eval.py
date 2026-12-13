@@ -27,7 +27,7 @@ from typing import Any
 
 import numpy as np
 
-from ctra.benchmark import benchmark_transcriber, run_benchmark, words
+from ctra.benchmark import benchmark_transcriber, percentile, run_benchmark, words
 from ctra.engines import EngineStatus
 from ctra.recordings import BYTES_PER_SAMPLE, CHANNELS, SAMPLE_RATE
 
@@ -300,6 +300,7 @@ async def iter_evaluate(
                 raw = Path(scratch) / "fixture.pcm"
                 raw.write_bytes(pcm)
                 benchmark: dict[str, Any] | None = None
+                latencies: dict[str, list[float]] = {model: [] for model in models}
                 async for event in run_benchmark(
                     raw,
                     models=models,
@@ -316,7 +317,9 @@ async def iter_evaluate(
                     max_utterance_ms=max_utterance_ms,
                     transcribers=transcribers,
                 ):
-                    if event["type"] == "done":
+                    if event["type"] == "progress":
+                        latencies[event["model"]].append(float(event["latency_ms"]))
+                    elif event["type"] == "done":
                         benchmark = event["benchmark"]
             if benchmark is None:
                 raise FixtureError(f"benchmark for '{fixture.id}' produced no result")
@@ -338,6 +341,7 @@ async def iter_evaluate(
                     "transcript": result["transcript"],
                     "reference": reference,
                     "error": result["error"],
+                    "latencies_ms": latencies.get(result["model"], []),
                 }
                 for result in benchmark["results"]
             ]
@@ -446,7 +450,12 @@ def summarise(rows: Sequence[dict[str, Any]], models: Sequence[str]) -> list[dic
             if row["wer"] is not None and total:
                 errors += float(row["wer"]) * total
                 reference_words += total
-            latencies.append(float(row["p95_ms"]))
+            # Pool every utterance so one slow clip cannot set the p95 alone.
+            row_latencies = row.get("latencies_ms")
+            if row_latencies:
+                latencies.extend(float(value) for value in row_latencies)
+            else:
+                latencies.append(float(row["p95_ms"]))
             if row["realtime_factor"]:
                 rtf.append(float(row["realtime_factor"]))
         summary.append(
@@ -455,7 +464,7 @@ def summarise(rows: Sequence[dict[str, Any]], models: Sequence[str]) -> list[dic
                 "engine": selected[0]["engine"],
                 "fixtures": len(selected),
                 "wer": round(errors / reference_words, 4) if reference_words else None,
-                "p95_ms": round(max(latencies), 1) if latencies else 0.0,
+                "p95_ms": round(percentile(latencies, 95), 1) if latencies else 0.0,
                 "mean_realtime_factor": (round(sum(rtf) / len(rtf), 2) if rtf else None),
                 "failures": sum(1 for row in selected if row["error"]),
             }
