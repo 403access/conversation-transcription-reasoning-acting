@@ -34,6 +34,7 @@ from ctra.recordings import AudioRecorder, recording_info, recording_path
 from ctra.schemas import SessionSettings
 from ctra.store import Store, new_id
 from ctra.tts.base import SpeechSynthesizer, Voice
+from ctra.words import word_timings
 
 log = logging.getLogger(__name__)
 
@@ -686,6 +687,12 @@ class SessionRuntime:
                     segment.end_ms,
                     result.language,
                     latency_ms=elapsed_ms,
+                    words=word_timings(
+                        text,
+                        result.words,
+                        segment.start_ms,
+                        segment.end_ms,
+                    ),
                 )
             except sqlite3.IntegrityError:
                 log.info(

@@ -25,6 +25,7 @@ MIME = "audio/wav"
 PEAKS_DEFAULT = 800
 PEAKS_MIN = 32
 PEAKS_MAX = 2_048
+CLIP_MAX_MS = 15_000
 _INT16_SCALE = 32_768.0
 
 _RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
@@ -49,6 +50,26 @@ def duration_ms(size_bytes: int) -> int:
     if size_bytes <= 0:
         return 0
     return round(size_bytes / (SAMPLE_RATE * BYTES_PER_SAMPLE) * 1000)
+
+
+def pcm_byte_offset(ms: int) -> int:
+    """Convert a timeline position into a sample-aligned PCM byte offset."""
+    samples = max(0, round(ms * SAMPLE_RATE / 1000))
+    return samples * BYTES_PER_SAMPLE
+
+
+def read_pcm_range(path: Path, start_byte: int, end_byte: int) -> bytes:
+    """Read a clamped, sample-aligned PCM slice from a recording."""
+    available = recording_size(path)
+    start = max(0, start_byte)
+    start -= start % BYTES_PER_SAMPLE
+    end = min(available, max(start, end_byte))
+    end -= end % BYTES_PER_SAMPLE
+    if end <= start:
+        return b""
+    with path.open("rb") as handle:
+        handle.seek(start)
+        return handle.read(end - start)
 
 
 def recording_info(

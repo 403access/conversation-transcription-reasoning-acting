@@ -14,6 +14,7 @@ import { api } from "../lib/api";
 import { MicStream } from "../lib/audio";
 import { useI18n } from "../lib/i18n";
 import { useSession } from "../lib/useSession";
+import { useWordPlayback } from "../lib/useWordPlayback";
 
 const MIN_RANGE_MS = 1000;
 
@@ -36,6 +37,7 @@ export function SessionPage() {
     speak,
     stopSpeech,
   } = useSession(sessionId);
+  const wordPlayback = useWordPlayback(sessionId);
   const micRef = useRef(new MicStream());
   const [micActive, setMicActive] = useState(false);
   const [micBusy, setMicBusy] = useState(false);
@@ -404,6 +406,9 @@ export function SessionPage() {
                 speaking={state.speaking}
                 micActive={micActive}
                 connection={state.connection}
+                onPlayWord={wordPlayback.play}
+                playingWord={wordPlayback.playing}
+                playbackError={wordPlayback.error}
               />
             </div>
             <div className="session-col">

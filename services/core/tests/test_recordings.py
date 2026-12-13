@@ -7,7 +7,12 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from ctra.benchmark import word_error_rate
-from ctra.recordings import HEADER_SIZE, recording_path
+from ctra.recordings import (
+    HEADER_SIZE,
+    pcm_byte_offset,
+    read_pcm_range,
+    recording_path,
+)
 from tests.audio import pcm_silence, pcm_tone
 
 
@@ -62,6 +67,61 @@ def test_recorded_audio_is_written_and_served_as_wav(client: TestClient) -> None
 
     assert client.delete(f"/api/sessions/{session['id']}").status_code == 204
     assert not path.exists()
+
+
+def test_audio_clip_serves_a_word_sized_wav(client: TestClient) -> None:
+    session = client.post("/api/sessions", json={"title": "clips"}).json()
+    utterance = stream_one_utterance(client, session["id"])
+
+    assert utterance["words"]
+    word = utterance["words"][0]
+    assert word["start_ms"] >= utterance["start_ms"]
+    assert word["end_ms"] <= utterance["end_ms"]
+
+    response = client.get(
+        f"/api/sessions/{session['id']}/audio/clip",
+        params={"start_ms": word["start_ms"], "end_ms": word["end_ms"]},
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("audio/wav")
+    assert response.headers["cache-control"] == "no-store"
+    assert response.content.startswith(b"RIFF")
+    expected = pcm_byte_offset(word["end_ms"]) - pcm_byte_offset(word["start_ms"])
+    assert len(response.content) == HEADER_SIZE + expected
+
+    assert (
+        client.get(
+            f"/api/sessions/{session['id']}/audio/clip",
+            params={"start_ms": 100, "end_ms": 100},
+        ).status_code
+        == 400
+    )
+    assert (
+        client.get(
+            f"/api/sessions/{session['id']}/audio/clip",
+            params={"start_ms": 0, "end_ms": 20_000},
+        ).status_code
+        == 400
+    )
+    assert (
+        client.get(
+            f"/api/sessions/{session['id']}/audio/clip",
+            params={"start_ms": 60_000, "end_ms": 60_100},
+        ).status_code
+        == 400
+    )
+
+
+def test_pcm_range_helpers(tmp_path: Path) -> None:
+    path = tmp_path / "clip.pcm"
+    path.write_bytes(pcm_tone(20))
+
+    assert pcm_byte_offset(0) == 0
+    assert pcm_byte_offset(1) == 32
+    assert pcm_byte_offset(-10) == 0
+    assert read_pcm_range(path, 0, 64) == pcm_tone(20)[:64]
+    assert read_pcm_range(path, 0, 10_000) == pcm_tone(20)
+    assert read_pcm_range(path, 10_000, 20_000) == b""
 
 
 def test_recorded_audio_waveform_peaks(client: TestClient) -> None:
@@ -119,6 +179,13 @@ def test_audio_recording_can_be_disabled(client: TestClient) -> None:
     info = client.get(f"/api/sessions/{session['id']}/audio/info").json()
     assert info["available"] is False
     assert client.get(f"/api/sessions/{session['id']}/audio").status_code == 404
+    assert (
+        client.get(
+            f"/api/sessions/{session['id']}/audio/clip",
+            params={"start_ms": 0, "end_ms": 100},
+        ).status_code
+        == 404
+    )
 
 
 def test_benchmark_replays_recording_and_persists_results(client: TestClient) -> None:

@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS utterances (
   end_ms INTEGER NOT NULL,
   language TEXT,
   speaker TEXT,
+  words TEXT,
   latency_ms INTEGER NOT NULL,
   created_at TEXT NOT NULL
 );
@@ -93,6 +94,7 @@ JSON_COLUMNS = {
     "result": "result",
     "models": "models",
     "results": "results",
+    "words": "words",
 }
 
 
@@ -133,6 +135,8 @@ class Store:
         }
         if "speaker" not in utterance_columns:
             self._conn.execute("ALTER TABLE utterances ADD COLUMN speaker TEXT")
+        if "words" not in utterance_columns:
+            self._conn.execute("ALTER TABLE utterances ADD COLUMN words TEXT")
 
         reasoning_columns = {
             row["name"] for row in self._conn.execute("PRAGMA table_info(reasoning)").fetchall()
@@ -233,6 +237,7 @@ class Store:
         latency_ms: int,
         *,
         speaker: str | None = None,
+        words: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         row = {
             "id": new_id("u_"),
@@ -242,13 +247,15 @@ class Store:
             "end_ms": end_ms,
             "language": language,
             "speaker": speaker,
+            "words": words,
             "latency_ms": latency_ms,
             "created_at": utc_now(),
         }
         with self._lock:
             self._conn.execute(
                 "INSERT INTO utterances (id, session_id, text, start_ms, end_ms, language, "
-                "speaker, latency_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "speaker, words, latency_ms, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     row["id"],
                     session_id,
@@ -257,6 +264,7 @@ class Store:
                     end_ms,
                     language,
                     speaker,
+                    json.dumps(words) if words is not None else None,
                     latency_ms,
                     row["created_at"],
                 ),
@@ -278,7 +286,7 @@ class Store:
             params.append(limit)
         with self._lock:
             rows = self._conn.execute(query, params).fetchall()
-        return [dict(row) for row in rows]
+        return [_decode(row) for row in rows]
 
     # --- reasoning ----------------------------------------------------
     def add_reasoning(

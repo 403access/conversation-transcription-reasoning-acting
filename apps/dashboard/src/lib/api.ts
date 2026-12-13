@@ -293,6 +293,29 @@ export const api = {
     const suffix = params.toString() ? `?${params.toString()}` : "";
     return `${base}/api/sessions/${id}/audio${suffix}`;
   },
+  audioClipUrl: (id: string, startMs: number, endMs: number) => {
+    const params = new URLSearchParams({
+      start_ms: String(Math.max(0, Math.round(startMs))),
+      end_ms: String(Math.max(0, Math.round(endMs))),
+    });
+    return `${base}/api/sessions/${id}/audio/clip?${params.toString()}`;
+  },
+  fetchAudioClip: async (
+    id: string,
+    startMs: number,
+    endMs: number,
+    signal?: AbortSignal,
+  ): Promise<Blob> => {
+    const params = new URLSearchParams({
+      start_ms: String(Math.max(0, Math.round(startMs))),
+      end_ms: String(Math.max(0, Math.round(endMs))),
+    });
+    const response = await fetch(`${base}/api/sessions/${id}/audio/clip?${params}`, {
+      signal,
+    });
+    if (!response.ok) throw new Error(await readError(response));
+    return response.blob();
+  },
   audioInfo: (id: string) => request<AudioInfo>(`/api/sessions/${id}/audio/info`),
   audioPeaks: (id: string, buckets = 800, version?: number | string) => {
     const params = new URLSearchParams({ buckets: String(buckets) });

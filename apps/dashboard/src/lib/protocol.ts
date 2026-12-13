@@ -214,6 +214,12 @@ export type Session = {
   action_count?: number;
 };
 
+export type WordTiming = {
+  text: string;
+  start_ms: number;
+  end_ms: number;
+};
+
 export type Utterance = {
   id: string;
   session_id: string;
@@ -222,6 +228,7 @@ export type Utterance = {
   end_ms: number;
   language: string | null;
   speaker: string | null;
+  words?: WordTiming[] | null;
   latency_ms: number;
   created_at: string;
 };

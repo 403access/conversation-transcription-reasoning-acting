@@ -46,6 +46,47 @@
   color: #dbeae6;
 }
 
+.transcript-word {
+  appearance: none;
+  border: 0;
+  border-radius: 4px;
+  margin: -1px 0;
+  padding: 1px 2px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+  transition:
+    background 110ms ease,
+    color 110ms ease,
+    box-shadow 110ms ease;
+}
+
+.transcript-word:hover,
+.transcript-word:focus-visible {
+  background: rgba(92, 242, 182, 0.14);
+  color: #f2fffa;
+  outline: none;
+  box-shadow: 0 0 0 1px rgba(92, 242, 182, 0.35);
+}
+
+.transcript-word.is-playing {
+  background: #5cf2b6;
+  color: #04130d;
+  box-shadow: 0 0 14px rgba(92, 242, 182, 0.45);
+}
+
+.transcript-playback-error {
+  margin: 0 8px 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(255, 128, 128, 0.1);
+  color: #ffb4b4;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .transcript-speaker {
   display: inline-flex;
   align-items: center;

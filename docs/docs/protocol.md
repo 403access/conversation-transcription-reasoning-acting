@@ -307,6 +307,15 @@ The same `audio` object is included in `GET /api/sessions/{id}` and the
 `session.snapshot` WebSocket event. While a session is listening, the server
 also emits `audio.progress` about once per second as the recording grows.
 
+### `GET /api/sessions/{id}/audio/clip?start_ms=…&end_ms=…`
+
+Returns one short slice of the recording as a self-contained 16 kHz mono WAV.
+The dashboard uses it for word-by-word playback, cutting each clip from the
+current file so it also works while a live session is still appending audio.
+Ranges are clamped to the recorded bytes and may be at most 15 seconds. An
+empty or invalid range returns `400`; a session without recorded audio returns
+`404`. The response is never cached.
+
 ### `GET /api/sessions/{id}/audio/peaks`
 
 Returns a compact waveform overview of the recording. `buckets` controls the
@@ -455,7 +464,7 @@ Control messages:
 | `presence` | `clients` |
 | `audio.level` | `rms` (0–1), `speaking` (bool) |
 | `audio.progress` | `audio` metadata (`available`, `size_bytes`, `duration_ms`, …) |
-| `utterance.final` | `utterance` (text, start/end ms, language, optional speaker, ASR latency) |
+| `utterance.final` | `utterance` (text, start/end ms, language, optional speaker, word timings, ASR latency) |
 | `reasoning.start` | `id`, `trigger`, `engine`, `model` |
 | `reasoning.delta` | `id`, `text` chunk |
 | `reasoning.final` | `reasoning` record (latency, prompt/completion/total tokens), `pending_actions` |
@@ -484,6 +493,15 @@ Example utterance:
     "end_ms": 7180,
     "language": "en",
     "speaker": null,
+    "words": [
+      { "text": "Let's", "start_ms": 4210, "end_ms": 4430 },
+      { "text": "lock", "start_ms": 4440, "end_ms": 4680 },
+      { "text": "the", "start_ms": 4690, "end_ms": 4780 },
+      { "text": "vertical", "start_ms": 4790, "end_ms": 5200 },
+      { "text": "slice", "start_ms": 5210, "end_ms": 5490 },
+      { "text": "for", "start_ms": 5500, "end_ms": 5640 },
+      { "text": "Friday.", "start_ms": 5650, "end_ms": 7180 }
+    ],
     "latency_ms": 284,
     "created_at": "2026-12-12T17:04:22.118+00:00"
   }

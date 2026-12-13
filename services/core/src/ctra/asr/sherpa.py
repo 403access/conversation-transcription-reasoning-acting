@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from ctra.asr.base import Transcript, resample_linear
+from ctra.asr.base import Transcript, WordTiming, resample_linear
 from ctra.asr.catalog import (
     SHERPA_ENGINE,
     SHERPA_MODEL,
@@ -15,6 +15,68 @@ from ctra.asr.catalog import (
 )
 
 log = logging.getLogger(__name__)
+
+
+def _words_from_result(result: Any) -> tuple[WordTiming, ...]:
+    """Group Parakeet subword tokens into words with their token timings.
+
+    sherpa-onnx exposes per-token timestamps and durations, not word objects.
+    A word starts at a space-prefixed (or sentencepiece ``▁``) token; following
+    pieces and punctuation are appended. If the result has no usable timings we
+    return nothing and the runtime falls back to an even distribution.
+    """
+    tokens = list(getattr(result, "tokens", None) or ())
+    stamps = list(getattr(result, "timestamps", None) or ())
+    durations = list(getattr(result, "durations", None) or ())
+    if not tokens or len(stamps) != len(tokens):
+        return ()
+
+    words: list[WordTiming] = []
+    text = ""
+    word_start = 0.0
+    word_end = 0.0
+    for index, (raw, stamp) in enumerate(zip(tokens, stamps, strict=True)):
+        token = str(raw)
+        piece = token.lstrip(" ▁")
+        starts_word = token.startswith((" ", "▁")) and any(
+            char.isalnum() for char in piece
+        )
+        if starts_word and text:
+            words.append(
+                WordTiming(
+                    text=text,
+                    start_ms=round(word_start * 1000),
+                    end_ms=round(word_end * 1000),
+                )
+            )
+            text = ""
+
+        if not piece:
+            continue
+
+        start = float(stamp)
+        duration = float(durations[index]) if index < len(durations) else 0.0
+        if duration > 0:
+            end = start + duration
+        elif index + 1 < len(stamps):
+            end = float(stamps[index + 1])
+        else:
+            end = start + 0.2
+
+        if not text:
+            word_start = start
+        text += piece
+        word_end = end
+
+    if text:
+        words.append(
+            WordTiming(
+                text=text,
+                start_ms=round(word_start * 1000),
+                end_ms=round(word_end * 1000),
+            )
+        )
+    return tuple(words)
 
 
 class SherpaTranscriber:
@@ -85,16 +147,17 @@ class SherpaTranscriber:
         if sample_rate != self.sample_rate:
             audio = resample_linear(audio, sample_rate, self.sample_rate)
 
-        def run() -> str:
+        def run() -> tuple[str, tuple[WordTiming, ...]]:
             stream = recognizer.create_stream()
             stream.accept_waveform(self.sample_rate, audio)
             recognizer.decode_stream(stream)
-            return str(stream.result.text).strip()
+            result = stream.result
+            return str(result.text).strip(), _words_from_result(result)
 
-        text = await asyncio.to_thread(run)
+        text, words = await asyncio.to_thread(run)
         # Parakeet TDT v3 detects the language internally but does not expose it
         # on the stream result, so keep the session language as the best label.
-        return Transcript(text=text, language=language)
+        return Transcript(text=text, language=language, words=words)
 
     async def close(self) -> None:
         self._recognizer = None

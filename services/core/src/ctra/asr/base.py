@@ -7,9 +7,19 @@ import numpy as np
 
 
 @dataclass(slots=True)
+class WordTiming:
+    """One word and its span relative to the transcribed utterance."""
+
+    text: str
+    start_ms: int
+    end_ms: int
+
+
+@dataclass(slots=True)
 class Transcript:
     text: str
     language: str | None = None
+    words: tuple[WordTiming, ...] = ()
 
 
 class Transcriber(Protocol):

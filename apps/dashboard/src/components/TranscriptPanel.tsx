@@ -1,7 +1,9 @@
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { formatClock } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import type { Utterance } from "../lib/protocol";
+import type { PlayingWord } from "../lib/useWordPlayback";
+import { transcriptWords } from "../lib/words";
 
 const SPEAKER_PALETTE = ["#5cf2b6", "#67c7ff", "#ffd166", "#c7a6ff", "#ff9ecb", "#8ee6a8"];
 
@@ -29,6 +31,9 @@ export function TranscriptPanel({
   connection,
   range,
   totalCount,
+  onPlayWord,
+  playingWord,
+  playbackError,
 }: {
   utterances: Utterance[];
   speaking: boolean;
@@ -36,6 +41,9 @@ export function TranscriptPanel({
   connection: string;
   range?: { start: number; end: number } | null;
   totalCount?: number;
+  onPlayWord?: (utterance: Utterance, index: number) => void;
+  playingWord?: PlayingWord | null;
+  playbackError?: string | null;
 }) {
   const { t } = useI18n();
   const endRef = useRef<HTMLDivElement>(null);
@@ -76,6 +84,11 @@ export function TranscriptPanel({
       </header>
 
       <div className="panel-body transcript-body">
+        {playbackError ? (
+          <p className="transcript-playback-error" role="status">
+            {t("transcript.playbackError", { message: playbackError })}
+          </p>
+        ) : null}
         {utterances.length === 0 ? (
           range ? (
             <div className="empty compact" data-testid="transcript-range-empty">
@@ -103,7 +116,8 @@ export function TranscriptPanel({
               const audioMs = Math.max(0, utterance.end_ms - utterance.start_ms);
               const realtime =
                 utterance.latency_ms > 0 ? (audioMs / utterance.latency_ms).toFixed(1) : null;
-              const words = utterance.text.split(/\s+/).filter(Boolean).length;
+              const wordCount = utterance.text.split(/\s+/).filter(Boolean).length;
+              const wordTimings = transcriptWords(utterance);
               const speaker = utterance.speaker?.trim();
               return (
                 <li key={utterance.id} className="transcript-line" data-testid="transcript-item">
@@ -120,7 +134,36 @@ export function TranscriptPanel({
                         {speakerLabel(speaker)}
                       </span>
                     ) : null}
-                    <p>{utterance.text}</p>
+                    <p className="transcript-text">
+                      {wordTimings.map((word, index) => {
+                        const isPlaying =
+                          playingWord?.utteranceId === utterance.id &&
+                          playingWord.index === index;
+                        return (
+                          <Fragment key={`${utterance.id}-${index}`}>
+                            <button
+                              type="button"
+                              className={`transcript-word${isPlaying ? " is-playing" : ""}`.trim()}
+                              onClick={() => onPlayWord?.(utterance, index)}
+                              aria-label={t("transcript.playWord", {
+                                word: word.text,
+                                time: formatClock(word.start_ms),
+                              })}
+                              aria-pressed={isPlaying}
+                              title={t("transcript.playWord", {
+                                word: word.text,
+                                time: formatClock(word.start_ms),
+                              })}
+                              data-testid="transcript-word"
+                              data-start-ms={word.start_ms}
+                            >
+                              {word.text}
+                            </button>
+                            {index < wordTimings.length - 1 ? " " : null}
+                          </Fragment>
+                        );
+                      })}
+                    </p>
                     <div className="transcript-meta">
                       <span>
                         {t("transcript.audio", {
@@ -131,7 +174,7 @@ export function TranscriptPanel({
                       {realtime ? (
                         <span>{t("transcript.realtime", { factor: realtime })}</span>
                       ) : null}
-                      <span>{t("transcript.words", { count: words })}</span>
+                      <span>{t("transcript.words", { count: wordCount })}</span>
                       {utterance.language ? <span>{utterance.language}</span> : null}
                     </div>
                   </div>

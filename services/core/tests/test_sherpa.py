@@ -32,6 +32,9 @@ def test_sherpa_transcriber_uses_nemo_transducer(monkeypatch, tmp_path: Path) ->
     class FakeStream:
         class Result:
             text = " hello from parakeet "
+            tokens = [" hello", " from", " parakeet"]
+            timestamps = [0.1, 0.3, 0.5]
+            durations = [0.15, 0.15, 0.2]
 
         result = Result()
 
@@ -63,6 +66,11 @@ def test_sherpa_transcriber_uses_nemo_transducer(monkeypatch, tmp_path: Path) ->
 
     assert result.text == "hello from parakeet"
     assert result.language == "de"
+    assert [(word.text, word.start_ms, word.end_ms) for word in result.words] == [
+        ("hello", 100, 250),
+        ("from", 300, 450),
+        ("parakeet", 500, 700),
+    ]
     assert transcriber.engine == SHERPA_ENGINE
     assert transcriber.model == SHERPA_MODEL
     kwargs = calls["kwargs"]

@@ -78,6 +78,9 @@ What happens:
    checks the filtered transcript badge and empty state, then resets the range.
 10. Profile specs cover the gallery, API availability, an offline-demo session
     and capture-only sessions with reasoning disabled.
+11. `transcript-words.spec.ts` clicks a transcript word, asserts the matching
+    `/audio/clip` request, and verifies keyboard activation and the playing
+    state.
 
 The fake device loops the WAV, so the segmenter produces a new utterance every
 few seconds without a human in the loop. The e2e core is started with
@@ -127,6 +130,8 @@ same commit and deploys them together to GitHub Pages.
 - [ ] Mock banner appears only when an engine is actually mocked.
 - [ ] Voice on speaks the next reply; Voice off and Stop silence it.
 - [ ] Replaying an older reasoning entry still produces audio after a reload.
+- [ ] Clicking a transcript word plays only that word's slice of the recording,
+      including on utterances recorded before word timings existed.
 - [ ] A German session uses a German voice when one is installed.
 - [ ] A second viewer tab hears the same reply without owning a microphone.
 - [ ] Both range borders drag, the window shifts, keyboard arrows nudge, and the

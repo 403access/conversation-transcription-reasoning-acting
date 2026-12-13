@@ -39,7 +39,31 @@ def test_store_migrates_legacy_utterances_table(tmp_path: Path) -> None:
     )
 
     assert row["speaker"] == "speaker-a"
+    assert row["words"] is None
     assert store.list_utterances(session["id"])[0]["speaker"] == "speaker-a"
+    store.close()
+
+
+def test_store_round_trips_utterance_words(tmp_path: Path) -> None:
+    store = Store(tmp_path / "words.db")
+    session = store.create_session("Words", {})
+    words = [
+        {"text": "Hello", "start_ms": 100, "end_ms": 300},
+        {"text": "world.", "start_ms": 310, "end_ms": 520},
+    ]
+
+    row = store.add_utterance(
+        session["id"],
+        "Hello world.",
+        100,
+        520,
+        "en",
+        latency_ms=15,
+        words=words,
+    )
+
+    assert row["words"] == words
+    assert store.snapshot(session["id"])["utterances"][0]["words"] == words
     store.close()
 
 

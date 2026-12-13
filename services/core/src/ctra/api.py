@@ -55,6 +55,7 @@ from ctra.profiles import (
     profile_payload,
 )
 from ctra.recordings import (
+    CLIP_MAX_MS,
     HEADER_SIZE,
     MIME,
     PEAKS_DEFAULT,
@@ -64,6 +65,8 @@ from ctra.recordings import (
     duration_ms,
     iter_wav_bytes,
     parse_range,
+    pcm_byte_offset,
+    read_pcm_range,
     recording_info,
     recording_path,
     recording_size,
@@ -621,6 +624,46 @@ async def delete_session(request: Request, session_id: str) -> None:
 def session_audio_info(request: Request, session_id: str) -> dict[str, Any]:
     _get_session_or_404(request, session_id)
     return _audio_info(request, session_id)
+
+
+@router.get("/sessions/{session_id}/audio/clip")
+def session_audio_clip(
+    request: Request,
+    session_id: str,
+    start_ms: int = Query(ge=0),
+    end_ms: int = Query(gt=0),
+) -> Response:
+    """Serve one short recording slice, used for word-by-word playback.
+
+    The full recording is still being appended while a session is live, so a
+    clip is cut from the current file instead of relying on browser seeking.
+    """
+    _get_session_or_404(request, session_id)
+    if end_ms <= start_ms:
+        raise HTTPException(status_code=400, detail="end_ms must be greater than start_ms")
+    if end_ms - start_ms > CLIP_MAX_MS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"clip is longer than {CLIP_MAX_MS // 1000} seconds",
+        )
+
+    path = recording_path(request.app.state.settings.data_dir, session_id)
+    pcm_size = recording_size(path)
+    if pcm_size <= 0:
+        raise HTTPException(status_code=404, detail="No audio recorded for this session")
+
+    start_byte = pcm_byte_offset(start_ms)
+    if start_byte >= pcm_size:
+        raise HTTPException(status_code=400, detail="start_ms is outside the recording")
+    pcm = read_pcm_range(path, start_byte, pcm_byte_offset(end_ms))
+    if not pcm:
+        raise HTTPException(status_code=400, detail="No audio in the requested range")
+
+    return Response(
+        content=wav_header(len(pcm)) + pcm,
+        media_type=MIME,
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @router.get("/sessions/{session_id}/audio/peaks")

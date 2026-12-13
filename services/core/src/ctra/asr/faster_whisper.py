@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from ctra.asr.base import Transcript, resample_linear
+from ctra.asr.base import Transcript, WordTiming, resample_linear
 
 log = logging.getLogger(__name__)
 
@@ -59,19 +59,34 @@ class FasterWhisperTranscriber:
         if sample_rate != 16_000:
             audio = resample_linear(audio, sample_rate, 16_000)
 
-        def run() -> tuple[str, str | None]:
+        def run() -> tuple[str, str | None, tuple[WordTiming, ...]]:
             segments, info = model.transcribe(
                 audio,
                 beam_size=1,
                 language=language,
                 vad_filter=False,
                 condition_on_previous_text=False,
+                word_timestamps=True,
             )
-            text = " ".join(segment.text.strip() for segment in segments).strip()
-            return text, getattr(info, "language", None)
+            parts: list[str] = []
+            words: list[WordTiming] = []
+            for segment in segments:
+                parts.append(segment.text.strip())
+                for word in getattr(segment, "words", None) or ():
+                    text = str(word.word).strip()
+                    if not text:
+                        continue
+                    words.append(
+                        WordTiming(
+                            text=text,
+                            start_ms=round(float(word.start) * 1000),
+                            end_ms=round(float(word.end) * 1000),
+                        )
+                    )
+            return " ".join(parts).strip(), getattr(info, "language", None), tuple(words)
 
-        text, detected = await asyncio.to_thread(run)
-        return Transcript(text=text, language=detected or language)
+        text, detected, words = await asyncio.to_thread(run)
+        return Transcript(text=text, language=detected or language, words=words)
 
     async def close(self) -> None:
         self._model = None
