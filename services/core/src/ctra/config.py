@@ -71,8 +71,8 @@ class Settings:
     auto_reason: bool = True
     reason_debounce_ms: int = 1500
     context_utterances: int = 8
-    max_utterance_ms: int = 15000
-    silence_ms: int = 650
+    max_utterance_ms: int = 8000
+    silence_ms: int = 450
     vad_threshold: float = 0.012
     record_audio: bool = True
 
@@ -126,8 +126,8 @@ def load_settings() -> Settings:
         auto_reason=_env_bool("CTRA_AUTO_REASON", True),
         reason_debounce_ms=_env_int("CTRA_REASON_DEBOUNCE_MS", 1500),
         context_utterances=_env_int("CTRA_CONTEXT_UTTERANCES", 8),
-        max_utterance_ms=_env_int("CTRA_MAX_UTTERANCE_MS", 15000),
-        silence_ms=_env_int("CTRA_SILENCE_MS", 650),
+        max_utterance_ms=_env_int("CTRA_MAX_UTTERANCE_MS", 8000),
+        silence_ms=_env_int("CTRA_SILENCE_MS", 450),
         vad_threshold=_env_float("CTRA_VAD_THRESHOLD", 0.012),
         record_audio=_env_bool("CTRA_RECORD_AUDIO", True),
     )

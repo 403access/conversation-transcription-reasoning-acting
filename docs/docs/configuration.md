@@ -41,8 +41,8 @@ make dev-core
 | `CTRA_REASON_DEBOUNCE_MS` | `1500` | Quiet window before an automatic pass |
 | `CTRA_CONTEXT_UTTERANCES` | `8` | Number of recent utterances given to the model |
 | `CTRA_VAD_THRESHOLD` | `0.012` | Normalised RMS threshold for speech |
-| `CTRA_SILENCE_MS` | `650` | Silence needed to close an utterance |
-| `CTRA_MAX_UTTERANCE_MS` | `15000` | Hard cut so latency stays bounded |
+| `CTRA_SILENCE_MS` | `450` | Silence needed to close an utterance |
+| `CTRA_MAX_UTTERANCE_MS` | `8000` | Hard cut so latency stays bounded |
 | `CTRA_RECORD_AUDIO` | `true` | Persist raw PCM before segmentation for replay and benchmarks |
 | `CTRA_CORS_ORIGINS` | empty | Comma-separated extra origins |
 
