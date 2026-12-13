@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "note": "TRA-3 accuracy catalog. Forty-nine speech windows across ten decades (1935–2026), five languages and one to five speakers. Film scenes come from US public-domain films whose YouTube uploads carry a verbatim subtitle track; talks, lectures, interviews, audiobooks, podcasts, public meetings and courtroom audio use the uploader's human-written captions in the spoken language. Modern meetings come from the AMI Meeting Corpus (CC BY 4.0) with its manual word-level transcriptions. Windows start and end on subtitle cue boundaries so the reference is complete; the original film set was screened with a reference model before it was added. New catalog entries should be screened before their absolute WER is cited. Profiles follow content and the measured speech-to-floor ratio, not model score. `source.license` records the rights status of each excerpt; media stays local and the app never redistributes it.",
+  "note": "TRA-3 accuracy catalog. Fifty-seven speech windows across ten decades (1935–2026), seven languages and one to five speakers. Film scenes come from US public-domain films whose YouTube uploads carry a verbatim subtitle track; talks, lectures, interviews, audiobooks, podcasts, public meetings and courtroom audio use the uploader's human-written captions in the spoken language. Modern meetings come from the AMI Meeting Corpus (CC BY 4.0) with its manual word-level transcriptions. Windows start and end on subtitle cue boundaries so the reference is complete; the original film set was screened with a reference model before it was added. New catalog entries should be screened before their absolute WER is cited. Profiles follow content and the measured speech-to-floor ratio, not model score. `source.license` records the rights status of each excerpt; media stays local and the app never redistributes it.",
   "fixtures": [
     {
       "id": "clean-interrogation",
@@ -1663,6 +1663,339 @@
       },
       "notes": "A prosecution opening statement: one dominant speaker, judge and defence interjections, courtroom HVAC.",
       "thumbnail": "thumbnails/court-murdaugh-opening.jpg"
+    },
+    {
+      "id": "read-nl-1",
+      "profile": "clean",
+      "language": "nl-NL",
+      "start": 0.0,
+      "end": 49.9,
+      "audio": "read-nl-1.wav",
+      "reference": "read-nl-1.txt",
+      "source": {
+        "platform": "fleurs",
+        "corpus": "fleurs",
+        "url": "https://huggingface.co/datasets/google/fleurs",
+        "title": "FLEURS nl_nl dev — read Wikipedia sentences",
+        "published": "2022",
+        "year": 2022,
+        "license": "CC BY 4.0 (FLEURS)",
+        "creator": "Google FLEURS",
+        "locale": "nl_nl",
+        "split": "dev",
+        "rows": [
+          "9512515486389141595.wav",
+          "1914184416647232118.wav",
+          "12949291413455149938.wav",
+          "16637367348732222262.wav"
+        ]
+      },
+      "content": {
+        "kind": "read-speech",
+        "year": 2022,
+        "speakers": 2,
+        "accent": "Netherlands Dutch",
+        "mic": "studio",
+        "environment": "studio",
+        "music": false,
+        "overlap": "none",
+        "speech_to_floor_db": 31,
+        "topic": "Wikipedia read speech",
+        "caption_lang": "nl"
+      },
+      "notes": "4 FLEURS dev sentences read by studio speakers, joined with 300 ms gaps. Modern read speech, no music or overlap."
+    },
+    {
+      "id": "read-nl-2",
+      "profile": "clean",
+      "language": "nl-NL",
+      "start": 0.0,
+      "end": 50.5,
+      "audio": "read-nl-2.wav",
+      "reference": "read-nl-2.txt",
+      "source": {
+        "platform": "fleurs",
+        "corpus": "fleurs",
+        "url": "https://huggingface.co/datasets/google/fleurs",
+        "title": "FLEURS nl_nl dev — read Wikipedia sentences",
+        "published": "2022",
+        "year": 2022,
+        "license": "CC BY 4.0 (FLEURS)",
+        "creator": "Google FLEURS",
+        "locale": "nl_nl",
+        "split": "dev",
+        "rows": [
+          "7620720765888699955.wav",
+          "17468018599409596045.wav",
+          "12506978072547106721.wav",
+          "9006925930017219779.wav",
+          "3993079090457119698.wav",
+          "3553977358190912194.wav"
+        ]
+      },
+      "content": {
+        "kind": "read-speech",
+        "year": 2022,
+        "speakers": 2,
+        "accent": "Netherlands Dutch",
+        "mic": "studio",
+        "environment": "studio",
+        "music": false,
+        "overlap": "none",
+        "speech_to_floor_db": 31,
+        "topic": "Wikipedia read speech",
+        "caption_lang": "nl"
+      },
+      "notes": "6 FLEURS dev sentences read by studio speakers, joined with 300 ms gaps. Modern read speech, no music or overlap."
+    },
+    {
+      "id": "read-pl-1",
+      "profile": "clean",
+      "language": "pl-PL",
+      "start": 0.0,
+      "end": 44.02,
+      "audio": "read-pl-1.wav",
+      "reference": "read-pl-1.txt",
+      "source": {
+        "platform": "fleurs",
+        "corpus": "fleurs",
+        "url": "https://huggingface.co/datasets/google/fleurs",
+        "title": "FLEURS pl_pl dev — read Wikipedia sentences",
+        "published": "2022",
+        "year": 2022,
+        "license": "CC BY 4.0 (FLEURS)",
+        "creator": "Google FLEURS",
+        "locale": "pl_pl",
+        "split": "dev",
+        "rows": [
+          "8117986193296585596.wav",
+          "15323601310304953170.wav",
+          "1949591168310126935.wav",
+          "15556084437235237221.wav",
+          "12489308569426271933.wav",
+          "12846619842166496636.wav"
+        ]
+      },
+      "content": {
+        "kind": "read-speech",
+        "year": 2022,
+        "speakers": 2,
+        "accent": "Polish",
+        "mic": "studio",
+        "environment": "studio",
+        "music": false,
+        "overlap": "none",
+        "speech_to_floor_db": 31,
+        "topic": "Wikipedia read speech",
+        "caption_lang": "pl"
+      },
+      "notes": "6 FLEURS dev sentences read by studio speakers, joined with 300 ms gaps. Modern read speech, no music or overlap."
+    },
+    {
+      "id": "read-pl-2",
+      "profile": "clean",
+      "language": "pl-PL",
+      "start": 0.0,
+      "end": 46.3,
+      "audio": "read-pl-2.wav",
+      "reference": "read-pl-2.txt",
+      "source": {
+        "platform": "fleurs",
+        "corpus": "fleurs",
+        "url": "https://huggingface.co/datasets/google/fleurs",
+        "title": "FLEURS pl_pl dev — read Wikipedia sentences",
+        "published": "2022",
+        "year": 2022,
+        "license": "CC BY 4.0 (FLEURS)",
+        "creator": "Google FLEURS",
+        "locale": "pl_pl",
+        "split": "dev",
+        "rows": [
+          "2529112761528502605.wav",
+          "16612016821577520149.wav",
+          "7207099728156713678.wav",
+          "6744573870281222495.wav",
+          "5888006887312168497.wav",
+          "9401199332824593315.wav"
+        ]
+      },
+      "content": {
+        "kind": "read-speech",
+        "year": 2022,
+        "speakers": 2,
+        "accent": "Polish",
+        "mic": "studio",
+        "environment": "studio",
+        "music": false,
+        "overlap": "none",
+        "speech_to_floor_db": 31,
+        "topic": "Wikipedia read speech",
+        "caption_lang": "pl"
+      },
+      "notes": "6 FLEURS dev sentences read by studio speakers, joined with 300 ms gaps. Modern read speech, no music or overlap."
+    },
+    {
+      "id": "read-de-1",
+      "profile": "clean",
+      "language": "de-DE",
+      "start": 0.0,
+      "end": 44.14,
+      "audio": "read-de-1.wav",
+      "reference": "read-de-1.txt",
+      "source": {
+        "platform": "fleurs",
+        "corpus": "fleurs",
+        "url": "https://huggingface.co/datasets/google/fleurs",
+        "title": "FLEURS de_de dev — read Wikipedia sentences",
+        "published": "2022",
+        "year": 2022,
+        "license": "CC BY 4.0 (FLEURS)",
+        "creator": "Google FLEURS",
+        "locale": "de_de",
+        "split": "dev",
+        "rows": [
+          "10721859636835225872.wav",
+          "10249467818655484680.wav",
+          "11361308626854897409.wav",
+          "16295507726998339996.wav",
+          "17492878962339452094.wav"
+        ]
+      },
+      "content": {
+        "kind": "read-speech",
+        "year": 2022,
+        "speakers": 2,
+        "accent": "German",
+        "mic": "studio",
+        "environment": "studio",
+        "music": false,
+        "overlap": "none",
+        "speech_to_floor_db": 31,
+        "topic": "Wikipedia read speech",
+        "caption_lang": "de"
+      },
+      "notes": "5 FLEURS dev sentences read by studio speakers, joined with 300 ms gaps. Modern read speech, no music or overlap."
+    },
+    {
+      "id": "read-de-2",
+      "profile": "clean",
+      "language": "de-DE",
+      "start": 0.0,
+      "end": 42.7,
+      "audio": "read-de-2.wav",
+      "reference": "read-de-2.txt",
+      "source": {
+        "platform": "fleurs",
+        "corpus": "fleurs",
+        "url": "https://huggingface.co/datasets/google/fleurs",
+        "title": "FLEURS de_de dev — read Wikipedia sentences",
+        "published": "2022",
+        "year": 2022,
+        "license": "CC BY 4.0 (FLEURS)",
+        "creator": "Google FLEURS",
+        "locale": "de_de",
+        "split": "dev",
+        "rows": [
+          "11534310563136510845.wav",
+          "12220011204906227970.wav",
+          "519014423169901228.wav"
+        ]
+      },
+      "content": {
+        "kind": "read-speech",
+        "year": 2022,
+        "speakers": 2,
+        "accent": "German",
+        "mic": "studio",
+        "environment": "studio",
+        "music": false,
+        "overlap": "none",
+        "speech_to_floor_db": 31,
+        "topic": "Wikipedia read speech",
+        "caption_lang": "de"
+      },
+      "notes": "3 FLEURS dev sentences read by studio speakers, joined with 300 ms gaps. Modern read speech, no music or overlap."
+    },
+    {
+      "id": "read-fr-1",
+      "profile": "clean",
+      "language": "fr-FR",
+      "start": 0.0,
+      "end": 48.04,
+      "audio": "read-fr-1.wav",
+      "reference": "read-fr-1.txt",
+      "source": {
+        "platform": "fleurs",
+        "corpus": "fleurs",
+        "url": "https://huggingface.co/datasets/google/fleurs",
+        "title": "FLEURS fr_fr dev — read Wikipedia sentences",
+        "published": "2022",
+        "year": 2022,
+        "license": "CC BY 4.0 (FLEURS)",
+        "creator": "Google FLEURS",
+        "locale": "fr_fr",
+        "split": "dev",
+        "rows": [
+          "17734542877779766065.wav",
+          "16673043640681952203.wav",
+          "7821490262817434898.wav"
+        ]
+      },
+      "content": {
+        "kind": "read-speech",
+        "year": 2022,
+        "speakers": 2,
+        "accent": "French",
+        "mic": "studio",
+        "environment": "studio",
+        "music": false,
+        "overlap": "none",
+        "speech_to_floor_db": 31,
+        "topic": "Wikipedia read speech",
+        "caption_lang": "fr"
+      },
+      "notes": "3 FLEURS dev sentences read by studio speakers, joined with 300 ms gaps. Modern read speech, no music or overlap."
+    },
+    {
+      "id": "read-fr-2",
+      "profile": "clean",
+      "language": "fr-FR",
+      "start": 0.0,
+      "end": 44.92,
+      "audio": "read-fr-2.wav",
+      "reference": "read-fr-2.txt",
+      "source": {
+        "platform": "fleurs",
+        "corpus": "fleurs",
+        "url": "https://huggingface.co/datasets/google/fleurs",
+        "title": "FLEURS fr_fr dev — read Wikipedia sentences",
+        "published": "2022",
+        "year": 2022,
+        "license": "CC BY 4.0 (FLEURS)",
+        "creator": "Google FLEURS",
+        "locale": "fr_fr",
+        "split": "dev",
+        "rows": [
+          "13119892204155906494.wav",
+          "3286200487063406068.wav",
+          "9257213566844957771.wav",
+          "10644254511295210664.wav"
+        ]
+      },
+      "content": {
+        "kind": "read-speech",
+        "year": 2022,
+        "speakers": 2,
+        "accent": "French",
+        "mic": "studio",
+        "environment": "studio",
+        "music": false,
+        "overlap": "none",
+        "speech_to_floor_db": 31,
+        "topic": "Wikipedia read speech",
+        "caption_lang": "fr"
+      },
+      "notes": "4 FLEURS dev sentences read by studio speakers, joined with 300 ms gaps. Modern read speech, no music or overlap."
     }
   ]
 }

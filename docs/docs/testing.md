@@ -49,12 +49,13 @@ so no network calls, model downloads or OS voice processes occur.
 ## ASR accuracy fixtures
 
 `make eval-asr` measures real engines against the committed speech catalog:
-49 windows recorded between 1935 and 2026, with one to five speakers and five
-languages (`en`, `fr`, `es`, `it`, `de`). The references are human-written:
-uploader subtitles for films, talks, lectures, interviews, audiobooks,
-podcasts, public meetings and courtroom audio, and the AMI corpus's manual
-word-level transcription for the meeting clips. Either way WER compares the
-model with text no speech model produced. The dashboard's **Accuracy** page
+57 windows recorded between 1935 and 2026, with one to five speakers and seven
+languages (`en`, `fr`, `es`, `it`, `de`, `nl`, `pl`). The references are
+human-written: uploader subtitles for films, talks, lectures, interviews,
+audiobooks, podcasts, public meetings and courtroom audio, AMI's manual
+word-level transcription for the meeting clips, and FLEURS transcriptions for
+the read-speech clips. Either way WER compares the model with text no speech
+model produced. The dashboard's **Accuracy** page
 shows the same stored result, filters the catalog by decade, content, language
 and speaker count, and opens every clip's metadata, audio and transcripts in a
 pushed-in detail sidebar.
@@ -77,6 +78,7 @@ The catalog deliberately spans very different media:
 | Public speeches | 4 | JFK (1961, 1962), Martin Luther King (1963), Queen Elizabeth (2019) |
 | Meetings | 4 | AMI 2005 headset/table-array plus a 2021 public video call |
 | Audiobooks | 3 | 2017–2026 solo narration, 60 s and 120 s windows |
+| Read speech | 8 | 2022 FLEURS studio readers in Dutch, Polish, German and French |
 | Other | 8 | Podcast, panel, courtroom, sports commentary, street, ASMR, tutorial, mission radio |
 
 Every manifest entry carries a `content` block: kind, recording year, speaker
@@ -110,7 +112,8 @@ pinned window plus padding with `yt-dlp`/ffmpeg, slices it with PyAV, and
 writes the upload poster as the card image. Previously cached full sources are
 still reused. `make fixtures-ami` re-downloads AMI meeting audio and manual
 annotations with the standard library and rebuilds the reference from the word
-timings.
+timings. `make fixtures-fleurs` streams the FLEURS dev archives, keeps only the
+pinned WAVs and rebuilds the reference from the TSV transcriptions.
 
 Two details keep the numbers honest:
 

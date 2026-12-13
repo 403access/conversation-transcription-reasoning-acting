@@ -113,7 +113,8 @@ def test_eval_fixtures_advertise_thumbnails(client: TestClient) -> None:
 
     assert payload
     for fixture in payload:
-        if (fixture.get("source") or {}).get("corpus") == "ami":
-            assert not fixture["has_thumbnail"]
-        else:
+        source = fixture.get("source") or {}
+        if source.get("platform") == "youtube":
             assert fixture["has_thumbnail"]
+        else:
+            assert not fixture["has_thumbnail"]
