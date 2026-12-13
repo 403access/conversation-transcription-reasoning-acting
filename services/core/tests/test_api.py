@@ -308,7 +308,7 @@ def test_custom_profile_lifecycle(client: TestClient) -> None:
     listed = client.get("/api/profiles").json()
     ids = [item["id"] for item in listed["profiles"]]
     assert ids[-1] == "my-desk"
-    assert len(ids) == 11
+    assert len(ids) == 12
 
     session = client.post("/api/sessions", json={"profile": "my-desk"}).json()
     assert session["settings"]["profile"] == "my-desk"
@@ -318,6 +318,7 @@ def test_custom_profile_lifecycle(client: TestClient) -> None:
     assert client.delete("/api/profiles/my-desk").status_code == 204
     assert [item["id"] for item in client.get("/api/profiles").json()["profiles"]] == [
         "balanced",
+        "apple-speech",
         "low-latency",
         "german-office",
         "parakeet",

@@ -61,6 +61,7 @@ def test_all_profiles_are_registered_and_localized() -> None:
     ids = [profile.id for profile in PROFILES]
     assert ids == [
         "balanced",
+        "apple-speech",
         "low-latency",
         "german-office",
         "parakeet",

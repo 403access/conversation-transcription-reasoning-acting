@@ -95,6 +95,7 @@ session's Settings panel to use the optional CPU-only Parakeet model, or
 | `low-latency` | Realtime | tiny + llama3.2:3b | Fast demos, slow CPUs |
 | `german-office` | Realtime | small, German + llama3.2:3b | German meetings |
 | `parakeet` | Realtime | Parakeet TDT v3 + llama3.2:3b | Fast, accurate English on CPU |
+| `apple-speech` | Realtime | Apple Speech + llama3.2:3b | Fastest native English on macOS 27+ |
 | `gemma-local` | Realtime | base + gemma3:4b | Multilingual local sessions |
 | `quality-review` | Assist | medium + qwen2.5:7b | Manual review of recordings |
 | `gemma-quality` | Assist | medium + gemma3:12b | Gemma review of recordings |

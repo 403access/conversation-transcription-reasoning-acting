@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from ctra.profiles.apple_speech import PROFILE as APPLE_SPEECH
 from ctra.profiles.balanced import PROFILE as BALANCED
 from ctra.profiles.base import PipelineMode, Profile
 from ctra.profiles.capture_only import PROFILE as CAPTURE_ONLY
@@ -38,6 +39,7 @@ __all__ = [
 
 PROFILES: tuple[Profile, ...] = (
     BALANCED,
+    APPLE_SPEECH,
     LOW_LATENCY,
     GERMAN_OFFICE,
     PARAKEET,

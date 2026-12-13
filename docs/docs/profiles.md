@@ -26,6 +26,7 @@ for and how aggressively it reasons.
 | `low-latency` | Realtime | `tiny` | `llama3.2:3b` | Auto | Fast demos, slow CPUs |
 | `german-office` | Realtime | `small` | `llama3.2:3b` | **de** | German meetings |
 | `parakeet` | Realtime | Parakeet TDT v3 | `llama3.2:3b` | Auto | Fast, accurate English on CPU |
+| `apple-speech` | Realtime | Apple Speech | `llama3.2:3b` | **en** | Fastest native English on macOS 27+ |
 | `gemma-local` | Realtime | `base` | `gemma3:4b` | Auto | Multilingual local sessions |
 | `quality-review` | Assist | `medium` | `qwen2.5:7b` | Auto | Recorded reviews, interviews |
 | `gemma-quality` | Assist | `medium` | `gemma3:12b` | Auto | Gemma review of recordings |
@@ -113,8 +114,8 @@ Accepted fields:
 | `id` | lowercase letters, digits and dashes, 2–32 chars; must be unused |
 | `name`, `tagline`, `description` | display copy (the tagline and description get a generated default) |
 | `pipeline` | `realtime`, `digest`, `assist`, `capture` |
-| `asr_engine`, `llm_engine` | `auto`, `faster-whisper` / `sherpa-onnx` / `ollama`, or `mock` |
-| `asr_model` | any Whisper size, or `parakeet-tdt-0.6b-v3` for sherpa-onnx |
+| `asr_engine`, `llm_engine` | `auto`, `faster-whisper` / `sherpa-onnx` / `apple-speech` / `ollama`, or `mock` |
+| `asr_model` | any Whisper size, `parakeet-tdt-0.6b-v3` for sherpa-onnx, `apple-speech` for Apple |
 | `asr_language` | a short code such as `de` or `en`, or `null` for auto-detect |
 | `llm_model` | any model tag present in Ollama, for example `gemma3:4b` |
 | `reasoning_enabled`, `auto_reason` | booleans; `capture` always disables reasoning |
