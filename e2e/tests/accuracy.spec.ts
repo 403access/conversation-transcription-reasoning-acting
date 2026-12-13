@@ -92,9 +92,21 @@ test("accuracy page shows the stored evaluation and audio clips", async ({ page,
   await expect(table.getByText("BEST")).toBeVisible();
 
   const cards = page.locator(".accuracy-card");
-  await expect(cards).toHaveCount(catalog.length);
-  expect(catalog.length).toBeGreaterThan(40);
+  const firstPage = Math.min(catalog.length, 12);
+  await expect(cards).toHaveCount(firstPage);
+  expect(catalog.length).toBeGreaterThan(firstPage);
 
+  const pagination = page.getByRole("navigation", { name: "Catalog pages" });
+  await expect(pagination).toBeVisible();
+  await pagination.getByRole("button", { name: "Next" }).click();
+  await expect(pagination.getByRole("button", { name: "Page 2" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(cards).toHaveCount(firstPage);
+
+  await page.getByLabel("Search clips").fill("Kansas City Confidential");
+  await expect(cards).toHaveCount(1);
   const kansas = page.locator(".accuracy-card", { hasText: "Kansas City Confidential" });
   await expect(kansas).toContainText("9.1%");
   await expect(kansas.locator("img.accuracy-card-thumb")).toHaveAttribute(
@@ -125,7 +137,7 @@ test("accuracy catalog filters clips and opens a pushed-in detail sidebar", asyn
   await page.goto("/accuracy");
 
   const cards = page.locator(".accuracy-card");
-  await expect(cards).toHaveCount(catalog.length);
+  await expect(cards).toHaveCount(Math.min(catalog.length, 12));
 
   await page.getByRole("button", { name: /1950s/ }).click();
   const fifties = catalog.filter((fixture: { content?: { year?: number } }) => {
@@ -223,5 +235,6 @@ test("accuracy page renders in German", async ({ page, request }) => {
 
   await page.goto("/accuracy");
   await expect(page.getByRole("heading", { name: "ASR-Genauigkeit" })).toBeVisible();
-  await expect(page.locator(".accuracy-card")).toHaveCount(catalog.length);
+  await expect(page.locator(".accuracy-card")).toHaveCount(Math.min(catalog.length, 12));
+  await expect(page.getByRole("navigation", { name: "Katalogseiten" })).toBeVisible();
 });

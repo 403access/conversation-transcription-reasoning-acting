@@ -26,6 +26,21 @@ import type {
 const DEFAULT_MODELS = ["base", "small"];
 const PROFILE_ORDER: EvalProfile[] = ["clean", "accented", "noisy"];
 const ALL = "all";
+const PAGE_SIZE = 12;
+
+function pageItems(current: number, total: number): Array<number | "gap"> {
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
+  const visible = new Set([1, total, current - 1, current, current + 1]);
+  const items: Array<number | "gap"> = [];
+  let previous = 0;
+  for (let page = 1; page <= total; page += 1) {
+    if (!visible.has(page)) continue;
+    if (previous && page - previous > 1) items.push("gap");
+    items.push(page);
+    previous = page;
+  }
+  return items;
+}
 
 type SortMode =
   | "yearDesc"
@@ -635,6 +650,7 @@ export function AccuracyPage() {
   const [speakers, setSpeakers] = useState<string>(ALL);
   const [decade, setDecade] = useState<string>(ALL);
   const [sort, setSort] = useState<SortMode>("yearDesc");
+  const [page, setPage] = useState(1);
   const abortRef = useRef<AbortController | null>(null);
   const logSeq = useRef(0);
 
@@ -883,6 +899,23 @@ export function AccuracyPage() {
     });
     return list;
   }, [bestWerByFixture, filtered, sort]);
+
+  const pageCount = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const paged = useMemo(
+    () => sorted.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [currentPage, sorted],
+  );
+  const pages = useMemo(() => pageItems(currentPage, pageCount), [currentPage, pageCount]);
+
+  // A new query starts at the first page; data changes clamp a stale page.
+  useEffect(() => {
+    setPage(1);
+  }, [query, profile, kind, language, speakers, decade, sort]);
+
+  useEffect(() => {
+    if (page > pageCount) setPage(pageCount);
+  }, [page, pageCount]);
 
   const selectedFixture = selectedId ? fixturesById.get(selectedId) ?? null : null;
   const selectedRows = selectedFixture ? rowsByFixture.get(selectedFixture.id) ?? [] : [];
@@ -1215,19 +1248,68 @@ export function AccuracyPage() {
               </span>
             </div>
             {sorted.length ? (
-              <div className="accuracy-grid">
-                {sorted.map((fixture) => (
-                  <FixtureCard
-                    key={fixture.id}
-                    fixture={fixturesById.get(fixture.id) ?? fixture}
-                    rows={rowsByFixture.get(fixture.id) ?? []}
-                    selected={selectedId === fixture.id}
-                    onSelect={() =>
-                      setSelectedId((current) => (current === fixture.id ? null : fixture.id))
-                    }
-                  />
-                ))}
-              </div>
+              <>
+                <div className="accuracy-grid">
+                  {paged.map((fixture) => (
+                    <FixtureCard
+                      key={fixture.id}
+                      fixture={fixturesById.get(fixture.id) ?? fixture}
+                      rows={rowsByFixture.get(fixture.id) ?? []}
+                      selected={selectedId === fixture.id}
+                      onSelect={() =>
+                        setSelectedId((current) => (current === fixture.id ? null : fixture.id))
+                      }
+                    />
+                  ))}
+                </div>
+                {pageCount > 1 ? (
+                  <nav
+                    className="accuracy-pagination"
+                    aria-label={t("accuracy.pagination.label")}
+                  >
+                    <button
+                      type="button"
+                      className="accuracy-page-button"
+                      onClick={() => setPage(currentPage - 1)}
+                      disabled={currentPage === 1}
+                    >
+                      <Icon name="chevron" size={14} className="accuracy-page-chevron is-back" />
+                      {t("accuracy.pagination.previous")}
+                    </button>
+                    <div className="accuracy-page-numbers">
+                      {pages.map((item, index) =>
+                        item === "gap" ? (
+                          <span key={`gap-${index}`} className="accuracy-page-gap">
+                            …
+                          </span>
+                        ) : (
+                          <button
+                            key={item}
+                            type="button"
+                            className={`accuracy-page-button accuracy-page-number${
+                              item === currentPage ? " is-active" : ""
+                            }`}
+                            aria-current={item === currentPage ? "page" : undefined}
+                            aria-label={t("accuracy.pagination.page", { page: item })}
+                            onClick={() => setPage(item)}
+                          >
+                            {item}
+                          </button>
+                        ),
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      className="accuracy-page-button"
+                      onClick={() => setPage(currentPage + 1)}
+                      disabled={currentPage === pageCount}
+                    >
+                      {t("accuracy.pagination.next")}
+                      <Icon name="chevron" size={14} className="accuracy-page-chevron" />
+                    </button>
+                  </nav>
+                ) : null}
+              </>
             ) : (
               <div className="accuracy-grid-empty">
                 <Icon name="search" size={22} />
