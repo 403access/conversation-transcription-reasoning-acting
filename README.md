@@ -23,7 +23,7 @@ inference and state stay on your machine.
   this machine can actually serve.
 - **Validated actions** — notes and tasks written to SQLite, never shell access.
 - **Live dashboard** for sessions, transcripts, reasoning traces, artifacts and
-  spoken replies, plus an **Accuracy** page that scores engines on 257 clips:
+  spoken replies, plus an **Accuracy** page that scores engines on 500 clips:
   film scenes, talks, meetings, audiobooks, read speech, phone calls and more,
   across twelve languages, all with human-written references.
 - **End-to-end tests** driven by a fake microphone and stubbed audio in Playwright.
@@ -182,7 +182,7 @@ troubleshooting: [docs/docker.md](./docs/docs/docker.md).
 ```bash
 make test        # pytest: segmenter, actions, REST, WebSocket pipeline, voice
 make test-e2e    # Playwright: fake mic -> transcript -> reasoning -> actions -> voice
-make eval-asr    # WER + latency over the 257-clip accuracy catalog
+make eval-asr    # WER + latency over the 500-clip accuracy catalog
 make lint        # ruff + TypeScript
 make build       # dashboard, docs, marketing site
 ```

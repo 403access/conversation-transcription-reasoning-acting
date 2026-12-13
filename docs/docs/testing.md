@@ -49,13 +49,15 @@ so no network calls, model downloads or OS voice processes occur.
 ## ASR accuracy fixtures
 
 `make eval-asr` measures real engines against the committed speech catalog:
-257 windows (93 minutes) recorded between 1935 and 2026, with one to five
+500 windows (156 minutes) recorded between 1935 and 2026, with one to five
 speakers and twelve languages (`en`, `de`, `fr`, `es`, `it`, `nl`, `pl`, `pt`,
 `ru`, `ja`, `ko`, `zh`). The references are human-written: uploader subtitles
 for films, talks, lectures, interviews, audiobooks, podcasts, public meetings
 and courtroom audio; AMI's manual word-level transcription for the meeting
 clips; and the FLEURS, LibriSpeech and EdAcc transcriptions for the corpus
-clips. Either way WER compares the model with text no speech model produced.
+clips. The latest 243-clip expansion is German-only, making German the largest
+language slice. Either way WER compares the model with text no speech model
+produced.
 The dashboard's **Accuracy** page shows the same stored result, filters the
 catalog by decade, content, language and speaker count, and opens every clip's
 metadata, audio and transcripts in a pushed-in detail sidebar.
@@ -85,8 +87,8 @@ The catalog deliberately spans very different media:
 | Interviews | 4 | Gorbachev, a-ha in 1990, Irish farmers, Margot Robbie |
 | Public speeches | 4 | JFK (1961, 1962), Martin Luther King (1963), Queen Elizabeth (2019) |
 | Meetings | 33 | 29 AMI headset windows across ten meetings, plus the 2021 video call and earlier AMI clips |
-| Audiobooks | 59 | 56 LibriSpeech chapters from 1935–2026 plus the original narration windows |
-| Read speech | 83 | FLEURS studio readers in eleven locales, 2022 |
+| Audiobooks | 209 | 56 LibriSpeech chapters, 150 German MLS windows, plus the original narrations |
+| Read speech | 176 | FLEURS studio readers in eleven locales; 93 German train sentences |
 | Phone calls | 40 | EdAcc dyadic conversations, 2023, wide accent coverage |
 | Other | 8 | Podcast, panel, courtroom, sports commentary, street, ASMR, tutorial, mission radio |
 
