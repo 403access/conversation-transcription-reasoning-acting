@@ -49,6 +49,7 @@ class SharedTranscriber:
     def __init__(self, inner: Transcriber, concurrency: int) -> None:
         self._inner = inner
         self._semaphore = asyncio.Semaphore(max(1, concurrency))
+        self._waiting = 0
 
     @property
     def engine(self) -> str:
@@ -66,11 +67,23 @@ class SharedTranscriber:
     def compute_type(self) -> str:
         return getattr(self._inner, "compute_type", "auto")
 
+    @property
+    def waiting(self) -> int:
+        return self._waiting
+
     async def transcribe(self, *args: Any, **kwargs: Any):
         started = time.perf_counter()
-        async with self._semaphore:
-            wait_ms = int((time.perf_counter() - started) * 1000)
-            result = await self._inner.transcribe(*args, **kwargs)
+        self._waiting += 1
+        acquired = False
+        try:
+            async with self._semaphore:
+                acquired = True
+                self._waiting -= 1
+                wait_ms = int((time.perf_counter() - started) * 1000)
+                result = await self._inner.transcribe(*args, **kwargs)
+        finally:
+            if not acquired:
+                self._waiting -= 1
         if isinstance(result, Transcript):
             result.wait_ms = wait_ms
         return result
@@ -196,6 +209,7 @@ class ModelPool:
                 "device": entry.spec.device,
                 "compute_type": entry.spec.compute_type,
                 "refcount": entry.refcount,
+                "waiting": entry.shared.waiting,
                 "loads": entry.loads,
                 "acquires": entry.acquires,
                 "idle_s": round(now - entry.last_used, 3),

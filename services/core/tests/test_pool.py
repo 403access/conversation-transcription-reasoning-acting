@@ -145,6 +145,23 @@ async def test_concurrency_can_be_raised() -> None:
     await pool.close_all()
 
 
+async def test_waiting_count_tracks_queued_decodes() -> None:
+    pool, _ = make_pool()
+    first = await pool.acquire(SPEC)
+    second = await pool.acquire(SPEC)
+
+    active = asyncio.create_task(first.transcriber.transcribe())
+    queued = asyncio.create_task(second.transcriber.transcribe())
+    await asyncio.sleep(0.002)
+    assert first.transcriber.waiting == 1
+    await asyncio.gather(active, queued)
+    assert first.transcriber.waiting == 0
+
+    await first.release()
+    await second.release()
+    await pool.close_all()
+
+
 async def test_a_factory_failure_does_not_poison_the_pool() -> None:
     attempts: list[int] = []
 
