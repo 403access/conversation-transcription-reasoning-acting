@@ -31,6 +31,9 @@ test-results/
 blob-report/
 e2e/.auth/
 
+# --- Native build output ---
+native/ctra-asr/.build/
+
 # --- Local config ---
 .env
 .env.local

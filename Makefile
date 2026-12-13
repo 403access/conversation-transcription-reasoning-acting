@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help setup models models-gemma models-sherpa dev dev-core dev-dashboard dev-docs dev-site test test-py test-e2e fixtures-asr fixtures-ami eval-asr assess assess-runtime assess-ollama assess-asr assess-capacity build lint format clean docker-up docker-up-ollama docker-down docker-logs docker-reset
+.PHONY: help setup models models-gemma models-sherpa dev dev-core dev-dashboard dev-docs dev-site test test-py test-e2e fixtures-asr fixtures-ami eval-asr assess assess-runtime assess-ollama assess-asr assess-capacity native-build native-check build lint format clean docker-up docker-up-ollama docker-down docker-logs docker-reset
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -65,6 +65,12 @@ assess-asr: ## Compare faster-whisper CPU vs MPS and word-timestamp cost
 
 assess-capacity: ## Print audio, memory and disk budgets for a stack
 	uv run --project services/core python services/core/scripts/assess_capacity.py
+
+native-build: ## Build the macOS 27+ Apple Speech helper
+	swift build -c release --package-path native/ctra-asr
+
+native-check: native-build ## Transcribe a short fixture with the native Apple Speech helper
+	native/ctra-asr/.build/release/ctra-asr --file services/core/fixtures/asr/clean-interrogation.wav --locale en-US 2>/dev/null | grep '"final"' | tail -1
 
 build: ## Build dashboard, docs and marketing site
 	npm run build
