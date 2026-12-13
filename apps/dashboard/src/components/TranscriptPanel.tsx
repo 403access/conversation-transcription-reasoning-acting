@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useRef } from "react";
+import { Fragment, memo, useEffect, useMemo, useRef } from "react";
 import { formatClock } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import type { Utterance } from "../lib/protocol";
@@ -23,6 +23,84 @@ function speakerColor(value: string): string {
   }
   return SPEAKER_PALETTE[hash];
 }
+
+const TranscriptLine = memo(function TranscriptLine({
+  utterance,
+  activeWordIndex,
+  onPlayWord,
+}: {
+  utterance: Utterance;
+  activeWordIndex: number | null;
+  onPlayWord?: (utterance: Utterance, index: number) => void;
+}) {
+  const { t } = useI18n();
+  const audioMs = Math.max(0, utterance.end_ms - utterance.start_ms);
+  const realtime =
+    utterance.latency_ms > 0 ? (audioMs / utterance.latency_ms).toFixed(1) : null;
+  const wordCount = utterance.text.split(/\s+/).filter(Boolean).length;
+  const wordTimings = useMemo(() => transcriptWords(utterance), [utterance]);
+  const speaker = utterance.speaker?.trim();
+
+  return (
+    <li className="transcript-line" data-testid="transcript-item">
+      <span className="transcript-time">{formatClock(utterance.start_ms)}</span>
+      <div className="transcript-copy">
+        {speaker ? (
+          <span
+            className="transcript-speaker"
+            style={{ color: speakerColor(speaker) }}
+            title={`${t("transcript.speaker")}: ${speakerLabel(speaker)}`}
+            data-testid="transcript-speaker"
+          >
+            <span className="transcript-speaker-dot" aria-hidden="true" />
+            {speakerLabel(speaker)}
+          </span>
+        ) : null}
+        <p className="transcript-text">
+          {wordTimings.map((word, index) => {
+            const isPlaying = activeWordIndex === index;
+            return (
+              <Fragment key={`${utterance.id}-${index}`}>
+                <button
+                  type="button"
+                  className={`transcript-word${isPlaying ? " is-playing" : ""}`.trim()}
+                  onClick={() => onPlayWord?.(utterance, index)}
+                  aria-label={t("transcript.playWord", {
+                    word: word.text,
+                    time: formatClock(word.start_ms),
+                  })}
+                  aria-pressed={isPlaying}
+                  title={t("transcript.playWord", {
+                    word: word.text,
+                    time: formatClock(word.start_ms),
+                  })}
+                  data-testid="transcript-word"
+                  data-start-ms={word.start_ms}
+                >
+                  {word.text}
+                </button>
+                {index < wordTimings.length - 1 ? " " : null}
+              </Fragment>
+            );
+          })}
+        </p>
+        <div className="transcript-meta">
+          <span>
+            {t("transcript.audio", {
+              seconds: (audioMs / 1000).toFixed(1),
+            })}
+          </span>
+          <span>{t("transcript.asr", { ms: utterance.latency_ms })}</span>
+          {realtime ? (
+            <span>{t("transcript.realtime", { factor: realtime })}</span>
+          ) : null}
+          <span>{t("transcript.words", { count: wordCount })}</span>
+          {utterance.language ? <span>{utterance.language}</span> : null}
+        </div>
+      </div>
+    </li>
+  );
+});
 
 function TranscriptPanelBase({
   utterances,
@@ -112,75 +190,16 @@ function TranscriptPanelBase({
           )
         ) : (
           <ol className="transcript-list">
-            {utterances.map((utterance) => {
-              const audioMs = Math.max(0, utterance.end_ms - utterance.start_ms);
-              const realtime =
-                utterance.latency_ms > 0 ? (audioMs / utterance.latency_ms).toFixed(1) : null;
-              const wordCount = utterance.text.split(/\s+/).filter(Boolean).length;
-              const wordTimings = transcriptWords(utterance);
-              const speaker = utterance.speaker?.trim();
-              return (
-                <li key={utterance.id} className="transcript-line" data-testid="transcript-item">
-                  <span className="transcript-time">{formatClock(utterance.start_ms)}</span>
-                  <div className="transcript-copy">
-                    {speaker ? (
-                      <span
-                        className="transcript-speaker"
-                        style={{ color: speakerColor(speaker) }}
-                        title={`${t("transcript.speaker")}: ${speakerLabel(speaker)}`}
-                        data-testid="transcript-speaker"
-                      >
-                        <span className="transcript-speaker-dot" aria-hidden="true" />
-                        {speakerLabel(speaker)}
-                      </span>
-                    ) : null}
-                    <p className="transcript-text">
-                      {wordTimings.map((word, index) => {
-                        const isPlaying =
-                          playingWord?.utteranceId === utterance.id &&
-                          playingWord.index === index;
-                        return (
-                          <Fragment key={`${utterance.id}-${index}`}>
-                            <button
-                              type="button"
-                              className={`transcript-word${isPlaying ? " is-playing" : ""}`.trim()}
-                              onClick={() => onPlayWord?.(utterance, index)}
-                              aria-label={t("transcript.playWord", {
-                                word: word.text,
-                                time: formatClock(word.start_ms),
-                              })}
-                              aria-pressed={isPlaying}
-                              title={t("transcript.playWord", {
-                                word: word.text,
-                                time: formatClock(word.start_ms),
-                              })}
-                              data-testid="transcript-word"
-                              data-start-ms={word.start_ms}
-                            >
-                              {word.text}
-                            </button>
-                            {index < wordTimings.length - 1 ? " " : null}
-                          </Fragment>
-                        );
-                      })}
-                    </p>
-                    <div className="transcript-meta">
-                      <span>
-                        {t("transcript.audio", {
-                          seconds: (audioMs / 1000).toFixed(1),
-                        })}
-                      </span>
-                      <span>{t("transcript.asr", { ms: utterance.latency_ms })}</span>
-                      {realtime ? (
-                        <span>{t("transcript.realtime", { factor: realtime })}</span>
-                      ) : null}
-                      <span>{t("transcript.words", { count: wordCount })}</span>
-                      {utterance.language ? <span>{utterance.language}</span> : null}
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
+            {utterances.map((utterance) => (
+              <TranscriptLine
+                key={utterance.id}
+                utterance={utterance}
+                activeWordIndex={
+                  playingWord?.utteranceId === utterance.id ? playingWord.index : null
+                }
+                onPlayWord={onPlayWord}
+              />
+            ))}
           </ol>
         )}
         <div ref={endRef} />

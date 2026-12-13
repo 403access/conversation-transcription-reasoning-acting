@@ -20,6 +20,8 @@ class Transcript:
     text: str
     language: str | None = None
     words: tuple[WordTiming, ...] = ()
+    # Time spent waiting for a shared model's decode slot, when pooled.
+    wait_ms: int | None = None
 
 
 class Transcriber(Protocol):

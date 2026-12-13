@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ctra.asr.base import Transcriber
+from ctra.asr.base import Transcriber, Transcript
 
 log = logging.getLogger(__name__)
 
@@ -67,8 +67,13 @@ class SharedTranscriber:
         return getattr(self._inner, "compute_type", "auto")
 
     async def transcribe(self, *args: Any, **kwargs: Any):
+        started = time.perf_counter()
         async with self._semaphore:
-            return await self._inner.transcribe(*args, **kwargs)
+            wait_ms = int((time.perf_counter() - started) * 1000)
+            result = await self._inner.transcribe(*args, **kwargs)
+        if isinstance(result, Transcript):
+            result.wait_ms = wait_ms
+        return result
 
     async def close(self) -> None:
         # The pool owns the underlying instance; a lease closure is not a

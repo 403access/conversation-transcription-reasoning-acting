@@ -731,6 +731,7 @@ class SessionRuntime:
         total_duration_ms = 0
         total_latency_ms = 0
         total_audio_bytes = 0
+        first_chunk_latency_ms: int | None = None
         for index, chunk in enumerate(chunks):
             if generation != self._speech_generation:
                 return
@@ -757,6 +758,8 @@ class SessionRuntime:
                 return
 
             chunk_latency_ms = int((time.perf_counter() - chunk_started) * 1000)
+            if first_chunk_latency_ms is None:
+                first_chunk_latency_ms = chunk_latency_ms
             total_latency_ms += chunk_latency_ms
             total_duration_ms += speech.duration_ms
             total_audio_bytes += len(speech.audio)
@@ -787,13 +790,15 @@ class SessionRuntime:
                 else None
             )
             log.info(
-                "tts session=%s engine=%s model=%s voice=%s chunks=%d latency=%dms "
-                "audio=%dms realtime=%s chars=%d words=%d bytes=%d",
+                "tts session=%s engine=%s model=%s voice=%s chunks=%d "
+                "first_chunk=%dms latency=%dms audio=%dms realtime=%s chars=%d "
+                "words=%d bytes=%d",
                 self.session_id,
                 speech.engine,
                 speech.model,
                 speech.voice,
                 len(chunks),
+                first_chunk_latency_ms or 0,
                 total_latency_ms,
                 total_duration_ms,
                 f"{realtime:.2f}x" if realtime else "n/a",
@@ -810,6 +815,7 @@ class SessionRuntime:
                     "words": words,
                     "duration_ms": total_duration_ms,
                     "latency_ms": total_latency_ms,
+                    "first_chunk_ms": first_chunk_latency_ms,
                     "realtime_factor": realtime,
                 }
             )
@@ -935,6 +941,7 @@ class SessionRuntime:
                     "utterance": utterance,
                     "timings": {
                         "queue_ms": queue_ms,
+                        "asr_wait_ms": getattr(result, "wait_ms", None),
                         "asr_ms": elapsed_ms,
                         "audio_ms": audio_ms,
                     },

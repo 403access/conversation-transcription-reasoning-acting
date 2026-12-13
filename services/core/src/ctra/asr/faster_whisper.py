@@ -41,6 +41,18 @@ def resolve_compute_type(requested: str, device: str) -> str:
     return "int8"
 
 
+def resolve_word_timestamps(requested: bool | None, device: str) -> bool:
+    """Precise word timings are cheap on MPS and expensive on CPU.
+
+    ``None`` means "decide from the backend". Callers that need every word
+    timing on CPU can pass ``True`` explicitly; the transcript always has the
+    length-weighted fallback for clickable words.
+    """
+    if requested is not None:
+        return requested
+    return device == "mps"
+
+
 class FasterWhisperTranscriber:
     """faster-whisper wrapper with lazy model loading.
 
@@ -58,12 +70,15 @@ class FasterWhisperTranscriber:
         *,
         device: str = "auto",
         compute_type: str = "auto",
+        word_timestamps: bool | None = None,
     ) -> None:
         self.model = model
         self.requested_device = device
         self.requested_compute_type = compute_type
+        self.requested_word_timestamps = word_timestamps
         self.device = resolve_device(device)
         self.compute_type = resolve_compute_type(compute_type, self.device)
+        self.word_timestamps = resolve_word_timestamps(word_timestamps, self.device)
         self._model: Any = None
         self._load_lock = asyncio.Lock()
 
@@ -110,6 +125,9 @@ class FasterWhisperTranscriber:
                 )
             self.device = device
             self.compute_type = compute_type
+            self.word_timestamps = resolve_word_timestamps(
+                self.requested_word_timestamps, device
+            )
             return model
 
         if last_error is not None:
@@ -119,39 +137,64 @@ class FasterWhisperTranscriber:
     async def transcribe(
         self, pcm: np.ndarray, sample_rate: int, language: str | None
     ) -> Transcript:
-        model = await self._ensure_model()
         audio = pcm.astype(np.float32) / 32768.0
         if sample_rate != 16_000:
             audio = resample_linear(audio, sample_rate, 16_000)
 
-        def run() -> tuple[str, str | None, tuple[WordTiming, ...]]:
-            segments, info = model.transcribe(
-                audio,
-                beam_size=1,
-                language=language,
-                vad_filter=False,
-                condition_on_previous_text=False,
-                word_timestamps=True,
+        model = await self._ensure_model()
+        try:
+            text, detected, words = await asyncio.to_thread(
+                self._run, model, audio, language
             )
-            parts: list[str] = []
-            words: list[WordTiming] = []
-            for segment in segments:
-                parts.append(segment.text.strip())
-                for word in getattr(segment, "words", None) or ():
-                    text = str(word.word).strip()
-                    if not text:
-                        continue
-                    words.append(
-                        WordTiming(
-                            text=text,
-                            start_ms=round(float(word.start) * 1000),
-                            end_ms=round(float(word.end) * 1000),
-                        )
-                    )
-            return " ".join(parts).strip(), getattr(info, "language", None), tuple(words)
-
-        text, detected, words = await asyncio.to_thread(run)
+        except Exception as exc:
+            if self.device == "cpu":
+                raise
+            log.exception(
+                "faster-whisper decode failed on %s/%s for %s; retrying on CPU: %s",
+                self.device,
+                self.compute_type,
+                self.model,
+                exc,
+            )
+            self.device = "cpu"
+            self.compute_type = "int8"
+            self.word_timestamps = resolve_word_timestamps(
+                self.requested_word_timestamps, "cpu"
+            )
+            self._model = None
+            model = await self._ensure_model()
+            text, detected, words = await asyncio.to_thread(
+                self._run, model, audio, language
+            )
         return Transcript(text=text, language=detected or language, words=words)
+
+    def _run(
+        self, model: Any, audio: np.ndarray, language: str | None
+    ) -> tuple[str, str | None, tuple[WordTiming, ...]]:
+        segments, info = model.transcribe(
+            audio,
+            beam_size=1,
+            language=language,
+            vad_filter=False,
+            condition_on_previous_text=False,
+            word_timestamps=self.word_timestamps,
+        )
+        parts: list[str] = []
+        words: list[WordTiming] = []
+        for segment in segments:
+            parts.append(segment.text.strip())
+            for word in getattr(segment, "words", None) or ():
+                text = str(word.word).strip()
+                if not text:
+                    continue
+                words.append(
+                    WordTiming(
+                        text=text,
+                        start_ms=round(float(word.start) * 1000),
+                        end_ms=round(float(word.end) * 1000),
+                    )
+                )
+        return " ".join(parts).strip(), getattr(info, "language", None), tuple(words)
 
     async def close(self) -> None:
         self._model = None
