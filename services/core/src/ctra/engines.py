@@ -14,7 +14,11 @@ from ctra.asr.catalog import (
     WHISPER_ENGINE,
     model_available,
 )
-from ctra.asr.faster_whisper import FasterWhisperTranscriber
+from ctra.asr.faster_whisper import (
+    FasterWhisperTranscriber,
+    resolve_compute_type,
+    resolve_device,
+)
 from ctra.asr.mock import MockTranscriber
 from ctra.asr.sherpa import SherpaTranscriber
 from ctra.config import Settings
@@ -45,6 +49,8 @@ class EngineStatus:
     asr_available: tuple[str, ...] = (MOCK_ENGINE,)
     asr_model_dir: Path | None = None
     asr_num_threads: int = 4
+    asr_device: str = "auto"
+    asr_compute_type: str = "int8"
 
     def to_dict(self) -> dict:
         return {
@@ -54,6 +60,8 @@ class EngineStatus:
                 "local": True,
                 "mock": self.asr_engine == "mock",
                 "available": list(self.asr_available),
+                "device": self.asr_device,
+                "compute_type": self.asr_compute_type,
             },
             "llm": {
                 "engine": self.llm_engine,
@@ -167,6 +175,19 @@ async def detect_engines(settings: Settings) -> EngineStatus:
         SHERPA_ENGINE: SHERPA_MODEL,
         MOCK_ENGINE: "mock-asr-1",
     }[asr_engine]
+    asr_device = resolve_device(settings.asr_device) if asr_engine == WHISPER_ENGINE else "cpu"
+    asr_compute_type = (
+        resolve_compute_type(settings.asr_compute_type, asr_device)
+        if asr_engine == WHISPER_ENGINE
+        else "int8"
+    )
+    if asr_engine == WHISPER_ENGINE and asr_device == "mps":
+        notes.append(
+            "faster-whisper uses the experimental MPS backend on this Mac; "
+            "set CTRA_ASR_DEVICE=cpu to compare."
+        )
+    elif asr_engine == WHISPER_ENGINE and asr_device not in {"auto", "cpu"}:
+        notes.append(f"faster-whisper will try the {asr_device} backend first.")
     llm_model = settings.llm_model if llm_engine == "ollama" else "mock-reasoner-1"
 
     return EngineStatus(
@@ -182,6 +203,8 @@ async def detect_engines(settings: Settings) -> EngineStatus:
         asr_available=asr_available,
         asr_model_dir=settings.sherpa_dir,
         asr_num_threads=settings.asr_num_threads,
+        asr_device=asr_device,
+        asr_compute_type=asr_compute_type,
     )
 
 
@@ -222,6 +245,8 @@ def make_transcriber(
     *,
     model_dir: Path | None = None,
     num_threads: int = 4,
+    device: str = "auto",
+    compute_type: str = "auto",
 ) -> Transcriber:
     if engine == SHERPA_ENGINE:
         if model_dir is None:
@@ -231,7 +256,11 @@ def make_transcriber(
             num_threads=num_threads,
         )
     if engine == WHISPER_ENGINE:
-        return FasterWhisperTranscriber(model=model)
+        return FasterWhisperTranscriber(
+            model=model,
+            device=device,
+            compute_type=compute_type,
+        )
     return fallback_transcriber()
 
 

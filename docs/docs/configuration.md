@@ -25,6 +25,8 @@ make dev-core
 | `CTRA_ASR_ENGINE` | `auto` | `auto`, `faster-whisper`, `sherpa-onnx` or `mock` |
 | `CTRA_ASR_MODEL` | `base` | Multilingual faster-whisper model; use `small` for better German |
 | `CTRA_ASR_LANGUAGE` | `auto` | ISO code (`de`, `en`, …) or `auto` for detection |
+| `CTRA_ASR_DEVICE` | `auto` | CTranslate2 backend: `auto`, `cpu`, `cuda` or `mps`; `auto` prefers MPS on Apple Silicon |
+| `CTRA_ASR_COMPUTE_TYPE` | `auto` | `auto`, `int8`, `float16`, `float32` or `int8_float16`; `auto` uses float16 on MPS/CUDA and int8 on CPU |
 | `CTRA_ASR_NUM_THREADS` | `4` | CPU threads for the sherpa-onnx Parakeet engine |
 | `CTRA_SHERPA_MODEL_DIR` | `<data>/models/…` | Optional Parakeet model directory override |
 | `CTRA_LLM_ENGINE` | `auto` | `auto`, `ollama` or `mock` |

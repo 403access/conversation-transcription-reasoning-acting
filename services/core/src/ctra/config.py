@@ -55,6 +55,8 @@ class Settings:
     asr_engine: str = "auto"
     asr_model: str = "base"
     asr_language: str | None = None
+    asr_device: str = "auto"
+    asr_compute_type: str = "auto"
     asr_num_threads: int = 4
     sherpa_model_dir: Path | None = None
     llm_engine: str = "auto"
@@ -104,6 +106,8 @@ def load_settings() -> Settings:
         asr_engine=(_env("CTRA_ASR_ENGINE", "auto") or "auto").strip().lower(),
         asr_model=_env("CTRA_ASR_MODEL", "base") or "base",
         asr_language=language,
+        asr_device=(_env("CTRA_ASR_DEVICE", "auto") or "auto").strip().lower(),
+        asr_compute_type=(_env("CTRA_ASR_COMPUTE_TYPE", "auto") or "auto").strip().lower(),
         asr_num_threads=max(1, _env_int("CTRA_ASR_NUM_THREADS", 4)),
         sherpa_model_dir=(
             Path(raw).expanduser()

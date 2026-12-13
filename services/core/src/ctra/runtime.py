@@ -105,7 +105,12 @@ class SessionRuntime:
             return fallback_transcriber()
         if wanted == "auto":
             if self.engines.asr_engine == "faster-whisper":
-                return make_transcriber("faster-whisper", self.settings.asr_model)
+                return make_transcriber(
+                    "faster-whisper",
+                    self.settings.asr_model,
+                    device=self.core_settings.asr_device,
+                    compute_type=self.core_settings.asr_compute_type,
+                )
             if self.engines.asr_engine == "sherpa-onnx":
                 return make_transcriber(
                     "sherpa-onnx",
@@ -116,7 +121,12 @@ class SessionRuntime:
             return fallback_transcriber()
         if wanted == "faster-whisper":
             if "faster-whisper" in available:
-                return make_transcriber("faster-whisper", self.settings.asr_model)
+                return make_transcriber(
+                    "faster-whisper",
+                    self.settings.asr_model,
+                    device=self.core_settings.asr_device,
+                    compute_type=self.core_settings.asr_compute_type,
+                )
             self._runtime_notes.append(
                 "faster-whisper requested by this profile but unavailable; using mock ASR"
             )
@@ -174,6 +184,8 @@ class SessionRuntime:
                 "local": True,
                 "mock": asr_engine == "mock",
                 "available": list(self.engines.asr_available),
+                "device": getattr(self.transcriber, "device", None),
+                "compute_type": getattr(self.transcriber, "compute_type", None),
             },
             "llm": {
                 "engine": llm_engine,
