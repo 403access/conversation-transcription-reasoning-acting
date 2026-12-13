@@ -22,8 +22,8 @@ make dev-core
 | --- | --- | --- |
 | `CTRA_PROFILE` | `balanced` | Default pipeline profile for new sessions |
 | `CTRA_DATA_DIR` | `./data` | Directory for `ctra.db`, custom profiles and session recordings |
-| `CTRA_ASR_ENGINE` | `auto` | `auto`, `faster-whisper`, `sherpa-onnx` or `mock` |
-| `CTRA_ASR_PREFER` | `auto` | When `CTRA_ASR_ENGINE=auto`, prefer `faster-whisper` or `sherpa-onnx` |
+| `CTRA_ASR_ENGINE` | `auto` | `auto`, `faster-whisper`, `sherpa-onnx`, `apple-speech` or `mock` |
+| `CTRA_ASR_PREFER` | `auto` | When `CTRA_ASR_ENGINE=auto`, prefer `faster-whisper`, `sherpa-onnx` or `apple-speech` |
 | `CTRA_ASR_MODEL` | `base` | Multilingual faster-whisper model; use `small` for better German |
 | `CTRA_ASR_LANGUAGE` | `auto` | ISO code (`de`, `en`, …) or `auto` for detection |
 | `CTRA_ASR_DEVICE` | `auto` | CTranslate2 backend: `auto`, `cpu`, `cuda` or `mps`; `auto` prefers MPS on Apple Silicon |
@@ -33,6 +33,7 @@ make dev-core
 | `CTRA_MAX_SESSIONS` | `8` | Maximum live sessions; `0` disables the limit |
 | `CTRA_MODEL_IDLE_S` | `300` | Unload an idle session and pooled model after this many seconds |
 | `CTRA_SHERPA_MODEL_DIR` | `<data>/models/…` | Optional Parakeet model directory override |
+| `CTRA_APPLE_ASR_BIN` | `native/ctra-asr/.build/release/ctra-asr` | Optional Apple Speech helper path override |
 | `CTRA_LLM_ENGINE` | `auto` | `auto`, `ollama` or `mock` |
 | `CTRA_LLM_MODEL` | `llama3.2:3b` | Ollama model tag |
 | `CTRA_LLM_NUM_CTX` | `4096` | Ollama KV-cache window; keeps memory bounded |
@@ -98,6 +99,24 @@ ONNX. On the M3 development machine it measured roughly **0.03–0.05 RTF** on
 4–6 s clips versus **0.12–0.14** for Whisper `base`, with better German output.
 Weights are CC-BY-4.0; the runtime is Apache-2.0. The model is optional and is
 not vendored into the repository.
+
+## Alternative STT engine: Apple Speech
+
+On macOS 27+ the native `SpeechAnalyzer`/`SpeechTranscriber` stack is available.
+Build the helper once:
+
+```bash
+make native-build
+export CTRA_ASR_ENGINE=apple-speech
+export CTRA_ASR_LANGUAGE=en      # or de; Apple has no auto language detection
+```
+
+The helper keeps one process alive, runs the system speech model outside CTRA's
+Python process and returns final text per segment. On the ten committed fixtures
+it measured **16.3% WER, p95 367 ms, RTF 36.2× and 67.8 MB core RSS**, ahead of
+Parakeet and Whisper `base`. It is opt-in because it is macOS-only, supports ten
+languages and needs a fixed locale. See the
+[`native/ctra-asr` README](https://github.com/403access/conversation-transcription-reasoning-acting/tree/main/native/ctra-asr).
 
 ## Profiles
 
