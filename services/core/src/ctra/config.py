@@ -58,6 +58,9 @@ class Settings:
     asr_device: str = "auto"
     asr_compute_type: str = "auto"
     asr_num_threads: int = 4
+    asr_concurrency: int = 1
+    max_sessions: int = 8
+    model_idle_s: int = 300
     sherpa_model_dir: Path | None = None
     llm_engine: str = "auto"
     llm_model: str = "llama3.2:3b"
@@ -112,6 +115,9 @@ def load_settings() -> Settings:
         asr_device=(_env("CTRA_ASR_DEVICE", "auto") or "auto").strip().lower(),
         asr_compute_type=(_env("CTRA_ASR_COMPUTE_TYPE", "auto") or "auto").strip().lower(),
         asr_num_threads=max(1, _env_int("CTRA_ASR_NUM_THREADS", 4)),
+        asr_concurrency=max(1, _env_int("CTRA_ASR_CONCURRENCY", 1)),
+        max_sessions=max(0, _env_int("CTRA_MAX_SESSIONS", 8)),
+        model_idle_s=max(0, _env_int("CTRA_MODEL_IDLE_S", 300)),
         sherpa_model_dir=(
             Path(raw).expanduser()
             if (raw := _env("CTRA_SHERPA_MODEL_DIR")) is not None

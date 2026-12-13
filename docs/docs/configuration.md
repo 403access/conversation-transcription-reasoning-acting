@@ -28,6 +28,9 @@ make dev-core
 | `CTRA_ASR_DEVICE` | `auto` | CTranslate2 backend: `auto`, `cpu`, `cuda` or `mps`; `auto` prefers MPS on Apple Silicon |
 | `CTRA_ASR_COMPUTE_TYPE` | `auto` | `auto`, `int8`, `float16`, `float32` or `int8_float16`; `auto` uses float16 on MPS/CUDA and int8 on CPU |
 | `CTRA_ASR_NUM_THREADS` | `4` | CPU threads for the sherpa-onnx Parakeet engine |
+| `CTRA_ASR_CONCURRENCY` | `1` | Concurrent decodes per pooled model; `1` serialises them |
+| `CTRA_MAX_SESSIONS` | `8` | Maximum live sessions; `0` disables the limit |
+| `CTRA_MODEL_IDLE_S` | `300` | Unload an idle session and pooled model after this many seconds |
 | `CTRA_SHERPA_MODEL_DIR` | `<data>/models/…` | Optional Parakeet model directory override |
 | `CTRA_LLM_ENGINE` | `auto` | `auto`, `ollama` or `mock` |
 | `CTRA_LLM_MODEL` | `llama3.2:3b` | Ollama model tag |

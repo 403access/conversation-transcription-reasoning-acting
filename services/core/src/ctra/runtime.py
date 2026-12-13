@@ -16,6 +16,7 @@ from starlette.websockets import WebSocket
 from ctra.actions import ActionExecutor
 from ctra.asr.base import Transcriber
 from ctra.asr.catalog import SHERPA_ENGINE, SHERPA_MODEL
+from ctra.asr.pool import AsrSpec, ModelLease, ModelPool
 from ctra.audio.segmenter import EnergySegmenter, Segment
 from ctra.config import Settings
 from ctra.engines import (
@@ -57,11 +58,13 @@ class SessionRuntime:
         store: Store,
         core_settings: Settings,
         engines: EngineStatus,
+        pool: ModelPool,
     ) -> None:
         self.session_id: str = session["id"]
         self.store = store
         self.core_settings = core_settings
         self.engines = engines
+        self.pool = pool
         self.settings = SessionSettings(**session["settings"])
         self.connections: set[Connection] = set()
         self.executor = ActionExecutor(store)
@@ -74,7 +77,9 @@ class SessionRuntime:
         )
         self._runtime_notes: list[str] = []
         self._utterances_since_reason = 0
-        self.transcriber: Transcriber = self._build_transcriber()
+        self._asr_spec: AsrSpec | None = self._resolve_asr_spec()
+        self.transcriber: Transcriber | None = None
+        self._transcriber_lease: ModelLease | None = None
         self.reasoner: Reasoner = self._build_reasoner()
         self.synthesizer: SpeechSynthesizer = self._build_synthesizer()
 
@@ -91,6 +96,7 @@ class SessionRuntime:
         self._closed = False
         self._last_level_at = 0.0
         self._last_audio_info_at = 0.0
+        self._last_activity = time.monotonic()
         self.recorder: AudioRecorder | None = (
             AudioRecorder(recording_path(core_settings.data_dir, self.session_id))
             if core_settings.record_audio
@@ -98,30 +104,31 @@ class SessionRuntime:
         )
 
     # --- lifecycle ----------------------------------------------------
-    def _build_transcriber(self) -> Transcriber:
+    def _resolve_asr_spec(self) -> AsrSpec | None:
+        """Resolve the configured engine to a pool key, or ``None`` for mock."""
         wanted = self.settings.asr_engine
         available = self.engines.asr_available
         if wanted == "mock":
-            return fallback_transcriber()
+            return None
         if wanted == "auto":
             if self.engines.asr_engine == "faster-whisper":
-                return make_transcriber(
+                return AsrSpec(
                     "faster-whisper",
                     self.settings.asr_model,
                     device=self.core_settings.asr_device,
                     compute_type=self.core_settings.asr_compute_type,
                 )
             if self.engines.asr_engine == "sherpa-onnx":
-                return make_transcriber(
+                return AsrSpec(
                     "sherpa-onnx",
                     self.engines.asr_model,
                     model_dir=self.engines.asr_model_dir,
                     num_threads=self.engines.asr_num_threads,
                 )
-            return fallback_transcriber()
+            return None
         if wanted == "faster-whisper":
             if "faster-whisper" in available:
-                return make_transcriber(
+                return AsrSpec(
                     "faster-whisper",
                     self.settings.asr_model,
                     device=self.core_settings.asr_device,
@@ -130,10 +137,10 @@ class SessionRuntime:
             self._runtime_notes.append(
                 "faster-whisper requested by this profile but unavailable; using mock ASR"
             )
-            return fallback_transcriber()
+            return None
         if wanted == "sherpa-onnx":
             if "sherpa-onnx" in available:
-                return make_transcriber(
+                return AsrSpec(
                     "sherpa-onnx",
                     self.engines.asr_model,
                     model_dir=self.engines.asr_model_dir,
@@ -142,9 +149,32 @@ class SessionRuntime:
             self._runtime_notes.append(
                 "sherpa-onnx requested by this profile but unavailable; using mock ASR"
             )
-            return fallback_transcriber()
+            return None
         self._runtime_notes.append(f"Unknown ASR engine '{wanted}'; using mock ASR")
-        return fallback_transcriber()
+        return None
+
+    async def _acquire_transcriber(self) -> None:
+        if self._asr_spec is None:
+            self.transcriber = fallback_transcriber()
+            self._transcriber_lease = None
+            return
+        try:
+            lease = await self.pool.acquire(self._asr_spec)
+        except Exception as exc:  # noqa: BLE001 - keep the session alive
+            log.exception("Could not acquire an ASR model for %s: %s", self.session_id, exc)
+            self._runtime_notes.append(f"ASR model unavailable; using mock transcription ({exc})")
+            self.transcriber = fallback_transcriber()
+            self._transcriber_lease = None
+            return
+        self._transcriber_lease = lease
+        self.transcriber = lease.transcriber
+
+    async def _release_transcriber(self) -> None:
+        lease = self._transcriber_lease
+        self._transcriber_lease = None
+        if lease is not None:
+            with _suppress():
+                await lease.release()
 
     def _build_reasoner(self) -> Reasoner:
         if not self.settings.reasoning_enabled:
@@ -171,7 +201,17 @@ class SessionRuntime:
 
     def engine_info(self) -> dict[str, Any]:
         """Effective engines for this session, not just process defaults."""
-        asr_engine = self.transcriber.engine
+        if self.transcriber is not None:
+            asr_engine = self.transcriber.engine
+            asr_model = self.transcriber.model
+            asr_device = getattr(self.transcriber, "device", None)
+            asr_compute_type = getattr(self.transcriber, "compute_type", None)
+        else:
+            spec = self._asr_spec
+            asr_engine = spec.engine if spec is not None else "mock"
+            asr_model = spec.model if spec is not None else "mock-asr-1"
+            asr_device = spec.device if spec is not None else "none"
+            asr_compute_type = spec.compute_type if spec is not None else "none"
         if self.settings.reasoning_enabled:
             llm_engine = self.reasoner.engine
             llm_model = self.reasoner.model
@@ -182,12 +222,12 @@ class SessionRuntime:
         return {
             "asr": {
                 "engine": asr_engine,
-                "model": self.transcriber.model,
+                "model": asr_model,
                 "local": True,
                 "mock": asr_engine == "mock",
                 "available": list(self.engines.asr_available),
-                "device": getattr(self.transcriber, "device", None),
-                "compute_type": getattr(self.transcriber, "compute_type", None),
+                "device": asr_device,
+                "compute_type": asr_compute_type,
             },
             "llm": {
                 "engine": llm_engine,
@@ -210,6 +250,8 @@ class SessionRuntime:
         return recording_info(self.core_settings.data_dir, self.session_id)
 
     async def start(self) -> None:
+        if self.transcriber is None:
+            await self._acquire_transcriber()
         if self._asr_task is None:
             self._asr_task = asyncio.create_task(self._asr_worker(), name=f"asr-{self.session_id}")
 
@@ -223,8 +265,10 @@ class SessionRuntime:
         if self._asr_task:
             with _suppress():
                 await self._asr_task
-        with _suppress():
-            await self.transcriber.close()
+        if self.transcriber is not None:
+            with _suppress():
+                await self.transcriber.close()
+        await self._release_transcriber()
         with _suppress():
             await self.reasoner.close()
         with _suppress():
@@ -234,10 +278,23 @@ class SessionRuntime:
                 self.recorder.close()
         self.store.update_session(self.session_id, status="idle")
 
+    def is_idle(self, now: float, ttl: float) -> bool:
+        """True when the session has no clients, work or recent activity."""
+        if self.connections or self.status != "idle":
+            return False
+        if self._reason_task is not None and not self._reason_task.done():
+            return False
+        if self._speech_task is not None and not self._speech_task.done():
+            return False
+        if not self.audio_queue.empty():
+            return False
+        return now - self._last_activity >= ttl
+
     async def connect(self, websocket: WebSocket) -> Connection:
         await websocket.accept()
         connection = Connection(websocket)
         self.connections.add(connection)
+        self._last_activity = time.monotonic()
         await self.start()
         self.status = "listening"
         self.store.update_session(self.session_id, status="listening")
@@ -285,6 +342,7 @@ class SessionRuntime:
 
     # --- inbound ------------------------------------------------------
     async def handle_audio(self, data: bytes) -> None:
+        self._last_activity = time.monotonic()
         if len(data) < 2:
             return
         if len(data) % 2:
@@ -341,6 +399,7 @@ class SessionRuntime:
             )
 
     async def handle_control(self, message: dict[str, Any]) -> None:
+        self._last_activity = time.monotonic()
         kind = message.get("type")
         if kind == "control.ping":
             await self.broadcast({"type": "pong", "ts": time.time()})
@@ -426,9 +485,17 @@ class SessionRuntime:
     # --- engines ------------------------------------------------------
     async def _swap_transcriber(self) -> None:
         old = self.transcriber
-        self.transcriber = self._build_transcriber()
-        with _suppress():
-            await old.close()
+        old_lease = self._transcriber_lease
+        self.transcriber = None
+        self._transcriber_lease = None
+        self._asr_spec = self._resolve_asr_spec()
+        await self._acquire_transcriber()
+        if old is not None:
+            with _suppress():
+                await old.close()
+        if old_lease is not None:
+            with _suppress():
+                await old_lease.release()
         await self.broadcast({"type": "asr.status", **self.engine_info()["asr"], "degraded": False})
 
     async def _swap_reasoner(self) -> None:
@@ -441,10 +508,17 @@ class SessionRuntime:
     async def _degrade_asr(self, exc: Exception) -> None:
         log.exception("ASR failed, falling back to mock: %s", exc)
         old = self.transcriber
+        old_lease = self._transcriber_lease
         self.transcriber = fallback_transcriber()
+        self._transcriber_lease = None
+        self._asr_spec = None
         self._runtime_notes.append(f"ASR failed; using mock transcription ({exc})")
-        with _suppress():
-            await old.close()
+        if old is not None:
+            with _suppress():
+                await old.close()
+        if old_lease is not None:
+            with _suppress():
+                await old_lease.release()
         await self.broadcast(
             {
                 "type": "asr.status",
@@ -699,13 +773,17 @@ class SessionRuntime:
             if segment is None:
                 return
             started = time.perf_counter()
+            transcriber = self.transcriber
+            if transcriber is None:
+                continue
             try:
-                result = await self.transcriber.transcribe(
+                result = await transcriber.transcribe(
                     segment.pcm, self.segmenter.sample_rate, self.settings.asr_language
                 )
             except Exception as exc:  # noqa: BLE001
                 await self._degrade_asr(exc)
                 continue
+            self._last_activity = time.monotonic()
             elapsed_ms = int((time.perf_counter() - started) * 1000)
             text = result.text.strip()
             if not text:
@@ -715,7 +793,7 @@ class SessionRuntime:
             log.info(
                 "asr session=%s engine=%s latency=%dms audio=%dms realtime=%s chars=%d",
                 self.session_id,
-                self.transcriber.engine,
+                transcriber.engine,
                 elapsed_ms,
                 audio_ms,
                 f"{realtime:.2f}x" if realtime else "n/a",
@@ -928,12 +1006,68 @@ class SessionRuntime:
         )
 
 
+class SessionCapacityError(RuntimeError):
+    """Raised when the process is already serving the configured maximum."""
+
+
 class RuntimeHub:
-    def __init__(self, store: Store, settings: Settings, engines: EngineStatus) -> None:
+    def __init__(
+        self,
+        store: Store,
+        settings: Settings,
+        engines: EngineStatus,
+        pool: ModelPool | None = None,
+    ) -> None:
         self.store = store
         self.settings = settings
         self.engines = engines
+        self.pool = (
+            pool
+            if pool is not None
+            else ModelPool(
+                self._build_asr,
+                concurrency=settings.asr_concurrency,
+                idle_seconds=settings.model_idle_s,
+            )
+        )
         self._runtimes: dict[str, SessionRuntime] = {}
+        self._evict_task: asyncio.Task[None] | None = None
+
+    @staticmethod
+    def _build_asr(spec: AsrSpec) -> Transcriber:
+        return make_transcriber(
+            spec.engine,
+            spec.model,
+            model_dir=spec.model_dir,
+            num_threads=spec.num_threads,
+            device=spec.device,
+            compute_type=spec.compute_type,
+        )
+
+    def start(self) -> None:
+        if self._evict_task is None:
+            self._evict_task = asyncio.create_task(
+                self._evict_loop(), name="ctra-model-evict"
+            )
+
+    async def _evict_loop(self) -> None:
+        interval = max(5.0, min(60.0, self.settings.model_idle_s / 2 or 5.0))
+        while True:
+            await asyncio.sleep(interval)
+            with _suppress():
+                await self.evict_idle()
+
+    async def evict_idle(self) -> int:
+        now = time.monotonic()
+        stale = [
+            session_id
+            for session_id, runtime in list(self._runtimes.items())
+            if runtime.is_idle(now, self.settings.model_idle_s)
+        ]
+        for session_id in stale:
+            await self.close(session_id)
+        await self.pool.evict_idle()
+        return len(stale)
 
     async def get(self, session_id: str) -> SessionRuntime | None:
         runtime = self._runtimes.get(session_id)
@@ -942,7 +1076,13 @@ class RuntimeHub:
         session = self.store.get_session(session_id)
         if session is None:
             return None
-        runtime = SessionRuntime(session, self.store, self.settings, self.engines)
+        cap = self.settings.max_sessions
+        if cap > 0 and len(self._runtimes) >= cap:
+            raise SessionCapacityError(
+                f"This process already serves {len(self._runtimes)} sessions "
+                f"(CTRA_MAX_SESSIONS={cap}). Close one or raise the limit."
+            )
+        runtime = SessionRuntime(session, self.store, self.settings, self.engines, self.pool)
         self._runtimes[session_id] = runtime
         await runtime.start()
         return runtime
@@ -953,8 +1093,23 @@ class RuntimeHub:
             await runtime.shutdown()
 
     async def close_all(self) -> None:
+        task, self._evict_task = self._evict_task, None
+        if task is not None:
+            task.cancel()
+            with _suppress():
+                await task
         for session_id in list(self._runtimes):
             await self.close(session_id)
+        await self.pool.close_all()
+
+    def stats(self) -> dict[str, Any]:
+        return {
+            "sessions": len(self._runtimes),
+            "max_sessions": self.settings.max_sessions,
+            "model_idle_s": self.settings.model_idle_s,
+            "asr_concurrency": self.settings.asr_concurrency,
+            "pool": self.pool.stats(),
+        }
 
 
 class _suppress:

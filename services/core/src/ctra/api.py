@@ -72,7 +72,7 @@ from ctra.recordings import (
     waveform_peaks,
 )
 from ctra.resources import catalog_payload, detect_system, estimate_stack, profile_estimate
-from ctra.runtime import RuntimeHub, parse_control
+from ctra.runtime import RuntimeHub, SessionCapacityError, parse_control
 from ctra.schemas import (
     BenchmarkRequest,
     EvalRequest,
@@ -987,7 +987,12 @@ async def session_socket(websocket: WebSocket, session_id: str) -> None:
     if store.get_session(session_id) is None:
         await websocket.close(code=4404, reason="Session not found")
         return
-    runtime = await hub.get(session_id)
+    try:
+        runtime = await hub.get(session_id)
+    except SessionCapacityError as exc:
+        await websocket.accept()
+        await websocket.close(code=4429, reason=str(exc)[:120])
+        return
     if runtime is None:
         await websocket.close(code=4404, reason="Session not found")
         return

@@ -31,6 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         store = Store(settings.db_path)
         engines = await detect_engines(settings)
         hub = RuntimeHub(store, settings, engines)
+        hub.start()
         profiles = ProfileRegistry.load(PROFILES, settings.data_dir)
         app.state.settings = settings
         app.state.store = store
