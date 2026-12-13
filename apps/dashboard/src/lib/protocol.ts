@@ -468,10 +468,30 @@ export type ServerEvent =
       source: string;
       chars?: number;
       words?: number;
+      chunk_count?: number;
+    }
+  | {
+      type: "speech.chunk";
+      id: string;
+      index: number;
+      chunk_count: number;
+      text: string;
+      engine: string;
+      model: string;
+      voice: string | null;
+      language: string | null;
+      mime: string;
+      duration_ms: number;
+      latency_ms?: number;
+      audio: string;
+      trigger: string | null;
+      source: string;
     }
   | {
       type: "speech.final";
       id: string;
+      index?: number;
+      chunk_count?: number;
       text: string;
       engine: string;
       model: string;

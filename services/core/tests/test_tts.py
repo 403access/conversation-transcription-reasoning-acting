@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from ctra.config import Settings
 from ctra.engines import detect_engines
-from ctra.tts.base import Voice, wav_duration_ms
+from ctra.tts.base import Voice, split_speech, wav_duration_ms
 from ctra.tts.espeak import parse_voices as parse_espeak_voices
 from ctra.tts.mock import MockSpeechSynthesizer
 from ctra.tts.say import SaySpeechSynthesizer, parse_voices
@@ -19,6 +19,30 @@ def _synthesize(text: str, language: str | None = None, voice: str | None = None
     return asyncio.run(
         MockSpeechSynthesizer().synthesize(text, language=language, voice=voice)
     )
+
+
+def test_split_speech_prefers_sentence_boundaries() -> None:
+    assert split_speech("One. Two! Three?", 8) == ["One.", "Two!", "Three?"]
+
+
+def test_split_speech_hard_splits_a_long_sentence_at_words() -> None:
+    text = " ".join(["alpha"] * 20)
+
+    chunks = split_speech(text, 20)
+
+    assert len(chunks) > 1
+    assert all(len(chunk) <= 20 for chunk in chunks)
+    assert " ".join(chunks) == text
+
+
+def test_split_speech_keeps_short_replies_whole() -> None:
+    assert split_speech("Hello from the local voice.", 240) == [
+        "Hello from the local voice."
+    ]
+
+
+def test_split_speech_ignores_empty_text() -> None:
+    assert split_speech("   \n ", 240) == []
 
 
 def test_mock_speech_is_a_valid_wav() -> None:

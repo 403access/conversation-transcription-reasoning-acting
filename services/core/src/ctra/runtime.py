@@ -33,7 +33,7 @@ from ctra.llm.parse import split_actions
 from ctra.recordings import AudioRecorder, recording_info, recording_path
 from ctra.schemas import SessionSettings
 from ctra.store import Store, new_id
-from ctra.tts.base import SpeechSynthesizer, Voice
+from ctra.tts.base import SpeechSynthesizer, Voice, split_speech
 
 log = logging.getLogger(__name__)
 
@@ -528,7 +528,10 @@ class SessionRuntime:
         self._speech_state = "synthesizing"
         chars = len(clean)
         words = len(clean.split())
-        started = time.perf_counter()
+        chunk_chars = min(self.core_settings.tts_chunk_chars, self.core_settings.tts_max_chars)
+        chunks = split_speech(clean, chunk_chars)
+        if not chunks:
+            return
 
         await self.broadcast(
             {
@@ -543,69 +546,95 @@ class SessionRuntime:
                 "source": source,
                 "chars": chars,
                 "words": words,
+                "chunk_count": len(chunks),
             }
         )
 
-        try:
-            speech = await self._synthesize(clean, language, voice)
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:  # noqa: BLE001
+        total_duration_ms = 0
+        total_latency_ms = 0
+        total_audio_bytes = 0
+        for index, chunk in enumerate(chunks):
             if generation != self._speech_generation:
                 return
-            if self.synthesizer.engine == "mock":
-                await self._speech_failed(speech_id, exc)
-                return
-            await self._degrade_speech(exc)
+
+            chunk_started = time.perf_counter()
             try:
-                speech = await self._synthesize(clean, language, voice)
-            except Exception as retry_exc:  # noqa: BLE001
-                await self._speech_failed(speech_id, retry_exc)
+                speech = await self._synthesize(chunk, language, voice)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  # noqa: BLE001
+                if generation != self._speech_generation:
+                    return
+                if self.synthesizer.engine == "mock":
+                    await self._speech_failed(speech_id, exc)
+                    return
+                await self._degrade_speech(exc)
+                try:
+                    speech = await self._synthesize(chunk, language, voice)
+                except Exception as retry_exc:  # noqa: BLE001
+                    await self._speech_failed(speech_id, retry_exc)
+                    return
+
+            if generation != self._speech_generation:
                 return
 
-        if generation != self._speech_generation:
-            return
-
-        latency_ms = int((time.perf_counter() - started) * 1000)
-        realtime = (
-            round(speech.duration_ms / latency_ms, 2)
-            if latency_ms and speech.duration_ms
-            else None
-        )
-        log.info(
-            "tts session=%s engine=%s model=%s voice=%s latency=%dms audio=%dms "
-            "realtime=%s chars=%d words=%d",
-            self.session_id,
-            speech.engine,
-            speech.model,
-            speech.voice,
-            latency_ms,
-            speech.duration_ms,
-            f"{realtime:.2f}x" if realtime else "n/a",
-            chars,
-            words,
-        )
-        self._speech_state = "playing"
-        await self.broadcast(
-            {
-                "type": "speech.final",
+            chunk_latency_ms = int((time.perf_counter() - chunk_started) * 1000)
+            total_latency_ms += chunk_latency_ms
+            total_duration_ms += speech.duration_ms
+            total_audio_bytes += len(speech.audio)
+            self._speech_state = "playing"
+            event = {
                 "id": speech_id,
-                "text": clean,
+                "index": index,
+                "chunk_count": len(chunks),
+                "text": chunk,
                 "engine": speech.engine,
                 "model": speech.model,
                 "voice": speech.voice,
                 "language": language,
                 "mime": speech.mime,
                 "duration_ms": speech.duration_ms,
-                "latency_ms": latency_ms,
-                "realtime_factor": realtime,
-                "chars": chars,
-                "words": words,
+                "latency_ms": chunk_latency_ms,
                 "audio": base64.b64encode(speech.audio).decode("ascii"),
                 "trigger": trigger,
                 "source": source,
             }
-        )
+            if index < len(chunks) - 1:
+                await self.broadcast({"type": "speech.chunk", **event})
+                continue
+
+            realtime = (
+                round(total_duration_ms / total_latency_ms, 2)
+                if total_latency_ms and total_duration_ms
+                else None
+            )
+            log.info(
+                "tts session=%s engine=%s model=%s voice=%s chunks=%d latency=%dms "
+                "audio=%dms realtime=%s chars=%d words=%d bytes=%d",
+                self.session_id,
+                speech.engine,
+                speech.model,
+                speech.voice,
+                len(chunks),
+                total_latency_ms,
+                total_duration_ms,
+                f"{realtime:.2f}x" if realtime else "n/a",
+                chars,
+                words,
+                total_audio_bytes,
+            )
+            await self.broadcast(
+                {
+                    "type": "speech.final",
+                    **event,
+                    "text": clean,
+                    "chars": chars,
+                    "words": words,
+                    "duration_ms": total_duration_ms,
+                    "latency_ms": total_latency_ms,
+                    "realtime_factor": realtime,
+                }
+            )
 
     async def _synthesize(
         self, text: str, language: str | None, voice: str | None

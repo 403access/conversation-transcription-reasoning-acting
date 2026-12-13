@@ -39,6 +39,7 @@ make dev-core
 | `CTRA_TTS_VOICE` | empty | Default local voice name |
 | `CTRA_TTS_AUTO_SPEAK` | `false` | New sessions start with spoken reasoning replies |
 | `CTRA_TTS_MAX_CHARS` | `600` | Hard cap on characters sent to a synthesizer |
+| `CTRA_TTS_CHUNK_CHARS` | `240` | Target size of each streamed speech chunk |
 | `CTRA_AUTO_REASON` | `true` | Default auto-reasoning for new sessions |
 | `CTRA_REASON_DEBOUNCE_MS` | `1500` | Quiet window before an automatic pass |
 | `CTRA_CONTEXT_UTTERANCES` | `8` | Number of recent utterances given to the model |

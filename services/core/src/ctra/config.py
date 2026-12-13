@@ -69,6 +69,7 @@ class Settings:
     tts_voice: str | None = None
     tts_auto_speak: bool = False
     tts_max_chars: int = 600
+    tts_chunk_chars: int = 240
     cors_origins: tuple[str, ...] = DEFAULT_CORS_ORIGINS
     auto_reason: bool = True
     reason_debounce_ms: int = 1500
@@ -126,6 +127,7 @@ def load_settings() -> Settings:
         tts_voice=_env("CTRA_TTS_VOICE"),
         tts_auto_speak=_env_bool("CTRA_TTS_AUTO_SPEAK", False),
         tts_max_chars=max(80, _env_int("CTRA_TTS_MAX_CHARS", 600)),
+        tts_chunk_chars=max(80, _env_int("CTRA_TTS_CHUNK_CHARS", 240)),
         cors_origins=DEFAULT_CORS_ORIGINS + extra_origins,
         auto_reason=_env_bool("CTRA_AUTO_REASON", True),
         reason_debounce_ms=_env_int("CTRA_REASON_DEBOUNCE_MS", 1500),
