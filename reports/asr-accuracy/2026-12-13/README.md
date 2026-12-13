@@ -3,6 +3,10 @@
 Full run of the TRA-3 harness over the committed film and meeting fixtures,
 plus the dashboard view that ships the numbers.
 
+> The dashboard catalog has since grown to 49 clips across 1935–2026, five
+> languages and 15 content types. The run below covers the original ten-clip
+> film + AMI set and remains the reference measurement for those clips.
+
 ![Accuracy page in the dashboard](./dashboard.png)
 
 - Machine: Apple M3 MacBook Air, 24 GB, macOS 27.2.1 (`arm64`)

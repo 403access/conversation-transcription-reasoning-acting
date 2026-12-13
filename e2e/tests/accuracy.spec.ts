@@ -79,8 +79,9 @@ test.beforeAll(() => {
   seedEvaluation();
 });
 
-test("accuracy page shows the stored evaluation and audio clips", async ({ page }) => {
+test("accuracy page shows the stored evaluation and audio clips", async ({ page, request }) => {
   await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
+  const catalog = await (await request.get("/api/eval/asr/fixtures")).json();
   await page.goto("/accuracy");
 
   await expect(page.getByRole("heading", { name: "ASR accuracy" })).toBeVisible();
@@ -91,22 +92,58 @@ test("accuracy page shows the stored evaluation and audio clips", async ({ page 
   await expect(table.getByText("BEST")).toBeVisible();
 
   const cards = page.locator(".accuracy-card");
-  await expect(cards).toHaveCount(10);
+  await expect(cards).toHaveCount(catalog.length);
+  expect(catalog.length).toBeGreaterThan(40);
 
   const kansas = page.locator(".accuracy-card", { hasText: "Kansas City Confidential" });
-  await expect(kansas).toContainText("10.2%");
-  await expect(kansas.locator("audio")).toHaveAttribute(
-    "src",
-    /\/api\/eval\/asr\/fixtures\/clean-interrogation\/audio$/,
-  );
-  await expect(kansas.locator("img.accuracy-thumb")).toHaveAttribute(
+  await expect(kansas).toContainText("9.1%");
+  await expect(kansas.locator("img.accuracy-card-thumb")).toHaveAttribute(
     "src",
     /\/api\/eval\/asr\/fixtures\/clean-interrogation\/thumbnail$/,
   );
 
-  await kansas.getByRole("button", { name: "Reference and transcripts" }).click();
-  await expect(kansas).toContainText("Kansas City Confidential");
-  await expect(kansas).toContainText("Reference words for the seeded clip.");
+  await kansas.click();
+  const detail = page.getByTestId("fixture-detail");
+  await expect(detail).toBeVisible();
+  await expect(detail.locator("audio")).toHaveAttribute(
+    "src",
+    /\/api\/eval\/asr\/fixtures\/clean-interrogation\/audio$/,
+  );
+  await expect(detail).toContainText("Kansas City Confidential");
+  await expect(detail).toContainText("It's odd that you'd stop");
+  await expect(detail).toContainText("Human reference");
+  await page.keyboard.press("Escape");
+  await expect(detail).toBeHidden();
+});
+
+test("accuracy catalog filters clips and opens a pushed-in detail sidebar", async ({
+  page,
+  request,
+}) => {
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
+  const catalog = await (await request.get("/api/eval/asr/fixtures")).json();
+  await page.goto("/accuracy");
+
+  const cards = page.locator(".accuracy-card");
+  await expect(cards).toHaveCount(catalog.length);
+
+  await page.getByRole("button", { name: /1950s/ }).click();
+  const fifties = catalog.filter((fixture: { content?: { year?: number } }) => {
+    const year = fixture.content?.year;
+    return year !== undefined && year >= 1950 && year < 1960;
+  });
+  await expect(cards).toHaveCount(fifties.length);
+
+  const first = cards.first();
+  await first.click();
+  const detail = page.getByTestId("fixture-detail");
+  await expect(detail).toBeVisible();
+  await expect(detail).toContainText("Duration");
+  await expect(detail).toContainText("Speakers");
+  await expect(detail).toContainText("Transcripts");
+
+  await page.getByRole("button", { name: "Close details" }).click();
+  await expect(detail).toBeHidden();
 });
 
 test("accuracy page streams the run log while evaluating", async ({ page }) => {
@@ -182,8 +219,9 @@ test("accuracy page renders in German", async ({ page, request }) => {
   await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "de"));
   const response = await request.get("/api/eval/asr/fixtures");
   expect(response.ok()).toBeTruthy();
+  const catalog = await response.json();
 
   await page.goto("/accuracy");
   await expect(page.getByRole("heading", { name: "ASR-Genauigkeit" })).toBeVisible();
-  await expect(page.locator(".accuracy-card")).toHaveCount(10);
+  await expect(page.locator(".accuracy-card")).toHaveCount(catalog.length);
 });

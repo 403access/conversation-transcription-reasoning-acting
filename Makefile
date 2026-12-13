@@ -42,13 +42,13 @@ test-py:
 test-e2e: ## Playwright end-to-end suite (mock engines, fake microphone)
 	npm run test --workspace @ctra/e2e
 
-fixtures-asr: ## Re-cut the TRA-3 film fixtures from public-domain YouTube sources
-	uv run --project services/core --with yt-dlp --with av python services/core/scripts/fetch_asr_fixtures.py
+fixtures-asr: ## Re-cut the accuracy catalog from pinned public media windows
+	uv run --project services/core --with yt-dlp --with av --with imageio-ffmpeg python services/core/scripts/fetch_asr_fixtures.py
 
 fixtures-ami: ## Re-cut the modern meeting fixtures from the AMI corpus
 	uv run --project services/core python services/core/scripts/fetch_ami_fixtures.py
 
-eval-asr: ## WER and latency over the committed film and meeting fixtures
+eval-asr: ## WER and latency over the committed 49-clip accuracy catalog
 	uv run --project services/core python services/core/scripts/eval_asr.py --detail
 
 assess: ## Run the runtime, Ollama, ASR backend and capacity assessments

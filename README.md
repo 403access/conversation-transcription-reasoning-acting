@@ -182,7 +182,7 @@ troubleshooting: [docs/docker.md](./docs/docs/docker.md).
 ```bash
 make test        # pytest: segmenter, actions, REST, WebSocket pipeline, voice
 make test-e2e    # Playwright: fake mic -> transcript -> reasoning -> actions -> voice
-make eval-asr    # WER + latency over seven film and three meeting fixtures
+make eval-asr    # WER + latency over the 49-clip accuracy catalog
 make lint        # ruff + TypeScript
 make build       # dashboard, docs, marketing site
 ```

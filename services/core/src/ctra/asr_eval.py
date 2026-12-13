@@ -13,6 +13,7 @@ transcript for inspection.
 from __future__ import annotations
 
 import contextlib
+import html
 import json
 import os
 import platform
@@ -69,6 +70,7 @@ def _seconds(hours: str, minutes: str, seconds: str, millis: str) -> float:
 def clean_caption_text(text: str) -> str:
     """Turn a subtitle line into spoken words: drop markup, cues and labels."""
     value = _TAG_RE.sub("", text)
+    value = html.unescape(value)
     value = _SOUND_RE.sub(" ", value)
     value = value.replace("♪", " ")
     value = re.sub(r"\s+", " ", value).strip()
@@ -155,6 +157,7 @@ class Fixture:
     reference_file: Path
     thumbnail: Path | None = None
     source: dict[str, Any] = field(default_factory=dict)
+    content: dict[str, Any] = field(default_factory=dict)
     start: float | None = None
     end: float | None = None
     vad_threshold: float | None = None
@@ -221,6 +224,7 @@ def load_manifest(path: Path = FIXTURES_DIR / MANIFEST_NAME) -> list[Fixture]:
                 reference_file=reference_file,
                 thumbnail=thumbnail,
                 source=entry.get("source") or {},
+                content=entry.get("content") or {},
                 start=entry.get("start"),
                 end=entry.get("end"),
                 vad_threshold=(
@@ -296,6 +300,9 @@ async def iter_evaluate(
         for index, fixture in enumerate(fixtures, start=1):
             pcm = read_wav_pcm(fixture.audio)
             reference = fixture.reference
+            # Metadata can carry a regional locale (en-GB, fr-CA) but ASR
+            # engines take the base language code.
+            language = fixture.language.split("-", 1)[0] if fixture.language else None
             with tempfile.TemporaryDirectory(prefix="ctra-eval-") as scratch:
                 raw = Path(scratch) / "fixture.pcm"
                 raw.write_bytes(pcm)
@@ -305,7 +312,7 @@ async def iter_evaluate(
                     raw,
                     models=models,
                     engines=engines,
-                    language=fixture.language,
+                    language=language,
                     reference=reference,
                     limit_bytes=len(pcm),
                     vad_threshold=(
@@ -394,13 +401,20 @@ async def evaluate(
 
 
 def fixture_meta(fixture: Fixture) -> dict[str, Any]:
+    reference = ""
+    if fixture.reference_file.is_file():
+        reference = fixture.reference_file.read_text(encoding="utf-8").strip()
     return {
         "id": fixture.id,
         "profile": fixture.profile,
         "language": fixture.language,
         "duration_s": fixture.duration_s,
         "source": fixture.source,
+        "content": fixture.content,
         "notes": fixture.notes,
+        "reference": reference,
+        "reference_words": len(reference.split()),
+        "has_audio": fixture.audio.is_file(),
         "has_thumbnail": bool(fixture.thumbnail and fixture.thumbnail.is_file()),
     }
 

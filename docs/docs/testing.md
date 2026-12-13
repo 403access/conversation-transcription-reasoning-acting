@@ -48,13 +48,16 @@ so no network calls, model downloads or OS voice processes occur.
 
 ## ASR accuracy fixtures
 
-`make eval-asr` measures real engines against ten 45-second clips: seven
-scenes from public-domain films and three windows from the AMI Meeting Corpus.
-The film reference is the uploader's human-written subtitle track; the AMI
-reference is the corpus's manual word-level transcription. Either way WER
-compares the model with text no speech model produced. The dashboard's
-**Accuracy** page shows the same stored result and can start a run from the
-browser.
+`make eval-asr` measures real engines against the committed speech catalog:
+49 windows recorded between 1935 and 2026, with one to five speakers and five
+languages (`en`, `fr`, `es`, `it`, `de`). The references are human-written:
+uploader subtitles for films, talks, lectures, interviews, audiobooks,
+podcasts, public meetings and courtroom audio, and the AMI corpus's manual
+word-level transcription for the meeting clips. Either way WER compares the
+model with text no speech model produced. The dashboard's **Accuracy** page
+shows the same stored result, filters the catalog by decade, content, language
+and speaker count, and opens every clip's metadata, audio and transcripts in a
+pushed-in detail sidebar.
 
 ```bash
 make eval-asr                       # base + small, per-fixture rows
@@ -63,22 +66,29 @@ uv run --project services/core python \
   parakeet-tdt-0.6b-v3 --detail --json out.json
 ```
 
-| Fixture | Profile | Source | Why it is here |
-| --- | --- | --- | --- |
-| `clean-interrogation` | clean | Kansas City Confidential (1952) | Three speakers in a quiet room, highest speech-to-floor ratio (39 dB) |
-| `accented-kindler` | accented | The Stranger (1946) | Orson Welles speaks German-accented English |
-| `accented-scottish` | accented | The 39 Steps (1935) | Scottish and English regional accents, no music |
-| `accented-ensemble` | accented | Beat the Devil (1953) | Italian, Hungarian and British accents over each other |
-| `noisy-detour` | noisy | Detour (1945) | Poverty-row optical soundtrack, hiss on every line (15 dB) |
-| `noisy-train` | noisy | The Lady Vanishes (1938) | Carriage rumble under overlapping voices (17 dB) |
-| `noisy-score` | noisy | D.O.A. (1950) | Fast dialogue over a continuous jazz score |
-| `modern-meeting-intro` | clean | AMI ES2002a (2005) | Contemporary three-speaker meeting kick-off, headset mix |
-| `modern-meeting-chat` | accented | AMI ES2002a (2005) | British English small talk, headset mix with little overlap |
-| `modern-meeting-room` | noisy | AMI ES2002a (2005) | Same meeting through a table array: distance, reverb and four overlapping voices |
+The catalog deliberately spans very different media:
 
-Profiles follow content and the measured speech-to-floor ratio, not the model
-score. Measured on an M3 MacBook Air (16 kHz mono, production segmenter,
-`beam_size=1`, models loaded once and warmed before timing):
+| Content | Clips | Examples |
+| --- | --- | --- |
+| Film scenes | 10 | 1930s–1960s public-domain features, optical soundtracks, music beds |
+| Talks | 12 | TED/TEDx in English, French, Spanish, Italian and German |
+| Lectures | 4 | Feynman, Lewin, Yale open courseware, a 2024 Edinburgh lecture |
+| Interviews | 4 | Gorbachev, a-ha in 1990, Irish farmers, Margot Robbie |
+| Public speeches | 4 | JFK (1961, 1962), Martin Luther King (1963), Queen Elizabeth (2019) |
+| Meetings | 4 | AMI 2005 headset/table-array plus a 2021 public video call |
+| Audiobooks | 3 | 2017–2026 solo narration, 60 s and 120 s windows |
+| Other | 8 | Podcast, panel, courtroom, sports commentary, street, ASMR, tutorial, mission radio |
+
+Every manifest entry carries a `content` block: kind, recording year, speaker
+count, accent, microphone, environment, music flag, overlap, speech-to-floor
+ratio, topic and caption language. The page renders those fields on the cards
+and in the detail sidebar, alongside the source, licence, reference transcript
+and per-model scores. Profiles follow content and the measured speech-to-floor
+ratio, not the model score.
+
+Measured on the original ten-clip set on an M3 MacBook Air (16 kHz mono,
+production segmenter, `beam_size=1`, models loaded once and warmed before
+timing):
 
 | Model | Engine | WER | p95 utterance | RTF |
 | --- | --- | --- | --- | --- |
@@ -87,31 +97,34 @@ score. Measured on an M3 MacBook Air (16 kHz mono, production segmenter,
 | `large-v3-turbo` | faster-whisper | 15.7% | 16.5 s | 0.7× |
 | `parakeet-tdt-0.6b-v3` | sherpa-onnx | 17.6% | 0.9 s | 15.6× |
 
-p95 is pooled over every utterance in the ten clips, not the maximum of each
-clip's p95.
+p95 is pooled over every utterance in those ten clips, not the maximum of each
+clip's p95. A stored run only scores the clips it covered; run the evaluation
+again to score the whole catalog.
 
 The full run, per-clip table and rejected candidates are archived in
 `reports/asr-accuracy/2026-12-13/` together with a dashboard screenshot.
 
 The fixtures are committed as 16 kHz mono WAVs and `.txt` references, so the
-harness and the page run offline. Film fixtures also carry 480 px scene stills.
-`make fixtures-asr` re-downloads the film sources with `yt-dlp`, slices the
-windows with PyAV, extracts the still with ffmpeg and rewrites the references
-from the subtitle files. `make fixtures-ami` re-downloads AMI meeting audio and
-manual annotations with the standard library and rebuilds the reference from the
-word timings.
+harness and the page run offline. `make fixtures-asr` now downloads only the
+pinned window plus padding with `yt-dlp`/ffmpeg, slices it with PyAV, and
+writes the upload poster as the card image. Previously cached full sources are
+still reused. `make fixtures-ami` re-downloads AMI meeting audio and manual
+annotations with the standard library and rebuilds the reference from the word
+timings.
 
 Two details keep the numbers honest:
 
-- **Screening.** Captions on YouTube are not always verbatim: AI re-dubs replace
-  the audio with paraphrased speech, and some uploads ship translated subtitle
-  packs. Every candidate is transcribed with `small` before it is added; a WER
-  much higher than ~20% means the text is not what the actors say, and the
-  window is dropped or the upload replaced.
+- **Reference provenance.** Captions on YouTube are not always verbatim: AI
+  re-dubs replace the audio with paraphrased speech, and some uploads ship
+  translated subtitle packs. The original film set was screened with `small`
+  before it was added; a WER much higher than ~20% means the text is not what
+  the speakers say, and the window is dropped or the upload replaced. Treat new
+  catalog entries as curated candidates until they have passed the same screen.
 - **Level.** Film mixes arrive far quieter than a close microphone, so speech
   frames sit just above the energy VAD threshold and music fills count as
   speech. The fetch step normalises each window to a microphone-like speech
   level; the threshold itself stays at the production default.
+
 
 Film dialogue is dense, so the segmenter closes utterances later than it would
 on a live conversation. The AMI references keep disfluencies (`um`, `uh`) and
@@ -121,9 +134,14 @@ as corpus-specific and compare models with each other.
 
 ### Screening new fixtures
 
-Three scripts cover the workflow that produced the set:
+The scripts below cover the workflow that produced the set:
 
 ```bash
+# 0. plan the densest cue-aligned window for an existing manifest entry
+uv run --project services/core --with yt-dlp python \
+  services/core/scripts/fetch_asr_fixtures.py --plan --only clean-interrogation \
+  --target clean-interrogation=45
+
 # 1. find long uploads with manual (not auto-generated) English captions
 uv run --project services/core --with yt-dlp python \
   services/core/scripts/discover_asr_fixtures.py --query "Beat the Devil 1953 full movie"

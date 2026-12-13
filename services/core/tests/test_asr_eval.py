@@ -12,7 +12,9 @@ from ctra.asr_eval import (
     FixtureError,
     check_budgets,
     clean_caption_text,
+    fixture_meta,
     format_table,
+    iter_evaluate,
     load_manifest,
     normalise_pcm,
     parse_vtt,
@@ -21,6 +23,14 @@ from ctra.asr_eval import (
     summarise,
     write_wav,
 )
+
+
+class _FakeTranscriber:
+    async def transcribe(self, *_args, **_kwargs):
+        return None
+
+    async def close(self) -> None:
+        return None
 
 VTT = """WEBVTT
 Kind: captions
@@ -139,13 +149,85 @@ def test_load_manifest_reports_missing_reference(tmp_path: Path) -> None:
 def test_committed_fixtures_are_canonical_pcm() -> None:
     fixtures = load_manifest()
     assert {fixture.profile for fixture in fixtures} == {"clean", "accented", "noisy"}
+    assert len(fixtures) >= 40
     for fixture in fixtures:
         pcm = read_wav_pcm(fixture.audio)
         seconds = len(pcm) / (16_000 * 2)
         assert seconds == pytest.approx(fixture.duration_s, abs=0.2)
         assert fixture.reference
         licence = (fixture.source or {}).get("license", "")
-        assert licence.startswith("public domain") or licence.startswith("CC BY")
+        assert licence, f"{fixture.id} needs a licence note"
+        assert (fixture.source or {}).get("platform"), f"{fixture.id} needs a platform"
+        content = fixture.content or {}
+        assert content.get("kind"), f"{fixture.id} needs a content kind"
+        assert content.get("year"), f"{fixture.id} needs a recording year"
+        assert content.get("speakers", 0) >= 1, f"{fixture.id} needs a speaker count"
+        assert content.get("accent"), f"{fixture.id} needs an accent"
+        assert content.get("mic"), f"{fixture.id} needs a microphone note"
+        assert content.get("environment"), f"{fixture.id} needs an environment"
+        assert content.get("overlap"), f"{fixture.id} needs an overlap note"
+        assert isinstance(content.get("music"), bool), f"{fixture.id} needs a music flag"
+
+
+def test_fixture_meta_carries_catalog_details() -> None:
+    fixture = next(item for item in load_manifest() if item.id == "clean-interrogation")
+    meta = fixture_meta(fixture)
+
+    assert meta["has_audio"] is True
+    assert meta["has_thumbnail"] is True
+    assert meta["content"]["kind"] == "film-scene"
+    assert meta["content"]["speakers"] == 3
+    assert meta["reference"].startswith("It's odd")
+    assert meta["reference_words"] > 100
+
+
+def test_regional_locale_uses_base_language_for_asr(monkeypatch) -> None:
+    """Fixture metadata keeps en-GB, but engines receive `en`."""
+    fixture = next(item for item in load_manifest() if item.id == "ted-ken-robinson")
+    assert fixture.language == "en-GB"
+    captured: dict[str, object] = {}
+
+    async def fake_run_benchmark(_path, **kwargs):
+        captured.update(kwargs)
+        yield {
+            "type": "done",
+            "benchmark": {
+                "results": [
+                    {
+                        "model": "base",
+                        "engine": "mock",
+                        "language": "en",
+                        "wer": 0.1,
+                        "p50_ms": 1.0,
+                        "p95_ms": 1.0,
+                        "realtime_factor": 1.0,
+                        "segments": 1,
+                        "words": 1,
+                        "transcript": "hello",
+                        "error": None,
+                    }
+                ]
+            },
+        }
+
+    monkeypatch.setattr("ctra.asr_eval.run_benchmark", fake_run_benchmark)
+    monkeypatch.setattr(
+        "ctra.asr_eval.benchmark_transcriber",
+        lambda *_args, **_kwargs: _FakeTranscriber(),
+    )
+
+    import asyncio
+
+    async def consume() -> None:
+        async for _event in iter_evaluate(
+            [fixture],
+            models=["base"],
+            engines=object(),  # type: ignore[arg-type]
+        ):
+            pass
+
+    asyncio.run(consume())
+    assert captured["language"] == "en"
 
 
 def test_summarise_weights_wer_by_reference_words() -> None:

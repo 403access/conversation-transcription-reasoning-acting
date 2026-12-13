@@ -368,19 +368,47 @@ export type BenchmarkRecord = {
 
 export type EvalProfile = "clean" | "accented" | "noisy";
 
+export type EvalContent = {
+  kind?: string;
+  year?: number;
+  speakers?: number;
+  speaker_notes?: string;
+  accent?: string;
+  mic?: string;
+  environment?: string;
+  music?: boolean;
+  overlap?: "none" | "low" | "medium" | "high" | string;
+  speech_to_floor_db?: number;
+  topic?: string;
+  caption_lang?: string;
+};
+
+export type EvalSource = {
+  platform?: string;
+  url?: string;
+  title?: string;
+  year?: number;
+  license?: string;
+  captions?: string;
+  creator?: string;
+  published?: string;
+  transcript?: string;
+  corpus?: string;
+  meeting?: string;
+  channel?: string;
+};
+
 export type EvalFixture = {
   id: string;
   profile: EvalProfile;
   language: string | null;
   duration_s: number | null;
-  source: {
-    url?: string;
-    title?: string;
-    year?: number;
-    license?: string;
-    captions?: string;
-  };
+  source: EvalSource;
+  content?: EvalContent;
   notes: string;
+  reference?: string;
+  reference_words?: number;
+  has_audio?: boolean;
   has_thumbnail?: boolean;
 };
 

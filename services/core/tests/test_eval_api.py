@@ -41,11 +41,20 @@ def stored_result() -> dict:
 def test_eval_fixtures_have_profiles_and_sources(client: TestClient) -> None:
     payload = client.get("/api/eval/asr/fixtures").json()
 
-    assert len(payload) >= 3
+    assert len(payload) >= 40
     assert {fixture["profile"] for fixture in payload} == {"clean", "accented", "noisy"}
     for fixture in payload:
         assert fixture["source"]["title"]
+        assert fixture["source"]["platform"]
         assert fixture["duration_s"] > 10
+        assert fixture["has_audio"]
+        content = fixture["content"]
+        assert content["kind"]
+        assert content["year"] >= 1900
+        assert content["speakers"] >= 1
+        assert content["accent"]
+        assert fixture["reference"]
+        assert fixture["reference_words"] > 0
 
 
 def test_eval_fixture_audio_is_served_as_wav(client: TestClient) -> None:
