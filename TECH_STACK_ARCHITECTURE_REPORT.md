@@ -446,17 +446,19 @@ Evaluate MLX-LM only if 7B realtime becomes a product goal on Apple Silicon.
 | **faster-whisper base (today)** | 145 MB | 137 MB marginal; 447 MB first | 0.6–1.1 s / 5–20 s | weak (~24 % WER TTS) | **4** |
 | faster-whisper small | 484 MB | ~650 MB plan | ~3 s / 20 s | still weak | 3 |
 | faster-whisper large-v3-turbo | 1.5 GB | 3–5 GB plan | ~16 s / 20 s CPU | strong (~2.4 %) | 3 (assist only) |
-| **Parakeet TDT v3 / sherpa** | 640 MB | **1.1 GB first; +753 MB/session** | 0.9–1.6 s / 5 s | strong | **5 (German), 2 (multi-session)** |
+| **Parakeet TDT v3 / sherpa** | 640 MB | 1.1 GB first; +753 MB/session pre-pool | 0.9–1.6 s / 5 s | strong | **5 (German), 2 (multi-session pre-pool)** |
+| **Apple SpeechAnalyzer (macOS 27+)** | 0 app disk; system asset | **~68 MB core RSS** | **p95 367 ms; 16.3% WER ten fixtures** | supported (`de-DE`), fixed locale | **5 (macOS English), 4 (German)** |
 | whisper.cpp + Metal | 145 MB+ | lower than CTranslate2 | fast | same as Whisper | 4 (runtime alternative) |
 | MLX Whisper | 145 MB+ | unified memory | fast on Mac | same as Whisper | 3 (Mac only) |
 | Moonshine v2 | small | small | streaming | good | 4 (future) |
 | Cloud STT | 0 | 0 | network | strong | 1 (opt-in only) |
 
-**Recommendation:** keep `faster-whisper` as the default for English and
-single-session use. Use Parakeet for German **only after** the shared pool makes
-its per-session memory acceptable, or restrict it to one session. Add
-`large-v3-turbo` to the assist catalogue (it is missing from
-`ASR_MODEL_CHOICES`), and do not put `medium` in a realtime profile.
+**Recommendation:** keep `faster-whisper` as the default for auto-language and
+cross-platform use. On macOS 27+, offer Apple Speech as the fastest English
+option (opt-in profile) and Parakeet for German/cross-platform; the shared pool
+now makes Parakeet’s memory acceptable. Add `large-v3-turbo` to the assist
+catalogue (it is missing from `ASR_MODEL_CHOICES`), and do not put `medium` in a
+realtime profile.
 
 ### 5.4 TTS alternatives
 
