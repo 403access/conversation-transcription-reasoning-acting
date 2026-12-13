@@ -220,6 +220,8 @@ def _start_core(args: argparse.Namespace, data_dir: Path, log_path: Path) -> sub
 def _asr_model_for_engine(engine: str, model: str) -> str:
     if engine == "sherpa-onnx" and model == "base":
         return "parakeet-tdt-0.6b-v3"
+    if engine == "apple-speech" and model == "base":
+        return "en-US"
     return model
 
 
@@ -228,7 +230,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--engine",
         default="faster-whisper",
-        choices=("auto", "faster-whisper", "sherpa-onnx", "mock"),
+        choices=("auto", "faster-whisper", "sherpa-onnx", "apple-speech", "mock"),
     )
     parser.add_argument("--model", default="base", help="ASR model; ignored for mock")
     parser.add_argument("--sessions", type=int, default=3, help="number of sessions to create")

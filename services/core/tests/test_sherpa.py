@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from ctra.asr.catalog import (
+    MOCK_ENGINE,
     SHERPA_ENGINE,
     SHERPA_MODEL,
     SHERPA_MODEL_FILES,
@@ -109,7 +110,8 @@ def test_detection_selects_sherpa_when_requested(monkeypatch, tmp_path: Path) ->
 
     assert status.asr_engine == SHERPA_ENGINE
     assert status.asr_model == SHERPA_MODEL
-    assert status.asr_available == ("mock", SHERPA_ENGINE)
+    assert SHERPA_ENGINE in status.asr_available
+    assert MOCK_ENGINE in status.asr_available
 
 
 def test_detection_falls_back_when_sherpa_model_is_missing(monkeypatch, tmp_path: Path) -> None:

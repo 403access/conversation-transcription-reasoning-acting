@@ -19,7 +19,13 @@ from typing import Any
 import numpy as np
 
 from ctra.asr.base import Transcriber
-from ctra.asr.catalog import SHERPA_ENGINE, SHERPA_MODEL, WHISPER_ENGINE
+from ctra.asr.catalog import (
+    APPLE_SPEECH_ENGINE,
+    APPLE_SPEECH_MODEL,
+    SHERPA_ENGINE,
+    SHERPA_MODEL,
+    WHISPER_ENGINE,
+)
 from ctra.audio.segmenter import EnergySegmenter, Segment
 from ctra.engines import EngineStatus, fallback_transcriber, make_transcriber
 from ctra.recordings import SAMPLE_RATE, duration_ms
@@ -129,6 +135,14 @@ def benchmark_transcriber(engines: EngineStatus, requested_model: str) -> Transc
             SHERPA_MODEL,
             model_dir=engines.asr_model_dir,
             num_threads=engines.asr_num_threads,
+        )
+    if requested_model == APPLE_SPEECH_MODEL:
+        if APPLE_SPEECH_ENGINE not in engines.asr_available or engines.asr_apple_bin is None:
+            return fallback_transcriber()
+        return make_transcriber(
+            APPLE_SPEECH_ENGINE,
+            "en-US",
+            apple_bin=engines.asr_apple_bin,
         )
     if WHISPER_ENGINE in engines.asr_available:
         return make_transcriber(WHISPER_ENGINE, requested_model)

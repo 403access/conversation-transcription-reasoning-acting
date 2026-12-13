@@ -63,6 +63,7 @@ class Settings:
     max_sessions: int = 8
     model_idle_s: int = 300
     sherpa_model_dir: Path | None = None
+    apple_asr_bin: Path | None = None
     llm_engine: str = "auto"
     llm_model: str = "llama3.2:3b"
     llm_num_ctx: int = 4096
@@ -138,6 +139,11 @@ def load_settings() -> Settings:
         sherpa_model_dir=(
             Path(raw).expanduser()
             if (raw := _env("CTRA_SHERPA_MODEL_DIR")) is not None
+            else None
+        ),
+        apple_asr_bin=(
+            Path(raw).expanduser()
+            if (raw := _env("CTRA_APPLE_ASR_BIN")) is not None
             else None
         ),
         llm_engine=(_env("CTRA_LLM_ENGINE", "auto") or "auto").strip().lower(),

@@ -48,6 +48,7 @@ the bottleneck at one to three sessions.
 | faster-whisper `base`, MPS float16, same clip | **1.44 s — 2.06× faster best case**; 1.35–1.6× in a repeat, 99.4% identical text |
 | faster-whisper `base`, ten-fixture eval, MPS vs CPU | 26.1–26.2% WER, p95 1.07–1.12 s vs 0.98–1.10 s — **parity** |
 | Parakeet TDT v3, 8 s clip | 0.89 s warm (~9× realtime, loaded machine) |
+| Apple SpeechAnalyzer, 10-fixture eval | **16.3% WER, p95 367 ms, RTF 36.2×**, 67.8 MB core RSS |
 | 10-fixture eval, loaded machine | base 26.6% WER / 7.2× RTF; Parakeet **17.6% WER / 15.6× RTF** |
 | SQLite, 100 inserts with commit | 6.9 ms (0.07 ms/commit) |
 | EnergySegmenter, 30 s audio | 5.9 ms (0.02% of a core) |

@@ -197,6 +197,12 @@ class SessionRuntime:
                     model_dir=self.engines.asr_model_dir,
                     num_threads=self.engines.asr_num_threads,
                 )
+            if self.engines.asr_engine == "apple-speech":
+                return AsrSpec(
+                    "apple-speech",
+                    self.settings.asr_language or "en-US",
+                    apple_bin=self.engines.asr_apple_bin,
+                )
             return None
         if wanted == "faster-whisper":
             if "faster-whisper" in available:
@@ -220,6 +226,17 @@ class SessionRuntime:
                 )
             self._runtime_notes.append(
                 "sherpa-onnx requested by this profile but unavailable; using mock ASR"
+            )
+            return None
+        if wanted == "apple-speech":
+            if "apple-speech" in available:
+                return AsrSpec(
+                    "apple-speech",
+                    self.settings.asr_language or "en-US",
+                    apple_bin=self.engines.asr_apple_bin,
+                )
+            self._runtime_notes.append(
+                "apple-speech requested by this profile but unavailable; using mock ASR"
             )
             return None
         self._runtime_notes.append(f"Unknown ASR engine '{wanted}'; using mock ASR")
@@ -1403,6 +1420,7 @@ class RuntimeHub:
             num_threads=spec.num_threads,
             device=spec.device,
             compute_type=spec.compute_type,
+            apple_bin=spec.apple_bin,
         )
 
     def start(self) -> None:

@@ -17,7 +17,10 @@ import json
 import sys
 from pathlib import Path
 
+from ctra.asr.apple_speech import default_binary as apple_binary
 from ctra.asr.catalog import (
+    APPLE_SPEECH_ENGINE,
+    APPLE_SPEECH_MODEL,
     SHERPA_ENGINE,
     SHERPA_MODEL,
     WHISPER_ENGINE,
@@ -57,12 +60,19 @@ def build_engines(models: list[str]) -> EngineStatus:
         available.append(WHISPER_ENGINE)
     if module_available("sherpa_onnx") and model_available(model_dir):
         available.append(SHERPA_ENGINE)
+    apple_bin = settings.apple_asr_bin or apple_binary()
+    if apple_bin is not None:
+        available.append(APPLE_SPEECH_ENGINE)
     if not available:
         raise SystemExit(
             "no local ASR engine is installed; run `make models` or `make models-sherpa` first"
         )
     if SHERPA_MODEL in models and SHERPA_ENGINE not in available:
         raise SystemExit(f"{SHERPA_MODEL} is not installed; run `make models-sherpa` first")
+    if APPLE_SPEECH_MODEL in models and APPLE_SPEECH_ENGINE not in available:
+        raise SystemExit(
+            f"{APPLE_SPEECH_MODEL} needs the native helper; run `make native-build`"
+        )
     return EngineStatus(
         asr_engine=WHISPER_ENGINE,
         asr_model=models[0],
@@ -71,6 +81,7 @@ def build_engines(models: list[str]) -> EngineStatus:
         asr_available=tuple(available),
         asr_model_dir=model_dir,
         asr_num_threads=settings.asr_num_threads,
+        asr_apple_bin=apple_bin,
     )
 
 

@@ -23,8 +23,9 @@ class AsrSpec:
     num_threads: int = 4
     device: str = "auto"
     compute_type: str = "auto"
+    apple_bin: Path | None = None
 
-    def key(self) -> tuple[str, str, str, int, str, str]:
+    def key(self) -> tuple[str, str, str, int, str, str, str]:
         return (
             self.engine,
             self.model,
@@ -32,6 +33,7 @@ class AsrSpec:
             self.num_threads,
             self.device,
             self.compute_type,
+            str(self.apple_bin or ""),
         )
 
     def label(self) -> str:

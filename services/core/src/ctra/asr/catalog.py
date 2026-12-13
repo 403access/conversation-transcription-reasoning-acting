@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-ASR_ENGINES = ("auto", "faster-whisper", "sherpa-onnx", "mock")
+ASR_ENGINES = ("auto", "faster-whisper", "sherpa-onnx", "apple-speech", "mock")
 
 WHISPER_ENGINE = "faster-whisper"
 SHERPA_ENGINE = "sherpa-onnx"
+APPLE_SPEECH_ENGINE = "apple-speech"
 MOCK_ENGINE = "mock"
 
 WHISPER_MODELS = (
@@ -36,7 +37,9 @@ SHERPA_MODEL_FILES = (
 SHERPA_MODEL_DISK_BYTES = 640 * 1024**2
 SHERPA_MODEL_LICENSE = "CC-BY-4.0"
 
-ASR_MODEL_CHOICES = (*WHISPER_MODELS, SHERPA_MODEL)
+APPLE_SPEECH_MODEL = "apple-speech"
+
+ASR_MODEL_CHOICES = (*WHISPER_MODELS, SHERPA_MODEL, APPLE_SPEECH_MODEL)
 
 
 def model_options() -> dict[str, list[str]]:
@@ -45,12 +48,17 @@ def model_options() -> dict[str, list[str]]:
         "auto": list(WHISPER_MODELS),
         WHISPER_ENGINE: list(WHISPER_MODELS),
         SHERPA_ENGINE: [SHERPA_MODEL],
+        APPLE_SPEECH_ENGINE: [APPLE_SPEECH_MODEL],
         MOCK_ENGINE: ["mock-asr-1"],
     }
 
 
 def engine_for_model(model: str) -> str:
-    return SHERPA_ENGINE if model == SHERPA_MODEL else WHISPER_ENGINE
+    if model == SHERPA_MODEL:
+        return SHERPA_ENGINE
+    if model == APPLE_SPEECH_MODEL:
+        return APPLE_SPEECH_ENGINE
+    return WHISPER_ENGINE
 
 
 def default_model_dir(data_dir: Path) -> Path:

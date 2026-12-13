@@ -6,8 +6,8 @@ recent conversation, and a small action layer executes what it proposes. Audio,
 inference and state stay on your machine.
 
 - **Local STT** with faster-whisper (CTranslate2), optional Parakeet TDT v3
-  through sherpa-onnx, and a deterministic mock
-  fallback.
+  through sherpa-onnx, optional Apple SpeechAnalyzer on macOS 27+, and a
+  deterministic mock fallback.
 - **Recorded audio** — the raw 16 kHz stream is persisted before segmentation, can
   be replayed or downloaded as WAV, and can be re-benchmarked through different
   Whisper models with latency percentiles and optional WER.
@@ -79,11 +79,13 @@ Enable real local models:
 make models   # uv extra stt + ollama pull llama3.2:3b
 make models-gemma   # optional: gemma3:4b and gemma3:12b
 make models-sherpa  # optional: Parakeet TDT v3 for sherpa-onnx
+make native-build   # optional: Apple SpeechAnalyzer helper (macOS 27+)
 ```
 
 Then restart the core. The startup log reports `asr=faster-whisper/…` and
 `llm=ollama/…` when detection succeeds. Select **STT engine → sherpa-onnx** in a
-session's Settings panel to use the optional CPU-only Parakeet model.
+session's Settings panel to use the optional CPU-only Parakeet model, or
+**apple-speech** on macOS 27+ after `make native-build`.
 
 ## Profiles
 
@@ -197,7 +199,7 @@ Everything has a working default. See [`.env.example`](./.env.example) and
 | Variable | Default |
 | --- | --- |
 | `CTRA_PROFILE` | `balanced` |
-| `CTRA_ASR_ENGINE` | `auto` (`faster-whisper`, `sherpa-onnx` or `mock`) |
+| `CTRA_ASR_ENGINE` | `auto` (`faster-whisper`, `sherpa-onnx`, `apple-speech` or `mock`) |
 | `CTRA_LLM_ENGINE` | `auto` (`ollama` or `mock`) |
 | `CTRA_ASR_MODEL` | `base` (multilingual) |
 | `CTRA_ASR_LANGUAGE` | `auto` |

@@ -98,18 +98,20 @@ The two structural facts behind those numbers:
 | faster-whisper `small`, ten-fixture eval, MPS vs CPU | 21.5% WER both; p95 1.88 s vs 1.46 s in one pair | CPU can win on shorter segments |
 | `base` with `word_timestamps=True` | +8–17% wall time | Paid on every utterance for clickable words |
 | Parakeet TDT v3, 8 s clip | 0.89 s warm | ~9× realtime under load |
+| **Apple SpeechAnalyzer**, ten-fixture eval | **16.3% WER, p95 367 ms, RTF 36.2×** | Native macOS 27+ helper; 67.8 MB core RSS |
 | Eval, 10 fixtures (loaded machine) | base: 7.2× RTF, 26.6% WER, p95 2.0 s | Parakeet: **15.6× RTF, 17.6% WER, p95 0.9 s** |
 | Ollama `llama3.2:3b` @4096 | 13.3 tok/s at load 13.6; 30–38 tok/s idle | Generation, not TTFT, is the cost |
 | `say`, 405 chars | 2.58 s synthesis → 38.2 s audio | 14.8× realtime |
 | SQLite, 100 inserts with commit | 6.9 ms | **0.07 ms/commit — not a bottleneck** |
 | EnergySegmenter, 30 s audio | 5.9 ms | **0.02% of a core** |
-| `waveform_peaks`, 50 MB file | 6.9 ms | O(file) per poll — grows with recording length |
+| `waveform_peaks`, 50 MB file | 6.9 ms one-shot | **Fixed in PR #9**: incremental tail read |
 | base64 + JSON for a 2.4 MB speech event | 2.1 + 5.0 ms | ~7 ms per reply; not the main cost |
 
 The 10-fixture evaluation (seven public-domain film scenes and three AMI meeting
-windows) is the fairest accuracy/speed comparison available today. Parakeet is
-both more accurate and roughly twice as fast as Whisper `base` on that set; its
-cost is memory, not time.
+windows) is the fairest accuracy/speed comparison available today. Apple's
+native SpeechAnalyzer is the fastest and most accurate on this set, but it needs
+macOS 27+ and a fixed locale; Parakeet is the cross-platform runner-up, and its
+cost is memory rather than time.
 
 ## What is *not* the bottleneck
 

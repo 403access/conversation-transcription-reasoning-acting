@@ -347,7 +347,7 @@ Swift just for speed; the measurements show that layer costs milliseconds.
 | --- | --- | --- | --- | --- |
 | **MPS ASR** (not native) | CTranslate2 CPU | 1.4–1.6× ASR typical; 2× best case; word timestamps ~free | Experimental backend; shares GPU with Ollama | **Shipped in PR #9 — verify WER/contention** |
 | **Native ASR sidecar** (Swift + FluidAudio/WhisperKit) | Python ASR process/model per session | 2–4× ASR, streaming partials, 100–500 MB shared, ANE not GPU | 2–4 weeks; macOS-only helper, packaging/signing, WER validation | **Best next step** |
-| **Apple SpeechAnalyzer** (macOS 26+) | ASR model management entirely | Streaming, volatile results, zero app model memory, German supported | 1–2 week spike; accuracy unknown; 10 languages; Apple-controlled model | **Prototype first** |
+| **Apple SpeechAnalyzer** (macOS 27+) | ASR model management entirely | Streaming, volatile results, zero app model memory, German supported; ten-fixture 16.3% WER/p95 367 ms | 1–2 week integration; 10 languages; Apple-controlled model | **Wired opt-in** (`native/ctra-asr`) |
 | **Full native SwiftUI app** | Browser + Python + WebSocket | Removes browser/Python overhead; direct audio; best battery/UX | 2–3 months; loses Linux/Docker/web viewers; packaging/CI | **Only if macOS-first** |
 | **MLX/llama.cpp LLM** | Ollama GGUF | Potentially 1.3–2× decode; better ANE/GPU integration | Model conversion, quality checks; Ollama already Metal | **Test after ASR** |
 | **AVSpeechSynthesizer / native TTS** | `say` subprocess + base64 WAV | Streaming first audio, native playback | macOS-only; loses server-side fan-out unless kept as an option | Pair with native app |
@@ -359,7 +359,7 @@ Swift just for speed; the measurements show that layer costs milliseconds.
 | --- | --- | --- | --- |
 | **FluidAudio** | Parakeet TDT v3 / Ultra / EOU 120M | ANE, 25 European languages, streaming EOU at 160/320 ms, word/token timestamps, very high RTF | Young SDK; macOS/iOS focus; model licenses (Parakeet CC-BY); validate German WER |
 | **WhisperKit** | Whisper tiny→large-v3-turbo | ANE, 100 languages, streaming/eager word confirmation, word timestamps, VAD, diarization ecosystem | Whisper's 30 s window and model accuracy; Core ML model downloads/compile |
-| **Apple SpeechAnalyzer** | Apple's on-device model | Streaming volatile/final results, word timestamps, zero app model memory, German (`de-DE/AT/CH`), OS-managed updates | Only ~10 languages; no custom vocabulary/weights; accuracy not published |
+| **Apple SpeechAnalyzer** | Apple's on-device model | Streaming volatile/final results, word timestamps, zero app model memory, German (`de-DE/AT/CH`), OS-managed updates; **16.3% WER/p95 367 ms ten-fixture** | Only ~10 languages; no auto language detection; no custom vocabulary/weights; accuracy not published |
 | **sherpa-onnx streaming** | Parakeet/Zipformer | Cross-platform, stays in Python, no Swift | CPU only in the current build; CoreML EP was slower than CPU in a quick test |
 
 For a **macOS-first** product, the strongest practical combination is:
@@ -404,10 +404,11 @@ missing or fails, fall back to faster-whisper MPS/CPU.
   delegation and rAF batching address the measured render regressions without a
   rewrite.
 
-**Decision:** integrate and verify PR #9 first; keep the P0 integration work
-above; prototype a native ASR sidecar next; build the full native app only if
-CTRA becomes a macOS-first product and the sidecar proves the accuracy/latency
-win.
+**Decision:** PR #9 is integrated; the P0 fixes are in. The native Apple
+SpeechAnalyzer sidecar is now wired as an opt-in engine and beats the ten-fixture
+baseline (16.3% WER, p95 367 ms, 67.8 MB core RSS). The remaining native work is
+emitting its volatile partials through `transcript.partial`; build the full
+native app only if CTRA becomes a macOS-first product.
 
 ---
 
@@ -477,16 +478,18 @@ Acceptance: final transcript p95 < 1 s after endpoint; first spoken word p95
 < 4 s; 4 sessions < 1 GB ASR; idle returns to baseline; zero dropped utterances
 under normal load.
 
-### Phase 3 — native ASR sidecar (2–4 weeks)
+### Phase 3 — native ASR sidecar (2–4 weeks) — **mostly done**
 
-- Swift helper using FluidAudio Parakeet (first choice) or WhisperKit.
-- Unix socket/JSON-lines protocol; helper owns one model for all sessions.
-- Compare on the ten fixtures plus German: WER, p95, RTF, peak RSS, first
-  partial, energy.
-- Keep CPU/MPS fallback and Linux path.
+- Swift helper using Apple SpeechAnalyzer; `native/ctra-asr`, wired via
+  `CTRA_ASR_ENGINE=apple-speech`.
+- Persistent stdio protocol; one helper process per pooled transcriber.
+- Ten-fixture result: **16.3% WER, p95 367 ms, RTF 36.2×, 67.8 MB core RSS**.
+- Remaining: stream the helper's volatile partials as `transcript.partial`;
+  evaluate FluidAudio Parakeet only if Apple's 10-language limit is a problem.
 
 Acceptance: native path meets or beats Parakeet WER, 2× ASR speed, < 500 MB
-shared, first partial < 600 ms; fallback is seamless.
+shared, first partial < 600 ms; fallback is seamless. **Met on WER/speed/RSS;
+partial event delivery remains.**
 
 ### Phase 4 — native app (only if macOS-first)
 

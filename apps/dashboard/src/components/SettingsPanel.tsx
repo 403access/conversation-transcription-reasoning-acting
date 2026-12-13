@@ -36,6 +36,7 @@ export function SettingsPanel({
     "auto",
     "faster-whisper",
     "sherpa-onnx",
+    "apple-speech",
     "mock",
   ]);
   const [asrModelOptions, setAsrModelOptions] = useState<Record<string, string[]>>({});

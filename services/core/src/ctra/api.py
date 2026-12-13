@@ -19,7 +19,10 @@ from fastapi import (
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 
 from ctra import __version__
+from ctra.asr.apple_speech import default_binary as apple_binary
 from ctra.asr.catalog import (
+    APPLE_SPEECH_ENGINE,
+    APPLE_SPEECH_MODEL,
     ASR_ENGINES,
     ASR_MODEL_CHOICES,
     SHERPA_ENGINE,
@@ -351,6 +354,16 @@ def _preview_transcriber(request: Request, engine: str, model: str):
             )
         elif engine == WHISPER_ENGINE:
             transcriber = make_transcriber(WHISPER_ENGINE, model)
+        elif engine == APPLE_SPEECH_ENGINE:
+            binary = settings.apple_asr_bin or apple_binary()
+            if binary is None:
+                transcriber = MockTranscriber()
+            else:
+                transcriber = make_transcriber(
+                    APPLE_SPEECH_ENGINE,
+                    "en-US",
+                    apple_bin=binary,
+                )
         else:
             transcriber = MockTranscriber()
         cache[key] = transcriber
@@ -764,6 +777,11 @@ def _ensure_eval_models(engines: EngineStatus, models: list[str]) -> None:
             raise HTTPException(status_code=400, detail=f"unknown ASR model '{model}'")
         if model == SHERPA_MODEL:
             available = SHERPA_ENGINE in engines.asr_available and engines.asr_model_dir
+        elif model == APPLE_SPEECH_MODEL:
+            available = (
+                APPLE_SPEECH_ENGINE in engines.asr_available
+                and engines.asr_apple_bin is not None
+            )
         else:
             available = WHISPER_ENGINE in engines.asr_available
         if not available:

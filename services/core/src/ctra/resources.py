@@ -28,11 +28,13 @@ from pathlib import Path
 from typing import Any
 
 from ctra.asr.catalog import (
+    APPLE_SPEECH_ENGINE,
+    APPLE_SPEECH_MODEL,
     ASR_MODEL_CHOICES,
     SHERPA_ENGINE,
     SHERPA_MODEL,
     SHERPA_MODEL_DISK_BYTES,
-    WHISPER_ENGINE,
+    engine_for_model,
     model_available,
 )
 
@@ -337,10 +339,19 @@ SHERPA_FOOTPRINT = Footprint(
     label="Parakeet TDT 0.6B v3 · int8 ONNX",
 )
 
+APPLE_SPEECH_FOOTPRINT = Footprint(
+    disk_bytes=0,
+    ram_bytes=120 * MB,
+    cpu_cores=2,
+    label="Apple Speech · system-managed",
+)
+
 
 def asr_footprint(engine: str, model: str) -> Footprint:
     if engine == SHERPA_ENGINE or model == SHERPA_MODEL:
         return SHERPA_FOOTPRINT
+    if engine == APPLE_SPEECH_ENGINE or model == APPLE_SPEECH_MODEL:
+        return APPLE_SPEECH_FOOTPRINT
     return whisper_footprint(model)
 
 
@@ -379,6 +390,8 @@ def whisper_model_installed(model: str) -> bool:
 def asr_model_installed(engine: str, model: str, model_dir: Path | None = None) -> bool:
     if engine == SHERPA_ENGINE or model == SHERPA_MODEL:
         return model_dir is not None and model_available(model_dir)
+    if engine == APPLE_SPEECH_ENGINE or model == APPLE_SPEECH_MODEL:
+        return True
     return whisper_model_installed(model)
 
 
@@ -587,7 +600,7 @@ def estimate_stack(
 
 
 def _asr_catalog_entry(model: str) -> dict[str, Any]:
-    engine = SHERPA_ENGINE if model == SHERPA_MODEL else WHISPER_ENGINE
+    engine = engine_for_model(model)
     footprint = asr_footprint(engine, model)
     return {
         "id": model,
