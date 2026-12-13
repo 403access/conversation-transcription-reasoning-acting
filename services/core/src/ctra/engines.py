@@ -152,6 +152,16 @@ async def detect_engines(settings: Settings) -> EngineStatus:
         notes.append(
             "CTRA_ASR_PREFER=apple-speech selects the native Apple Speech engine."
         )
+    elif (
+        settings.asr_prefer == "auto"
+        and apple_available
+        and settings.asr_language
+    ):
+        asr_engine = APPLE_SPEECH_ENGINE
+        notes.append(
+            "A pinned language and the native helper select Apple Speech; "
+            "set CTRA_ASR_PREFER=faster-whisper to keep Whisper."
+        )
     elif settings.asr_prefer == SHERPA_ENGINE and sherpa_available:
         asr_engine = SHERPA_ENGINE
         if whisper_available:

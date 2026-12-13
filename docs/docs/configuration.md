@@ -57,6 +57,11 @@ make dev-core
 | `CTRA_RECORDING_MAX_AGE_DAYS` | `0` | Optional recording age limit in days; `0` disables age retention |
 | `CTRA_CORS_ORIGINS` | empty | Comma-separated extra origins |
 
+`CTRA_ASR_ENGINE=auto` keeps faster-whisper for language-agnostic sessions. On
+macOS 27+, a pinned `CTRA_ASR_LANGUAGE` and a built native helper make Apple
+Speech the automatic choice; set `CTRA_ASR_PREFER=faster-whisper` to override
+that, or `CTRA_ASR_PREFER=apple-speech` to select it even without a language.
+
 Local dev origins (`localhost` / `127.0.0.1` on any port) are always allowed.
 
 ## Language defaults
@@ -158,7 +163,7 @@ Each session stores its own settings, editable in the dashboard:
 | Field | Default | Notes |
 | --- | --- | --- |
 | `profile` | `balanced` | Profile the session was created from; informational |
-| `asr_engine` | `auto` | `auto`, `faster-whisper`, `sherpa-onnx` or `mock` for this session |
+| `asr_engine` | `auto` | `auto`, `faster-whisper`, `sherpa-onnx`, `apple-speech` or `mock` for this session |
 | `asr_model` | from profile | Changing it recreates the ASR engine; Parakeet uses its fixed model id |
 | `llm_engine` | `auto` | `auto`, `ollama` or `mock` for this session |
 | `reasoning_enabled` | `true` | `false` disables reasoning and actions entirely |

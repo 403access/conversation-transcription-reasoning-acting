@@ -85,7 +85,8 @@ make native-build   # optional: Apple SpeechAnalyzer helper (macOS 27+)
 Then restart the core. The startup log reports `asr=faster-whisper/…` and
 `llm=ollama/…` when detection succeeds. Select **STT engine → sherpa-onnx** in a
 session's Settings panel to use the optional CPU-only Parakeet model, or
-**apple-speech** on macOS 27+ after `make native-build`.
+**apple-speech** on macOS 27+ after `make native-build`. With `auto`, a pinned
+`CTRA_ASR_LANGUAGE` plus the native helper selects Apple Speech automatically.
 
 ## Profiles
 
