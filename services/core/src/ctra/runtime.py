@@ -6,8 +6,10 @@ import asyncio
 import base64
 import json
 import logging
+import re
 import sqlite3
 import time
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
@@ -44,6 +46,30 @@ from ctra.tts.base import SpeechSynthesizer, Voice, split_speech
 from ctra.words import word_timings
 
 log = logging.getLogger(__name__)
+
+_SENTENCE_BREAK = re.compile(r"(?<=[.!?…])\s+")
+
+
+@dataclass
+class _SpeechStream:
+    """An in-progress spoken reply fed by a streaming reasoner."""
+
+    speech_id: str
+    language: str | None
+    voice: str | None
+    trigger: str | None
+    source: str
+    queue: asyncio.Queue[str | None] = field(default_factory=asyncio.Queue)
+    enqueued: list[str] = field(default_factory=list)
+    final_text: str = ""
+
+
+def _complete_sentences(text: str) -> tuple[list[str], str]:
+    """Split off complete sentences, keeping the unfinished tail."""
+    parts = _SENTENCE_BREAK.split(text)
+    if len(parts) <= 1:
+        return [], text
+    return [part.strip() for part in parts[:-1] if part.strip()], parts[-1]
 
 
 class Connection:
@@ -130,6 +156,7 @@ class SessionRuntime:
         self._reason_lock = asyncio.Lock()
         self._speech_task: asyncio.Task[None] | None = None
         self._speech_lock = asyncio.Lock()
+        self._speech_stream: _SpeechStream | None = None
         self._speech_generation = 0
         self._speech_current_id: str | None = None
         self._speech_state = "idle"
@@ -667,6 +694,179 @@ class SessionRuntime:
             None,
         )
 
+    # --- streaming speech --------------------------------------------
+    def _start_speech_stream(
+        self,
+        *,
+        language: str | None,
+        trigger: str | None,
+        source: str,
+    ) -> _SpeechStream:
+        if self._speech_task is not None and not self._speech_task.done():
+            self._speech_task.cancel()
+        self._speech_generation += 1
+        stream = _SpeechStream(
+            speech_id=new_id("sp_"),
+            language=language,
+            voice=self.settings.tts_voice,
+            trigger=trigger,
+            source=source,
+        )
+        self._speech_stream = stream
+        self._speech_current_id = stream.speech_id
+        self._speech_state = "synthesizing"
+        self._speech_task = asyncio.create_task(
+            self._speech_stream_worker(stream), name=f"speak-{self.session_id}"
+        )
+        return stream
+
+    def _enqueue_speech(self, stream: _SpeechStream, text: str) -> None:
+        clean = " ".join(str(text).split()).strip()
+        if not clean:
+            return
+        stream.enqueued.append(clean)
+        stream.queue.put_nowait(clean)
+
+    def _close_speech_stream(self, stream: _SpeechStream, final_text: str) -> None:
+        stream.final_text = final_text
+        stream.queue.put_nowait(None)
+
+    def _cancel_speech_stream(self, stream: _SpeechStream) -> None:
+        if self._speech_stream is stream:
+            self._speech_stream = None
+        if self._speech_task is not None and not self._speech_task.done():
+            self._speech_task.cancel()
+        self._speech_state = "idle"
+
+    async def _speech_stream_worker(self, stream: _SpeechStream) -> None:
+        started = time.perf_counter()
+        pending: dict[str, Any] | None = None
+        started_event = False
+        index = 0
+        first_chunk_ms: int | None = None
+        total_latency_ms = 0
+        total_duration_ms = 0
+        generation = self._speech_generation
+
+        try:
+            while True:
+                text = await stream.queue.get()
+                if text is None:
+                    break
+                if generation != self._speech_generation:
+                    return
+                chunk_started = time.perf_counter()
+                try:
+                    speech = await self._synthesize(text, stream.language, stream.voice)
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:  # noqa: BLE001
+                    if generation != self._speech_generation:
+                        return
+                    if self.synthesizer.engine == "mock":
+                        await self._speech_failed(stream.speech_id, exc)
+                        return
+                    await self._degrade_speech(exc)
+                    try:
+                        speech = await self._synthesize(text, stream.language, stream.voice)
+                    except Exception as retry_exc:  # noqa: BLE001
+                        await self._speech_failed(stream.speech_id, retry_exc)
+                        return
+
+                if generation != self._speech_generation:
+                    return
+                chunk_latency_ms = int((time.perf_counter() - chunk_started) * 1000)
+                if first_chunk_ms is None:
+                    first_chunk_ms = int((time.perf_counter() - started) * 1000)
+                total_latency_ms += chunk_latency_ms
+                total_duration_ms += speech.duration_ms
+                event = {
+                    "id": stream.speech_id,
+                    "index": index,
+                    "chunk_count": 0,
+                    "text": text,
+                    "engine": speech.engine,
+                    "model": speech.model,
+                    "voice": speech.voice,
+                    "language": stream.language,
+                    "mime": speech.mime,
+                    "duration_ms": speech.duration_ms,
+                    "latency_ms": chunk_latency_ms,
+                    "audio": base64.b64encode(speech.audio).decode("ascii"),
+                    "trigger": stream.trigger,
+                    "source": stream.source,
+                }
+                if not started_event:
+                    started_event = True
+                    await self.broadcast(
+                        {
+                            "type": "speech.start",
+                            "id": stream.speech_id,
+                            "text": text,
+                            "engine": speech.engine,
+                            "model": speech.model,
+                            "voice": speech.voice,
+                            "language": stream.language,
+                            "trigger": stream.trigger,
+                            "source": stream.source,
+                            "chars": len(text),
+                            "words": len(text.split()),
+                            "chunk_count": 0,
+                        }
+                    )
+                if pending is not None:
+                    await self.broadcast({"type": "speech.chunk", **pending})
+                pending = event
+                index += 1
+
+            if pending is None:
+                return
+            final_text = stream.final_text or " ".join(stream.enqueued)
+            realtime = (
+                round(total_duration_ms / total_latency_ms, 2)
+                if total_latency_ms and total_duration_ms
+                else None
+            )
+            log.info(
+                "tts session=%s engine=%s model=%s voice=%s chunks=%d "
+                "first_chunk=%dms latency=%dms audio=%dms realtime=%s chars=%d "
+                "words=%d",
+                self.session_id,
+                pending["engine"],
+                pending["model"],
+                pending["voice"],
+                index,
+                first_chunk_ms or 0,
+                total_latency_ms,
+                total_duration_ms,
+                f"{realtime:.2f}x" if realtime else "n/a",
+                len(final_text),
+                len(final_text.split()),
+            )
+            await self.broadcast(
+                {
+                    "type": "speech.final",
+                    **pending,
+                    "chunk_count": index,
+                    "text": final_text,
+                    "chars": len(final_text),
+                    "words": len(final_text.split()),
+                    "duration_ms": total_duration_ms,
+                    "latency_ms": total_latency_ms,
+                    "first_chunk_ms": first_chunk_ms,
+                    "realtime_factor": realtime,
+                }
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            log.exception("Streaming speech failed for %s: %s", self.session_id, exc)
+            await self._speech_failed(stream.speech_id, exc)
+        finally:
+            if self._speech_stream is stream:
+                self._speech_stream = None
+                self._speech_state = "idle"
+
     def _schedule_speech(
         self,
         text: str,
@@ -838,6 +1038,7 @@ class SessionRuntime:
 
     async def stop_speech(self, *, reason: str = "operator") -> None:
         self._speech_generation += 1
+        self._speech_stream = None
         task = self._speech_task
         if task is not None and not task.done() and task is not asyncio.current_task():
             task.cancel()
@@ -1018,16 +1219,36 @@ class SessionRuntime:
             ]
 
             chunks: list[str] = []
+            speech_stream: _SpeechStream | None = None
+            speech_buffer = ""
+            speech_fenced = False
+            if self.settings.speak_replies:
+                speech_stream = self._start_speech_stream(
+                    language=language,
+                    trigger=reasoning_id,
+                    source="auto",
+                )
             first_token_ms: int | None = None
             try:
                 async for delta in self.reasoner.stream_chat(messages):
                     if first_token_ms is None:
                         first_token_ms = int((time.perf_counter() - started) * 1000)
                     chunks.append(delta)
+                    if speech_stream is not None:
+                        speech_buffer += delta
+                        if "```" in speech_buffer:
+                            speech_buffer = speech_buffer.split("```", 1)[0]
+                            speech_fenced = True
+                        if not speech_fenced:
+                            sentences, speech_buffer = _complete_sentences(speech_buffer)
+                            for sentence in sentences:
+                                self._enqueue_speech(speech_stream, sentence)
                     await self.broadcast(
                         {"type": "reasoning.delta", "id": reasoning_id, "text": delta}
                     )
             except Exception as exc:  # noqa: BLE001
+                if speech_stream is not None:
+                    self._cancel_speech_stream(speech_stream)
                 await self._degrade_reasoner(exc)
                 await self.broadcast(
                     {
@@ -1079,6 +1300,8 @@ class SessionRuntime:
                     total_tokens=total_tokens,
                 )
             except sqlite3.IntegrityError:
+                if speech_stream is not None:
+                    self._cancel_speech_stream(speech_stream)
                 log.info(
                     "Session %s was deleted during reasoning; dropping result",
                     self.session_id,
@@ -1091,9 +1314,15 @@ class SessionRuntime:
                     "pending_actions": len(proposed),
                 }
             )
-            self._schedule_speech(
-                text, language=language, trigger=record["id"], source="auto"
-            )
+            if speech_stream is not None:
+                spoken = "" if text == "(action only)" else " ".join(text.split())
+                remaining = spoken
+                joined = " ".join(speech_stream.enqueued)
+                if joined and spoken.startswith(joined):
+                    remaining = spoken[len(joined) :].lstrip()
+                if remaining:
+                    self._enqueue_speech(speech_stream, remaining)
+                self._close_speech_stream(speech_stream, spoken)
             for proposed_action in proposed[:4]:
                 await self._execute_action(proposed_action, reasoning_id=record["id"])
 
