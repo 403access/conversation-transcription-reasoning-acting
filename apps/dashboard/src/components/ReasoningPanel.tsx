@@ -1,9 +1,9 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { useI18n } from "../lib/i18n";
 import type { ReasoningEntry, SpeechView } from "../lib/useSession";
 import { Icon } from "./Icon";
 
-export function ReasoningPanel({
+function ReasoningPanelBase({
   entries,
   speech,
   onSpeak,
@@ -171,3 +171,5 @@ export function ReasoningPanel({
     </section>
   );
 }
+
+export const ReasoningPanel = memo(ReasoningPanelBase);

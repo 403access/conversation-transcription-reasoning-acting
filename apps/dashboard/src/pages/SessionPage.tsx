@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ActionsPanel } from "../components/ActionsPanel";
 import { ConnectionDot, EngineBadge, StatusBadge } from "../components/Badges";
@@ -95,6 +95,66 @@ export function SessionPage() {
     }
   };
 
+  const speakReasoning = useCallback(
+    (reasoningId: string, text: string) => speak({ reasoning_id: reasoningId, text }),
+    [speak],
+  );
+
+  const timelineEnd = useMemo(
+    () =>
+      state.utterances.reduce(
+        (max, utterance) => Math.max(max, utterance.end_ms),
+        0,
+      ),
+    [state.utterances],
+  );
+  const timelineTotal = useMemo(
+    () => Math.max(60_000, timelineEnd + 5_000),
+    [timelineEnd],
+  );
+  const activeRange = useMemo(
+    () =>
+      focus
+        ? normalizeRange(focus, timelineTotal)
+        : { start: 0, duration: timelineTotal },
+    [focus, timelineTotal],
+  );
+  const rangeEnd = activeRange.start + activeRange.duration;
+  const visibleUtterances = useMemo(
+    () =>
+      focus
+        ? state.utterances.filter(
+            (utterance) =>
+              utterance.end_ms > activeRange.start && utterance.start_ms < rangeEnd,
+          )
+        : state.utterances,
+    [state.utterances, focus, activeRange.start, rangeEnd],
+  );
+  const rangeSegments = useMemo(
+    () =>
+      state.utterances.map((utterance) => ({
+        id: utterance.id,
+        start: utterance.start_ms,
+        end: utterance.end_ms,
+      })),
+    [state.utterances],
+  );
+  const rangeLabels = useMemo(
+    () => ({
+      group: t("range.group"),
+      startHandle: t("range.startHandle"),
+      endHandle: t("range.endHandle"),
+      startValue: t("range.in"),
+      spanValue: t("range.span"),
+      empty: t("range.emptyTimeline"),
+    }),
+    [t],
+  );
+  const transcriptRange = useMemo(
+    () => (focus ? { start: activeRange.start, end: rangeEnd } : null),
+    [focus, activeRange.start, rangeEnd],
+  );
+
   if (!sessionId) return null;
 
   if (!state.loaded && state.connection !== "open") {
@@ -125,30 +185,12 @@ export function SessionPage() {
     updateSettings({ ...state.session.settings, speak_replies: next });
   };
 
-  const speakReasoning = (reasoningId: string, text: string) =>
-    speak({ reasoning_id: reasoningId, text });
-
   const mockEngines =
     (state.engines?.asr.mock ?? false) ||
     (state.engines?.llm.mock ?? false) ||
     (state.engines?.tts?.mock ?? false);
   const levelBars = 32;
   const meterLevel = Math.min(1, state.level * (micActive ? 6 : 1));
-
-  const timelineEnd = state.utterances.reduce(
-    (max, utterance) => Math.max(max, utterance.end_ms),
-    0,
-  );
-  const timelineTotal = Math.max(60_000, timelineEnd + 5_000);
-  const activeRange = focus
-    ? normalizeRange(focus, timelineTotal)
-    : { start: 0, duration: timelineTotal };
-  const rangeEnd = activeRange.start + activeRange.duration;
-  const visibleUtterances = focus
-    ? state.utterances.filter(
-        (utterance) => utterance.end_ms > activeRange.start && utterance.start_ms < rangeEnd,
-      )
-    : state.utterances;
 
   return (
     <div className="page session-page">
@@ -368,19 +410,8 @@ export function SessionPage() {
                 total={timelineTotal}
                 value={activeRange}
                 onChange={setFocus}
-                segments={state.utterances.map((utterance) => ({
-                  id: utterance.id,
-                  start: utterance.start_ms,
-                  end: utterance.end_ms,
-                }))}
-                labels={{
-                  group: t("range.group"),
-                  startHandle: t("range.startHandle"),
-                  endHandle: t("range.endHandle"),
-                  startValue: t("range.in"),
-                  spanValue: t("range.span"),
-                  empty: t("range.emptyTimeline"),
-                }}
+                segments={rangeSegments}
+                labels={rangeLabels}
               />
               <p className="range-hint">
                 <Icon name="range" size={12} />
@@ -400,7 +431,7 @@ export function SessionPage() {
               <TranscriptPanel
                 utterances={visibleUtterances}
                 totalCount={state.utterances.length}
-                range={focus ? { start: activeRange.start, end: rangeEnd } : null}
+                range={transcriptRange}
                 speaking={state.speaking}
                 micActive={micActive}
                 connection={state.connection}

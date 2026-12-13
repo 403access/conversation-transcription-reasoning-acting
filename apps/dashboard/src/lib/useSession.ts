@@ -116,6 +116,7 @@ const initialState: SessionState = {
 type Action =
   | { type: "connection"; value: SessionState["connection"] }
   | { type: "event"; event: ServerEvent }
+  | { type: "reasoningDeltas"; deltas: { id: string; text: string }[] }
   | { type: "clearError" }
   | { type: "localLevel"; level: number }
   | { type: "speechEnded" }
@@ -222,6 +223,14 @@ function reducer(state: SessionState, action: Action): SessionState {
       };
     case "event":
       break;
+    case "reasoningDeltas":
+      return {
+        ...state,
+        reasoning: state.reasoning.map((entry) => {
+          const delta = action.deltas.find((item) => item.id === entry.id);
+          return delta ? { ...entry, text: entry.text + delta.text } : entry;
+        }),
+      };
     default:
       return state;
   }
@@ -633,6 +642,36 @@ export function useSession(sessionId: string | undefined) {
     playNextRef.current = playNext;
   }, [playNext]);
 
+  const pendingDeltasRef = useRef<Map<string, string>>(new Map());
+  const deltaTimerRef = useRef<number | undefined>(undefined);
+
+  const flushDeltas = useCallback(() => {
+    if (deltaTimerRef.current !== undefined) {
+      window.clearTimeout(deltaTimerRef.current);
+      deltaTimerRef.current = undefined;
+    }
+    if (!pendingDeltasRef.current.size) return;
+    const deltas = Array.from(pendingDeltasRef.current, ([id, text]) => ({
+      id,
+      text,
+    }));
+    pendingDeltasRef.current.clear();
+    dispatch({ type: "reasoningDeltas", deltas });
+  }, []);
+
+  const queueDelta = useCallback(
+    (id: string, text: string) => {
+      pendingDeltasRef.current.set(
+        id,
+        (pendingDeltasRef.current.get(id) ?? "") + text,
+      );
+      if (deltaTimerRef.current === undefined) {
+        deltaTimerRef.current = window.setTimeout(flushDeltas, 50);
+      }
+    },
+    [flushDeltas],
+  );
+
   const enqueueAudio = useCallback((mime: string, audio: string) => {
     audioQueueRef.current.push(`data:${mime};base64,${audio}`);
     if (!audioRef.current) playNextRef.current();
@@ -660,6 +699,13 @@ export function useSession(sessionId: string | undefined) {
         if (typeof message.data !== "string") return;
         try {
           const event = JSON.parse(message.data) as ServerEvent;
+          if (event.type === "reasoning.delta") {
+            queueDelta(event.id, event.text);
+            return;
+          }
+          if (event.type === "reasoning.final" || event.type === "reasoning.failed") {
+            flushDeltas();
+          }
           if (event.type === "speech.start") {
             finalReceivedRef.current = false;
             stopAudio();
@@ -690,10 +736,15 @@ export function useSession(sessionId: string | undefined) {
     return () => {
       disposed = true;
       window.clearTimeout(timer);
+      if (deltaTimerRef.current !== undefined) {
+        window.clearTimeout(deltaTimerRef.current);
+        deltaTimerRef.current = undefined;
+      }
+      pendingDeltasRef.current.clear();
       socketRef.current?.close();
       socketRef.current = null;
     };
-  }, [sessionId, enqueueAudio, stopAudio]);
+  }, [sessionId, enqueueAudio, stopAudio, queueDelta, flushDeltas]);
 
   const send = useCallback((payload: unknown) => {
     const socket = socketRef.current;

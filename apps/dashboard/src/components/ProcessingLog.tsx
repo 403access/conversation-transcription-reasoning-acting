@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { useI18n, type TranslationKey } from "../lib/i18n";
 import type { ActivityEntry, ActivityKind } from "../lib/useSession";
 
@@ -24,7 +25,7 @@ function formatTime(at: number, lang: string): string {
   });
 }
 
-export function ProcessingLog({ activity }: { activity: ActivityEntry[] }) {
+function ProcessingLogBase({ activity }: { activity: ActivityEntry[] }) {
   const { t, lang } = useI18n();
   const rows = [...activity].reverse();
 
@@ -92,3 +93,5 @@ export function ProcessingLog({ activity }: { activity: ActivityEntry[] }) {
     </section>
   );
 }
+
+export const ProcessingLog = memo(ProcessingLogBase);

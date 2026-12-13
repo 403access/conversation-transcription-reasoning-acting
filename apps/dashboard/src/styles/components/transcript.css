@@ -26,6 +26,8 @@
   padding: 10px 8px;
   border-radius: 10px;
   transition: background 120ms ease;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 42px;
 }
 
 .transcript-line:hover {
