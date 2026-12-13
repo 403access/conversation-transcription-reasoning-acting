@@ -197,7 +197,7 @@ speech ends
 ```
 
 Typical **speech end → transcript visible** is now roughly **0.9–1.5 s**;
-**speech end → first spoken word** is roughly **4–7 s**. The structural limits
+**speech end → first spoken word** is roughly **3.8–5.5 s**. The structural limits
 that remain are:
 
 1. **Endpointing still waits for silence** (450 ms, plus ASR pass). No model
@@ -305,11 +305,14 @@ The detailed items below are retained as the rationale.
    - Expected: first words **0.2–0.6 s** after speech, final transcript
      **0.5–0.9 s** after the endpoint; removes the fixed 8 s cut.
 
-6. **Overlap the pipeline instead of running it end to end.**
-   - Start reasoning on a stable partial or on the first sentence of the final
-     transcript; stream LLM tokens; synthesize the first sentence while the LLM
-     continues.
-   - Debounce on semantic boundaries, not a fixed 1.2 s; make it profile-driven.
+6. **Overlap the pipeline instead of running it end to end.** — **speech side done**
+   (`f14d019`), partial-ASR side remains.
+   - Complete sentences are now enqueued to a speech worker while the LLM is
+     still streaming; the first sentence is synthesized and sent without waiting
+     for the full reply.
+   - Remaining: start reasoning on a stable partial or on the first sentence of
+     the final transcript; debounce on semantic boundaries rather than a fixed
+     1.2 s.
    - Expected: first spoken word **~2.5–4 s** instead of 4–7 s.
 
 7. **Recording compression.**
@@ -415,7 +418,7 @@ win.
 | First partial words | — | — | **0.2–0.6 s** |
 | Speech end → final transcript | 1.3–2.4 s | **0.9–1.5 s** | **0.4–0.9 s** |
 | Reasoning start | +1.2 s debounce | +1.2 s debounce | +0.2–0.5 s |
-| First spoken word | 5–10 s | **4–7 s** | **2.5–4 s** |
+| First spoken word | 5–10 s | **3.8–5.5 s** | **2.5–4 s** |
 | 4 Whisper sessions RSS | 924 MB | **288 MB measured** (pool) | ~0.5–1 GB shared |
 | 3 Parakeet sessions RSS | ~2.7 GB | **~1.25 GB measured for 2** (pool) | ~0.5–1 GB shared |
 | Dashboard renders/s | 15–50 full page | **2–5 isolated** | 2–5 isolated |

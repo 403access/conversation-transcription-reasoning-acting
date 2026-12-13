@@ -26,6 +26,7 @@ cost single-digit milliseconds per event.
 | Shorter VAD hangover and forced segments | Shipped |
 | Ollama `keep_alive`, bounded `num_predict`, `/api/ps` | Shipped |
 | Sentence-chunked TTS with client playback queue | Shipped |
+| Sentence streaming while the LLM is still generating | Shipped |
 | Memoised dashboard trees, batched deltas, incremental peaks | Shipped |
 | Shared ASR pool, idle eviction, session cap | Shipped |
 | Per-session recording budget and age/total retention | Shipped |
@@ -171,8 +172,8 @@ Modelled from the measured stage costs above; ranges are deliberately wide.
 | **Transcript visible** | **~1.65 s** | **~0.95 s** |
 | Debounce (profile-dependent) | 1.2 s | 1.2 s |
 | LLM (80 words) | 2.4 s | 1.8 s |
-| First TTS audio | 2.0 s | 0.45 s |
-| **Speech end → first spoken word** | **~8.3 s** | **~4.4 s** |
+| First TTS audio | 2.0 s | **0.3–0.9 s** (first sentence, overlapped with the LLM) |
+| **Speech end → first spoken word** | **~8.3 s** | **~3.8–5.5 s** |
 
 ## Capacity
 
