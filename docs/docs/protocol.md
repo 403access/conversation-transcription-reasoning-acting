@@ -307,6 +307,26 @@ The same `audio` object is included in `GET /api/sessions/{id}` and the
 `session.snapshot` WebSocket event. While a session is listening, the server
 also emits `audio.progress` about once per second as the recording grows.
 
+### `GET /api/sessions/{id}/audio/peaks`
+
+Returns a compact waveform overview of the recording. `buckets` controls the
+resolution (32–2048, default 800) and each value is the loudest absolute sample
+in its slice, normalized to `0…1`. A session without recorded audio returns
+`404`; the response is not cached because the file grows while recording.
+
+```json
+{
+  "available": true,
+  "buckets": 800,
+  "duration_ms": 112000,
+  "sample_rate": 16000,
+  "peaks": [0.0, 0.12, 0.83, 0.0]
+}
+```
+
+The dashboard draws these peaks above the audio player and uses them for
+click-and-drag seeking.
+
 ### `POST /api/sessions/{id}/benchmark`
 
 Replays the stored recording through one or more ASR models and streams NDJSON

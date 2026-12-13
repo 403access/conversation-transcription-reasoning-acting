@@ -4,11 +4,13 @@ import { formatBytes, formatClock, formatDateTime } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import type {
   AudioInfo,
+  AudioPeaks,
   BenchmarkEvent,
   BenchmarkModelResult,
   BenchmarkRecord,
 } from "../lib/protocol";
 import { Icon } from "./Icon";
+import { Waveform } from "./Waveform";
 
 const ASR_MODELS = ["tiny", "base", "small", "medium", "large-v3", "large-v3-turbo", "tiny.en", "base.en"];
 const LANGUAGES: { value: string; label: string }[] = [
@@ -115,10 +117,104 @@ export function RecordingPanel({
   const [history, setHistory] = useState<BenchmarkRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const peaksRef = useRef<AudioPeaks | null>(null);
+  const [peaks, setPeaks] = useState<AudioPeaks | null>(null);
+  const [peaksLoading, setPeaksLoading] = useState(false);
+  const [currentMs, setCurrentMs] = useState(0);
 
   useEffect(() => {
     if (audio) setInfo(audio);
   }, [audio]);
+
+  useEffect(() => {
+    peaksRef.current = null;
+    setPeaks(null);
+    setPeaksLoading(false);
+    setCurrentMs(0);
+  }, [sessionId]);
+
+  const hasAudio = info?.available ?? false;
+  const sizeBytes = info?.size_bytes ?? 0;
+
+  useEffect(() => {
+    if (!hasAudio) {
+      peaksRef.current = null;
+      setPeaks(null);
+      setPeaksLoading(false);
+      return;
+    }
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      setPeaksLoading((loading) => loading || peaksRef.current === null);
+      api
+        .audioPeaks(sessionId, 800, `${sizeBytes}-${version}`)
+        .then((data) => {
+          if (!alive) return;
+          peaksRef.current = data;
+          setPeaks(data);
+        })
+        .catch(() => {
+          if (!alive) return;
+          peaksRef.current = null;
+          setPeaks(null);
+        })
+        .finally(() => {
+          if (alive) setPeaksLoading(false);
+        });
+    }, 350);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [sessionId, hasAudio, sizeBytes, version]);
+
+  useEffect(() => {
+    const element = audioRef.current;
+    if (!element) return;
+    const sync = () => setCurrentMs(Math.max(0, element.currentTime || 0) * 1000);
+    element.addEventListener("timeupdate", sync);
+    element.addEventListener("seeked", sync);
+    element.addEventListener("loadedmetadata", sync);
+    element.addEventListener("ended", sync);
+    return () => {
+      element.removeEventListener("timeupdate", sync);
+      element.removeEventListener("seeked", sync);
+      element.removeEventListener("loadedmetadata", sync);
+      element.removeEventListener("ended", sync);
+    };
+  }, [sessionId, version, hasAudio]);
+
+  useEffect(() => {
+    const element = audioRef.current;
+    if (!element) return;
+    let frame = 0;
+    let last = 0;
+    const tick = (time: number) => {
+      if (time - last >= 33) {
+        last = time;
+        setCurrentMs(Math.max(0, element.currentTime || 0) * 1000);
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    const start = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(tick);
+    };
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      setCurrentMs(Math.max(0, element.currentTime || 0) * 1000);
+    };
+    element.addEventListener("play", start);
+    element.addEventListener("pause", stop);
+    if (!element.paused) start();
+    return () => {
+      cancelAnimationFrame(frame);
+      element.removeEventListener("play", start);
+      element.removeEventListener("pause", stop);
+    };
+  }, [sessionId, version, hasAudio]);
 
   useEffect(() => {
     setLanguageValue(language ?? "auto");
@@ -171,6 +267,22 @@ export function RecordingPanel({
     } catch (err) {
       setError(err instanceof Error ? err.message : t("recording.benchmark.failed"));
     }
+  };
+
+  const seekAudio = (ms: number) => {
+    const element = audioRef.current;
+    if (!element) return;
+    const duration =
+      Number.isFinite(element.duration) && element.duration > 0
+        ? element.duration * 1000
+        : (peaks?.duration_ms ?? info?.duration_ms ?? 0);
+    const target = Math.max(0, Math.min(duration, ms));
+    try {
+      element.currentTime = target / 1000;
+    } catch {
+      /* metadata is not ready yet; the state below still moves the playhead */
+    }
+    setCurrentMs(target);
   };
 
   const toggleModel = (model: string) => {
@@ -271,8 +383,20 @@ export function RecordingPanel({
         <div className="panel-body recording-body">
           {info?.available ? (
             <>
+              <Waveform
+                peaks={peaks?.peaks ?? []}
+                durationMs={peaks?.duration_ms ?? info.duration_ms}
+                currentMs={currentMs}
+                onSeek={seekAudio}
+                label={t("recording.waveform.label")}
+                hint={t("recording.waveform.hint")}
+                loadingLabel={t("recording.waveform.loading")}
+                emptyLabel={t("recording.waveform.empty")}
+                loading={peaksLoading}
+              />
               <audio
                 key={version}
+                ref={audioRef}
                 className="recording-player"
                 controls
                 preload="metadata"

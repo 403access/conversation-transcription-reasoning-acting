@@ -28,6 +28,29 @@ test("replays the recording and benchmarks it with different models", async ({
     "src",
     new RegExp(`/api/sessions/${session.id}/audio`),
   );
+
+  const waveform = page.getByTestId("recording-waveform");
+  await expect(waveform).toBeVisible();
+  await expect(waveform).toHaveAttribute("data-peaks", /^[1-9][0-9]*$/, {
+    timeout: 15_000,
+  });
+  await player.evaluate((element) => {
+    const audio = element as HTMLAudioElement;
+    return audio.readyState >= 1
+      ? Promise.resolve()
+      : new Promise<void>((resolve) => {
+          audio.addEventListener("loadedmetadata", () => resolve(), { once: true });
+        });
+  });
+  const box = await waveform.boundingBox();
+  expect(box).not.toBeNull();
+  if (box) {
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  }
+  await expect
+    .poll(() => player.evaluate((element) => (element as HTMLAudioElement).currentTime))
+    .toBeGreaterThan(0);
+
   await expect(page.getByRole("link", { name: "Download WAV" })).toHaveAttribute(
     "href",
     /download=true/,

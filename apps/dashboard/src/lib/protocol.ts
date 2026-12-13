@@ -292,6 +292,14 @@ export type AudioInfo = {
   mime: string;
 };
 
+export type AudioPeaks = {
+  available: boolean;
+  buckets: number;
+  duration_ms: number;
+  sample_rate: number;
+  peaks: number[];
+};
+
 export type BenchmarkSegment = {
   index: number;
   start_ms: number;

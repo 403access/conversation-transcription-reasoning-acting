@@ -1,6 +1,7 @@
 import type {
   AsrEvalResult,
   AudioInfo,
+  AudioPeaks,
   BenchmarkEvent,
   BenchmarkRecord,
   Engines,
@@ -293,6 +294,11 @@ export const api = {
     return `${base}/api/sessions/${id}/audio${suffix}`;
   },
   audioInfo: (id: string) => request<AudioInfo>(`/api/sessions/${id}/audio/info`),
+  audioPeaks: (id: string, buckets = 800, version?: number | string) => {
+    const params = new URLSearchParams({ buckets: String(buckets) });
+    if (version !== undefined) params.set("v", String(version));
+    return request<AudioPeaks>(`/api/sessions/${id}/audio/peaks?${params.toString()}`);
+  },
   listBenchmarks: (id: string) =>
     request<BenchmarkRecord[]>(`/api/sessions/${id}/benchmarks`),
   benchmark: async (

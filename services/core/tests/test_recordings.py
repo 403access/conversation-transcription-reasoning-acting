@@ -64,6 +64,50 @@ def test_recorded_audio_is_written_and_served_as_wav(client: TestClient) -> None
     assert not path.exists()
 
 
+def test_recorded_audio_waveform_peaks(client: TestClient) -> None:
+    session = client.post("/api/sessions", json={"title": "waveform"}).json()
+    stream_one_utterance(client, session["id"])
+
+    size = len(pcm_tone(1000)) + len(pcm_silence(900))
+    response = client.get(f"/api/sessions/{session['id']}/audio/peaks?buckets=40")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    payload = response.json()
+    assert payload["available"] is True
+    assert payload["buckets"] == 40
+    assert payload["duration_ms"] == round(size / 32_000 * 1000)
+    assert payload["sample_rate"] == 16_000
+    assert len(payload["peaks"]) == 40
+    assert all(0.0 <= peak <= 1.0 for peak in payload["peaks"])
+    # One second of tone followed by 0.9 s of silence: the wave must show both.
+    assert max(payload["peaks"][:16]) > 0.1
+    assert max(payload["peaks"][-16:]) == 0.0
+
+
+def test_waveform_peaks_short_and_missing_recordings(client: TestClient) -> None:
+    session = client.post("/api/sessions", json={"title": "short"}).json()
+    assert (
+        client.get(f"/api/sessions/{session['id']}/audio/peaks").status_code == 404
+    )
+
+    path = recording_path(client.app.state.settings.data_dir, session["id"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(pcm_tone(20))
+    payload = client.get(f"/api/sessions/{session['id']}/audio/peaks?buckets=32").json()
+    assert payload["buckets"] == 32
+    assert len(payload["peaks"]) == 32
+    assert max(payload["peaks"]) > 0.0
+
+    assert (
+        client.get(f"/api/sessions/{session['id']}/audio/peaks?buckets=1").status_code
+        == 422
+    )
+    assert (
+        client.get(f"/api/sessions/{session['id']}/audio/peaks?buckets=99999").status_code
+        == 422
+    )
+
+
 def test_audio_recording_can_be_disabled(client: TestClient) -> None:
     client.app.state.settings = replace(client.app.state.settings, record_audio=False)
     client.app.state.hub.settings = client.app.state.settings

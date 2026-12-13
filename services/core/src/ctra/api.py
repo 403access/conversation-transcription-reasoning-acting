@@ -16,7 +16,7 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
-from fastapi.responses import PlainTextResponse, StreamingResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 
 from ctra import __version__
 from ctra.asr.catalog import (
@@ -57,6 +57,11 @@ from ctra.profiles import (
 from ctra.recordings import (
     HEADER_SIZE,
     MIME,
+    PEAKS_DEFAULT,
+    PEAKS_MAX,
+    PEAKS_MIN,
+    SAMPLE_RATE,
+    duration_ms,
     iter_wav_bytes,
     parse_range,
     recording_info,
@@ -64,6 +69,7 @@ from ctra.recordings import (
     recording_size,
     remove_recording,
     wav_header,
+    waveform_peaks,
 )
 from ctra.resources import catalog_payload, detect_system, estimate_stack, profile_estimate
 from ctra.runtime import RuntimeHub, parse_control
@@ -615,6 +621,31 @@ async def delete_session(request: Request, session_id: str) -> None:
 def session_audio_info(request: Request, session_id: str) -> dict[str, Any]:
     _get_session_or_404(request, session_id)
     return _audio_info(request, session_id)
+
+
+@router.get("/sessions/{session_id}/audio/peaks")
+def session_audio_peaks(
+    request: Request,
+    session_id: str,
+    buckets: int = Query(default=PEAKS_DEFAULT, ge=PEAKS_MIN, le=PEAKS_MAX),
+) -> JSONResponse:
+    """Return a compact waveform overview for the recorded PCM."""
+    _get_session_or_404(request, session_id)
+    path = recording_path(request.app.state.settings.data_dir, session_id)
+    pcm_size = recording_size(path)
+    if pcm_size <= 0:
+        raise HTTPException(status_code=404, detail="No audio recorded for this session")
+    peaks = waveform_peaks(path, buckets)
+    return JSONResponse(
+        {
+            "available": bool(peaks),
+            "buckets": len(peaks),
+            "duration_ms": duration_ms(pcm_size),
+            "sample_rate": SAMPLE_RATE,
+            "peaks": peaks,
+        },
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @router.get("/sessions/{session_id}/audio")

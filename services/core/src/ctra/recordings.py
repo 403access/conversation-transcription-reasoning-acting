@@ -13,12 +13,19 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 SAMPLE_RATE = 16_000
 CHANNELS = 1
 BITS_PER_SAMPLE = 16
 BYTES_PER_SAMPLE = CHANNELS * BITS_PER_SAMPLE // 8
 HEADER_SIZE = 44
 MIME = "audio/wav"
+
+PEAKS_DEFAULT = 800
+PEAKS_MIN = 32
+PEAKS_MAX = 2_048
+_INT16_SCALE = 32_768.0
 
 _RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
 
@@ -63,6 +70,35 @@ def recording_info(
         "bits_per_sample": BITS_PER_SAMPLE,
         "mime": MIME,
     }
+
+
+def waveform_peaks(path: Path, buckets: int) -> list[float]:
+    """Downsample the PCM recording into normalized peak amplitudes.
+
+    Each bucket keeps the largest absolute sample of its slice, so pauses stay
+    near zero while speech fills the wave. The result has one value per bucket
+    in ``0..1`` and can be drawn directly in the dashboard.
+    """
+    count = max(PEAKS_MIN, min(PEAKS_MAX, buckets))
+    samples = recording_size(path) // BYTES_PER_SAMPLE
+    if samples <= 0:
+        return []
+    try:
+        pcm = np.memmap(path, dtype="<i2", mode="r", shape=(samples,))
+    except (OSError, ValueError):
+        return []
+    count = min(count, samples)
+    try:
+        edges = np.linspace(0, samples, count + 1, dtype=np.int64)
+        peaks: list[float] = []
+        for index in range(count):
+            start = int(edges[index])
+            end = int(edges[index + 1])
+            peak = float(np.abs(pcm[start:end]).max()) if end > start else 0.0
+            peaks.append(round(peak / _INT16_SCALE, 3))
+        return peaks
+    finally:
+        del pcm
 
 
 def remove_recording(data_dir: Path, session_id: str) -> None:
