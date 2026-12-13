@@ -1,4 +1,5 @@
 import {
+  memo,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -54,7 +55,7 @@ function tickStep(total: number) {
   return TICK_STEPS.find((step) => step >= target) ?? TICK_STEPS[TICK_STEPS.length - 1];
 }
 
-export function TimeRange({
+function TimeRangeBase({
   total,
   value,
   onChange,
@@ -333,3 +334,5 @@ export function TimeRange({
     </div>
   );
 }
+
+export const TimeRange = memo(TimeRangeBase);

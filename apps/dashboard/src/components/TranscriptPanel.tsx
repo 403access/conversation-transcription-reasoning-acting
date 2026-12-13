@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, memo, useEffect, useRef } from "react";
 import { formatClock } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import type { Utterance } from "../lib/protocol";
@@ -24,7 +24,7 @@ function speakerColor(value: string): string {
   return SPEAKER_PALETTE[hash];
 }
 
-export function TranscriptPanel({
+function TranscriptPanelBase({
   utterances,
   speaking,
   micActive,
@@ -188,3 +188,5 @@ export function TranscriptPanel({
     </section>
   );
 }
+
+export const TranscriptPanel = memo(TranscriptPanelBase);

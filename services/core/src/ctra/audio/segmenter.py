@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import time
 from dataclasses import dataclass
 
 import numpy as np
@@ -15,6 +16,7 @@ class Segment:
     pcm: np.ndarray
     start_ms: int
     end_ms: int
+    closed_at: float = 0.0
 
     @property
     def duration_ms(self) -> int:
@@ -155,6 +157,7 @@ class EnergySegmenter:
             pcm=pcm,
             start_ms=round(start_sample * 1000 / self.sample_rate),
             end_ms=round(end_sample * 1000 / self.sample_rate),
+            closed_at=time.perf_counter(),
         )
 
     def _reset_utterance(self) -> None:

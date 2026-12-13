@@ -23,25 +23,37 @@ make dev-core
 | `CTRA_PROFILE` | `balanced` | Default pipeline profile for new sessions |
 | `CTRA_DATA_DIR` | `./data` | Directory for `ctra.db`, custom profiles and session recordings |
 | `CTRA_ASR_ENGINE` | `auto` | `auto`, `faster-whisper`, `sherpa-onnx` or `mock` |
+| `CTRA_ASR_PREFER` | `auto` | When `CTRA_ASR_ENGINE=auto`, prefer `faster-whisper` or `sherpa-onnx` |
 | `CTRA_ASR_MODEL` | `base` | Multilingual faster-whisper model; use `small` for better German |
 | `CTRA_ASR_LANGUAGE` | `auto` | ISO code (`de`, `en`, …) or `auto` for detection |
+| `CTRA_ASR_DEVICE` | `auto` | CTranslate2 backend: `auto`, `cpu`, `cuda` or `mps`; `auto` prefers MPS on Apple Silicon |
+| `CTRA_ASR_COMPUTE_TYPE` | `auto` | `auto`, `int8`, `float16`, `float32` or `int8_float16`; `auto` uses float16 on MPS/CUDA and int8 on CPU |
 | `CTRA_ASR_NUM_THREADS` | `4` | CPU threads for the sherpa-onnx Parakeet engine |
+| `CTRA_ASR_CONCURRENCY` | `1` | Concurrent decodes per pooled model; `1` serialises them |
+| `CTRA_MAX_SESSIONS` | `8` | Maximum live sessions; `0` disables the limit |
+| `CTRA_MODEL_IDLE_S` | `300` | Unload an idle session and pooled model after this many seconds |
 | `CTRA_SHERPA_MODEL_DIR` | `<data>/models/…` | Optional Parakeet model directory override |
 | `CTRA_LLM_ENGINE` | `auto` | `auto`, `ollama` or `mock` |
 | `CTRA_LLM_MODEL` | `llama3.2:3b` | Ollama model tag |
 | `CTRA_LLM_NUM_CTX` | `4096` | Ollama KV-cache window; keeps memory bounded |
+| `CTRA_LLM_NUM_PREDICT` | `160` | Maximum generated tokens per reasoning pass |
+| `CTRA_LLM_KEEP_ALIVE` | `30m` | How long Ollama keeps the model loaded between passes |
 | `CTRA_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama base URL |
 | `CTRA_TTS_ENGINE` | `auto` | `auto`, `say`, `espeak` or `mock` |
 | `CTRA_TTS_VOICE` | empty | Default local voice name |
 | `CTRA_TTS_AUTO_SPEAK` | `false` | New sessions start with spoken reasoning replies |
 | `CTRA_TTS_MAX_CHARS` | `600` | Hard cap on characters sent to a synthesizer |
+| `CTRA_TTS_CHUNK_CHARS` | `240` | Target size of each streamed speech chunk |
 | `CTRA_AUTO_REASON` | `true` | Default auto-reasoning for new sessions |
 | `CTRA_REASON_DEBOUNCE_MS` | `1500` | Quiet window before an automatic pass |
 | `CTRA_CONTEXT_UTTERANCES` | `8` | Number of recent utterances given to the model |
 | `CTRA_VAD_THRESHOLD` | `0.012` | Normalised RMS threshold for speech |
-| `CTRA_SILENCE_MS` | `650` | Silence needed to close an utterance |
-| `CTRA_MAX_UTTERANCE_MS` | `15000` | Hard cut so latency stays bounded |
+| `CTRA_SILENCE_MS` | `450` | Silence needed to close an utterance |
+| `CTRA_MAX_UTTERANCE_MS` | `8000` | Hard cut so latency stays bounded |
 | `CTRA_RECORD_AUDIO` | `true` | Persist raw PCM before segmentation for replay and benchmarks |
+| `CTRA_RECORDING_MAX_GB` | `2` | Per-session recording budget; recording stops cleanly at the limit |
+| `CTRA_RECORDING_MAX_TOTAL_GB` | `0` | Optional global recording budget; `0` keeps files until their session is deleted |
+| `CTRA_RECORDING_MAX_AGE_DAYS` | `0` | Optional recording age limit in days; `0` disables age retention |
 | `CTRA_CORS_ORIGINS` | empty | Comma-separated extra origins |
 
 Local dev origins (`localhost` / `127.0.0.1` on any port) are always allowed.
@@ -162,7 +174,11 @@ Raw session audio is an append-only PCM file under
 `$CTRA_DATA_DIR/recordings/<session_id>.pcm` (16 kHz mono int16). It is written
 before segmentation, served as a seekable WAV, and deleted with its session. Set
 `CTRA_RECORD_AUDIO=false` to keep only transcripts. Deleting a session cascades
-to all child rows and removes its recording.
+to all child rows and removes its recording. `CTRA_RECORDING_MAX_GB` stops a
+single recording at a fixed budget (and warns at 80%);
+`CTRA_RECORDING_MAX_TOTAL_GB` and `CTRA_RECORDING_MAX_AGE_DAYS` enforce global
+retention at startup and when a session closes. Active sessions are never
+deleted by retention.
 
 There is no migration framework yet; the schema is created with
 `CREATE TABLE IF NOT EXISTS` and is considered pre-1.0.

@@ -25,6 +25,7 @@ for and how aggressively it reasons.
 | `balanced` *(default)* | Realtime | `base` | `llama3.2:3b` | Auto | Everyday local sessions |
 | `low-latency` | Realtime | `tiny` | `llama3.2:3b` | Auto | Fast demos, slow CPUs |
 | `german-office` | Realtime | `small` | `llama3.2:3b` | **de** | German meetings |
+| `parakeet` | Realtime | Parakeet TDT v3 | `llama3.2:3b` | Auto | Fast, accurate English on CPU |
 | `gemma-local` | Realtime | `base` | `gemma3:4b` | Auto | Multilingual local sessions |
 | `quality-review` | Assist | `medium` | `qwen2.5:7b` | Auto | Recorded reviews, interviews |
 | `gemma-quality` | Assist | `medium` | `gemma3:12b` | Auto | Gemma review of recordings |

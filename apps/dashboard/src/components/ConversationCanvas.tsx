@@ -1,4 +1,5 @@
 import {
+  memo,
   useEffect,
   useMemo,
   useRef,
@@ -160,7 +161,7 @@ function tickStep(spanMs: number, width: number): number {
   return TICK_STEPS.find((step) => step >= target) ?? TICK_STEPS[TICK_STEPS.length - 1];
 }
 
-export function ConversationCanvas({
+function ConversationCanvasBase({
   utterances,
   total,
   active = false,
@@ -552,3 +553,5 @@ export function ConversationCanvas({
     </section>
   );
 }
+
+export const ConversationCanvas = memo(ConversationCanvasBase);

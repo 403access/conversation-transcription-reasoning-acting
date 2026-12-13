@@ -47,7 +47,7 @@ from ctra.engines import (
     make_speech_synthesizer,
     make_transcriber,
 )
-from ctra.llm.ollama import list_models, pull_model, show_model
+from ctra.llm.ollama import list_models, loaded_models, pull_model, show_model
 from ctra.profiles import (
     DEFAULT_PROFILE_ID,
     Profile,
@@ -63,6 +63,7 @@ from ctra.recordings import (
     PEAKS_MIN,
     SAMPLE_RATE,
     duration_ms,
+    incremental_peaks,
     iter_wav_bytes,
     parse_range,
     pcm_byte_offset,
@@ -70,12 +71,12 @@ from ctra.recordings import (
     recording_info,
     recording_path,
     recording_size,
+    recordings_usage,
     remove_recording,
     wav_header,
-    waveform_peaks,
 )
 from ctra.resources import catalog_payload, detect_system, estimate_stack, profile_estimate
-from ctra.runtime import RuntimeHub, parse_control
+from ctra.runtime import RuntimeHub, SessionCapacityError, parse_control
 from ctra.schemas import (
     BenchmarkRequest,
     EvalRequest,
@@ -145,6 +146,7 @@ def _audio_info(
         request.app.state.settings.data_dir,
         session_id,
         size_bytes=size_bytes,
+        limit_bytes=request.app.state.settings.recording_max_bytes,
     )
 
 
@@ -439,14 +441,30 @@ async def speak_preview(request: Request, payload: SpeakPreviewRequest) -> dict[
     }
 
 
+@router.get("/diagnostics")
+async def diagnostics(request: Request) -> dict[str, Any]:
+    """Live runtime, model-pool and disk state for operators."""
+    settings = request.app.state.settings
+    system = _system(request)
+    hub = _hub(request)
+    return {
+        "version": __version__,
+        "system": system.to_dict(),
+        "hub": hub.diagnostics(),
+        "recordings": recordings_usage(settings.data_dir),
+        "ollama": {"loaded": await loaded_models(settings.ollama_url)},
+    }
+
+
 @router.get("/system")
-def system_resources(request: Request) -> dict[str, Any]:
+async def system_resources(request: Request) -> dict[str, Any]:
     settings = request.app.state.settings
     engines = _engines(request)
     system = _system(request)
     return {
         "system": system.to_dict(),
         "catalog": catalog_payload(),
+        "ollama": {"loaded": await loaded_models(settings.ollama_url)},
         "defaults": {
             "asr_engine": settings.asr_engine,
             "asr_model": settings.asr_model,
@@ -479,6 +497,8 @@ def estimate_resources(request: Request, payload: ResourceRequest) -> dict[str, 
         system=system,
         installed_models=engines.ollama_models,
         asr_model_dir=request.app.state.settings.sherpa_dir,
+        sessions=payload.sessions,
+        recording_hours=payload.recording_hours,
     )
     return {"system": system.to_dict(), "estimate": estimate}
 
@@ -678,7 +698,7 @@ def session_audio_peaks(
     pcm_size = recording_size(path)
     if pcm_size <= 0:
         raise HTTPException(status_code=404, detail="No audio recorded for this session")
-    peaks = waveform_peaks(path, buckets)
+    peaks = incremental_peaks(path, buckets)
     return JSONResponse(
         {
             "available": bool(peaks),
@@ -1029,7 +1049,12 @@ async def session_socket(websocket: WebSocket, session_id: str) -> None:
     if store.get_session(session_id) is None:
         await websocket.close(code=4404, reason="Session not found")
         return
-    runtime = await hub.get(session_id)
+    try:
+        runtime = await hub.get(session_id)
+    except SessionCapacityError as exc:
+        await websocket.accept()
+        await websocket.close(code=4429, reason=str(exc)[:120])
+        return
     if runtime is None:
         await websocket.close(code=4404, reason="Session not found")
         return

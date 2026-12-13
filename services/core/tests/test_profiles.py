@@ -63,6 +63,7 @@ def test_all_profiles_are_registered_and_localized() -> None:
         "balanced",
         "low-latency",
         "german-office",
+        "parakeet",
         "gemma-local",
         "quality-review",
         "gemma-quality",

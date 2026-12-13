@@ -116,6 +116,7 @@ const initialState: SessionState = {
 type Action =
   | { type: "connection"; value: SessionState["connection"] }
   | { type: "event"; event: ServerEvent }
+  | { type: "reasoningDeltas"; deltas: { id: string; text: string }[] }
   | { type: "clearError" }
   | { type: "localLevel"; level: number }
   | { type: "speechEnded" }
@@ -222,6 +223,14 @@ function reducer(state: SessionState, action: Action): SessionState {
       };
     case "event":
       break;
+    case "reasoningDeltas":
+      return {
+        ...state,
+        reasoning: state.reasoning.map((entry) => {
+          const delta = action.deltas.find((item) => item.id === entry.id);
+          return delta ? { ...entry, text: entry.text + delta.text } : entry;
+        }),
+      };
     default:
       return state;
   }
@@ -484,6 +493,19 @@ function reducer(state: SessionState, action: Action): SessionState {
           detail: event.voice || event.engine,
         }),
       };
+    case "speech.chunk":
+      return {
+        ...state,
+        speech: {
+          ...state.speech,
+          status: "playing",
+          id: event.id,
+          engine: event.engine,
+          model: event.model,
+          voice: event.voice,
+          language: event.language,
+        },
+      };
     case "speech.failed":
       return {
         ...state,
@@ -568,8 +590,13 @@ export function useSession(sessionId: string | undefined) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const socketRef = useRef<WebSocket | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioQueueRef = useRef<string[]>([]);
+  const finalReceivedRef = useRef(false);
+  const playNextRef = useRef<() => void>(() => {});
 
   const stopAudio = useCallback(() => {
+    audioQueueRef.current = [];
+    finalReceivedRef.current = false;
     const audio = audioRef.current;
     if (!audio) return;
     audio.onended = null;
@@ -580,25 +607,75 @@ export function useSession(sessionId: string | undefined) {
     audioRef.current = null;
   }, []);
 
-  const playAudio = useCallback(
-    (src: string) => {
-      stopAudio();
-      const audio = new Audio(src);
-      audio.preload = "auto";
-      audio.onended = () => dispatch({ type: "speechEnded" });
-      audio.onerror = () =>
-        dispatch({ type: "speechError", message: "Audio playback failed." });
-      audioRef.current = audio;
-      void audio.play().catch((error: unknown) => {
-        dispatch({
-          type: "speechError",
-          message:
-            error instanceof Error ? error.message : "Audio playback was blocked.",
-        });
+  const playNext = useCallback(() => {
+    const src = audioQueueRef.current.shift();
+    if (!src) {
+      audioRef.current = null;
+      if (finalReceivedRef.current) {
+        dispatch({ type: "speechEnded" });
+      }
+      return;
+    }
+    const audio = new Audio(src);
+    audio.preload = "auto";
+    audio.onended = () => playNextRef.current();
+    audio.onerror = () => {
+      audioQueueRef.current = [];
+      audioRef.current = null;
+      finalReceivedRef.current = false;
+      dispatch({ type: "speechError", message: "Audio playback failed." });
+    };
+    audioRef.current = audio;
+    void audio.play().catch((error: unknown) => {
+      audioQueueRef.current = [];
+      audioRef.current = null;
+      finalReceivedRef.current = false;
+      dispatch({
+        type: "speechError",
+        message:
+          error instanceof Error ? error.message : "Audio playback was blocked.",
       });
+    });
+  }, []);
+
+  useEffect(() => {
+    playNextRef.current = playNext;
+  }, [playNext]);
+
+  const pendingDeltasRef = useRef<Map<string, string>>(new Map());
+  const deltaTimerRef = useRef<number | undefined>(undefined);
+
+  const flushDeltas = useCallback(() => {
+    if (deltaTimerRef.current !== undefined) {
+      window.clearTimeout(deltaTimerRef.current);
+      deltaTimerRef.current = undefined;
+    }
+    if (!pendingDeltasRef.current.size) return;
+    const deltas = Array.from(pendingDeltasRef.current, ([id, text]) => ({
+      id,
+      text,
+    }));
+    pendingDeltasRef.current.clear();
+    dispatch({ type: "reasoningDeltas", deltas });
+  }, []);
+
+  const queueDelta = useCallback(
+    (id: string, text: string) => {
+      pendingDeltasRef.current.set(
+        id,
+        (pendingDeltasRef.current.get(id) ?? "") + text,
+      );
+      if (deltaTimerRef.current === undefined) {
+        deltaTimerRef.current = window.setTimeout(flushDeltas, 50);
+      }
     },
-    [stopAudio],
+    [flushDeltas],
   );
+
+  const enqueueAudio = useCallback((mime: string, audio: string) => {
+    audioQueueRef.current.push(`data:${mime};base64,${audio}`);
+    if (!audioRef.current) playNextRef.current();
+  }, []);
 
   useEffect(() => () => stopAudio(), [stopAudio]);
 
@@ -622,10 +699,23 @@ export function useSession(sessionId: string | undefined) {
         if (typeof message.data !== "string") return;
         try {
           const event = JSON.parse(message.data) as ServerEvent;
-          if (event.type === "speech.start" || event.type === "speech.stopped") {
+          if (event.type === "reasoning.delta") {
+            queueDelta(event.id, event.text);
+            return;
+          }
+          if (event.type === "reasoning.final" || event.type === "reasoning.failed") {
+            flushDeltas();
+          }
+          if (event.type === "speech.start") {
+            finalReceivedRef.current = false;
             stopAudio();
+          } else if (event.type === "speech.stopped") {
+            stopAudio();
+          } else if (event.type === "speech.chunk") {
+            enqueueAudio(event.mime, event.audio);
           } else if (event.type === "speech.final") {
-            playAudio(`data:${event.mime};base64,${event.audio}`);
+            finalReceivedRef.current = true;
+            enqueueAudio(event.mime, event.audio);
           }
           dispatch({ type: "event", event });
         } catch {
@@ -646,10 +736,15 @@ export function useSession(sessionId: string | undefined) {
     return () => {
       disposed = true;
       window.clearTimeout(timer);
+      if (deltaTimerRef.current !== undefined) {
+        window.clearTimeout(deltaTimerRef.current);
+        deltaTimerRef.current = undefined;
+      }
+      pendingDeltasRef.current.clear();
       socketRef.current?.close();
       socketRef.current = null;
     };
-  }, [sessionId, playAudio, stopAudio]);
+  }, [sessionId, enqueueAudio, stopAudio, queueDelta, flushDeltas]);
 
   const send = useCallback((payload: unknown) => {
     const socket = socketRef.current;

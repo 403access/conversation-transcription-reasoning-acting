@@ -18,13 +18,30 @@ render loop. The expensive wins are model lifecycle (a shared ASR pool) and
 recording retention. Replacing FastAPI, asyncio or SQLite would not help: those
 cost single-digit milliseconds per event.
 
-> **Status:** PR #9 ships most of the P0/P1 plan: MPS ASR, 450/8 s segmentation,
-> Ollama governance, chunked TTS, dashboard render isolation, shared ASR pool,
-> recording guard, queued fan-out, incremental peaks and session-aware
-> diagnostics. Remaining work is the clickable-word integration, conditional
-> word timestamps, streaming ASR/partials, pipeline overlap and Opus/FLAC. See
-> [`NATIVE_PERFORMANCE_PLAN.md`](https://github.com/403access/conversation-transcription-reasoning-acting/blob/main/NATIVE_PERFORMANCE_PLAN.md)
-> for the integration checklist and native decision.
+## Implementation status
+
+| Item | Status |
+| --- | --- |
+| MPS ASR backend on Apple Silicon, CPU fallback | Shipped |
+| Shorter VAD hangover and forced segments | Shipped |
+| Ollama `keep_alive`, bounded `num_predict`, `/api/ps` | Shipped |
+| Sentence-chunked TTS with client playback queue | Shipped |
+| Memoised dashboard trees, batched deltas, incremental peaks | Shipped |
+| Shared ASR pool, idle eviction, session cap | Shipped |
+| Per-session recording budget and age/total retention | Shipped |
+| Session/recording-aware estimator and `/api/diagnostics` | Shipped |
+| Parakeet profile and `CTRA_ASR_PREFER` | Shipped |
+| Opus/FLAC recording archive | Deferred: needs a recording-reader abstraction |
+| Streaming/partial ASR and MLX evaluation | Deferred: research spike |
+
+The deferred items are not blocked by the stack. Recording compression needs the
+WAV range, clips, peaks and benchmark readers to understand a second container;
+streaming ASR needs a model that emits partial hypotheses natively.
+
+The remaining near-term work is the clickable-word integration, conditional word
+timestamps, streaming ASR/partials and pipeline overlap. See
+[`NATIVE_PERFORMANCE_PLAN.md`](https://github.com/403access/conversation-transcription-reasoning-acting/blob/main/NATIVE_PERFORMANCE_PLAN.md)
+for the integration checklist and native decision.
 
 ## Method and caveats
 
@@ -150,10 +167,10 @@ Modelled from the measured stage costs above; ranges are deliberately wide.
 | Segment close | 650 ms | 450 ms |
 | ASR (5 s utterance) | 1.0 s | 0.5 s |
 | **Transcript visible** | **~1.65 s** | **~0.95 s** |
-| Debounce | 1.2 s | 1.2 s (unchanged) |
-| LLM (80 words) | 2.4 s | 1.8 s (160-token cap) |
+| Debounce (profile-dependent) | 1.2 s | 1.2 s |
+| LLM (80 words) | 2.4 s | 1.8 s |
 | First TTS audio | 2.0 s | 0.45 s |
-| **Speech end → first spoken word** | **~8.3 s** | **~4.2 s** |
+| **Speech end → first spoken word** | **~8.3 s** | **~4.4 s** |
 
 ## Capacity
 

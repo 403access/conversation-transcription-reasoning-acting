@@ -213,6 +213,51 @@ def test_manual_speak_and_stop_round_trip(client: TestClient) -> None:
             raise AssertionError("stop_speech was not acknowledged")
 
 
+def test_manual_speak_streams_long_replies_in_chunks(client: TestClient) -> None:
+    session = client.post("/api/sessions", json={"title": "voice chunks"}).json()
+    text = (
+        "The first sentence is deliberately long enough to stand on its own and "
+        "exercise the sentence splitter. The second sentence follows immediately "
+        "and should be synthesized only after the first chunk has been sent to the "
+        "dashboard. The third sentence closes the reply and verifies that the "
+        "aggregate duration and character count still describe the whole text."
+    )
+
+    with client.websocket_connect(f"/ws/{session['id']}") as websocket:
+        websocket.receive_json()  # snapshot
+        websocket.receive_json()  # state
+
+        websocket.send_json({"type": "control.speak", "text": text, "voice": "mock"})
+
+        started = None
+        chunks = []
+        final = None
+        for _ in range(200):
+            message = websocket.receive_json()
+            if message["type"] == "speech.start":
+                started = message
+            elif message["type"] == "speech.chunk":
+                chunks.append(message)
+            elif message["type"] == "speech.final":
+                final = message
+                break
+
+        assert started is not None
+        assert started["chunk_count"] >= 2
+        assert len(chunks) + 1 == started["chunk_count"]
+        assert [chunk["index"] for chunk in chunks] == list(range(len(chunks)))
+        assert all(
+            base64.b64decode(chunk["audio"]).startswith(b"RIFF") for chunk in chunks
+        )
+        assert final is not None
+        assert final["text"] == text
+        assert final["chunk_count"] == started["chunk_count"]
+        assert final["chars"] == len(text)
+        assert final["duration_ms"] >= sum(chunk["duration_ms"] for chunk in chunks)
+        assert final["latency_ms"] >= sum(chunk["latency_ms"] for chunk in chunks)
+        assert base64.b64decode(final["audio"]).startswith(b"RIFF")
+
+
 def test_manual_speak_without_text_or_reasoning_warns(client: TestClient) -> None:
     session = client.post("/api/sessions", json={}).json()
 

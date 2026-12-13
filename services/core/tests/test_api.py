@@ -308,7 +308,7 @@ def test_custom_profile_lifecycle(client: TestClient) -> None:
     listed = client.get("/api/profiles").json()
     ids = [item["id"] for item in listed["profiles"]]
     assert ids[-1] == "my-desk"
-    assert len(ids) == 10
+    assert len(ids) == 11
 
     session = client.post("/api/sessions", json={"profile": "my-desk"}).json()
     assert session["settings"]["profile"] == "my-desk"
@@ -320,6 +320,7 @@ def test_custom_profile_lifecycle(client: TestClient) -> None:
         "balanced",
         "low-latency",
         "german-office",
+        "parakeet",
         "gemma-local",
         "quality-review",
         "gemma-quality",
@@ -361,3 +362,14 @@ def test_built_in_profile_cannot_be_deleted(client: TestClient) -> None:
 def test_custom_profile_is_persisted_in_the_data_dir(client: TestClient, settings) -> None:
     client.post("/api/profiles", json={"id": "kept", "name": "Kept"})
     assert (settings.data_dir / "profiles.json").exists()
+
+
+def test_diagnostics_exposes_runtime_and_recording_state(client: TestClient) -> None:
+    response = client.get("/api/diagnostics")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["version"]
+    assert payload["hub"]["sessions"] == 0
+    assert payload["hub"]["pool"] == []
+    assert payload["recordings"]["files"] == 0
+    assert payload["ollama"]["loaded"] == []

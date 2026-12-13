@@ -44,7 +44,7 @@ test("models page records and transcribes a sample", async ({ page }) => {
   await page.waitForTimeout(800);
   await dialog.getByRole("button", { name: "Stop" }).click();
 
-  await expect(dialog.getByText("Transcript")).toBeVisible();
+  await expect(dialog.getByText("Transcript", { exact: true })).toBeVisible();
   await expect(dialog.getByText("mock · mock-asr-1")).toBeVisible();
 });
 

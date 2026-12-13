@@ -1,16 +1,25 @@
 from __future__ import annotations
 
 import json
+import os
+import time
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from ctra.benchmark import word_error_rate
 from ctra.recordings import (
     HEADER_SIZE,
+    AudioRecorder,
+    RecordingLimitError,
+    enforce_recording_retention,
+    incremental_peaks,
     pcm_byte_offset,
     read_pcm_range,
+    recording_dir,
+    recording_info,
     recording_path,
 )
 from tests.audio import pcm_silence, pcm_tone
@@ -277,3 +286,127 @@ def test_audio_is_saved_before_asr_finishes(client: TestClient) -> None:
                 break
         assert path.exists()
         assert path.stat().st_size == len(pcm_tone(1000))
+
+
+def test_incremental_peaks_follow_a_growing_recording(tmp_path: Path) -> None:
+    path = tmp_path / "growing.pcm"
+    path.write_bytes(pcm_tone(90_000))
+
+    first = incremental_peaks(path, 800)
+    assert len(first) == 800
+    assert max(first) > 0.1
+
+    path.write_bytes(pcm_tone(90_000) + pcm_silence(10_000))
+    second = incremental_peaks(path, 800)
+
+    assert len(second) == 800
+    assert second != first
+    assert max(second[-80:]) == 0.0
+
+
+def test_incremental_peaks_reset_when_the_file_shrinks(tmp_path: Path) -> None:
+    path = tmp_path / "shrinking.pcm"
+    path.write_bytes(pcm_tone(90_000))
+    assert max(incremental_peaks(path, 800)) > 0.1
+
+    path.write_bytes(pcm_silence(90_000))
+    assert max(incremental_peaks(path, 800)) == 0.0
+
+
+def test_recorder_stops_at_the_budget(tmp_path: Path) -> None:
+    path = tmp_path / "recording.pcm"
+    recorder = AudioRecorder(path, max_bytes=100)
+
+    recorder.write(b"\x00" * 80)
+    with pytest.raises(RecordingLimitError):
+        recorder.write(b"\x00" * 40)
+    recorder.close()
+
+    assert path.stat().st_size == 100
+    assert recorder.size_bytes == 100
+    assert recorder.limit_ratio == 1.0
+
+
+def test_recorder_rejects_writes_after_the_budget(tmp_path: Path) -> None:
+    path = tmp_path / "recording.pcm"
+    recorder = AudioRecorder(path, max_bytes=64)
+    recorder.write(b"\x00" * 64)
+
+    with pytest.raises(RecordingLimitError):
+        recorder.write(b"\x00" * 2)
+    recorder.close()
+
+    assert path.stat().st_size == 64
+
+
+def test_recording_info_reports_the_budget(tmp_path: Path) -> None:
+    path = recording_path(tmp_path, "s_budget")
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"\x00" * 100)
+
+    info = recording_info(tmp_path, "s_budget", limit_bytes=200)
+
+    assert info["size_bytes"] == 100
+    assert info["limit_bytes"] == 200
+    assert info["remaining_bytes"] == 100
+    assert info["limit_ratio"] == 0.5
+    assert info["limit_reached"] is False
+
+    reached = recording_info(tmp_path, "s_budget", limit_bytes=100)
+    assert reached["limit_reached"] is True
+    assert reached["remaining_bytes"] == 0
+
+
+def test_retention_removes_old_and_excess_recordings(tmp_path: Path) -> None:
+    directory = recording_dir(tmp_path)
+    directory.mkdir(parents=True)
+    now = time.time()
+    for name, age, size in (
+        ("old.pcm", 3 * 86_400, 100),
+        ("middle.pcm", 2 * 86_400, 100),
+        ("fresh.pcm", 0, 100),
+        ("active.pcm", 4 * 86_400, 100),
+    ):
+        path = directory / name
+        path.write_bytes(b"\x00" * size)
+        stamp = now - age
+        os.utime(path, (stamp, stamp))
+
+    removed = enforce_recording_retention(
+        tmp_path,
+        max_age_days=1,
+        max_total_bytes=150,
+        active_session_ids={"active"},
+        now=now,
+    )
+
+    names = {path.name for path in removed}
+    assert "old.pcm" in names
+    assert "middle.pcm" in names
+    assert "active.pcm" not in names
+    assert (directory / "active.pcm").exists()
+    assert sum(path.stat().st_size for path in directory.iterdir()) <= 150
+
+
+def test_runtime_stops_recording_at_the_budget(client: TestClient) -> None:
+    settings = client.app.state.settings
+    capped = replace(settings, recording_max_gb=10_000 / 1024**3)
+    client.app.state.settings = capped
+    client.app.state.hub.settings = capped
+
+    session = client.post("/api/sessions", json={"title": "budget"}).json()
+    with client.websocket_connect(f"/ws/{session['id']}") as websocket:
+        websocket.receive_json()  # snapshot
+        websocket.receive_json()  # state
+        websocket.send_bytes(pcm_tone(1000))
+
+        warning = None
+        for _ in range(80):
+            message = websocket.receive_json()
+            if message["type"] == "warning" and "recording stopped" in message["message"].lower():
+                warning = message
+                break
+
+    assert warning is not None
+    path = recording_path(client.app.state.settings.data_dir, session["id"])
+    assert 0 < path.stat().st_size <= 10_000
