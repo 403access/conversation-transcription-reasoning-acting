@@ -9,9 +9,8 @@
 > chunked TTS, dashboard memoisation/batching, shared ASR pool, recording guard,
 > queued fan-out, incremental peaks, a multi-session estimator and diagnostics,
 > and a Parakeet profile. The remaining gaps and the integration work are in
-> §1.2 and §4. The local checkout is **not** that merge: local `main` is based on
-> `ac75463` and has two later commits (clickable words, accuracy report) that
-> `origin/main` does not. See the divergence note below before planning more work.
+> §1.2 and §4. Local `main` was merged with `origin/main` in `b793ccc`; the
+> clickable-word and accuracy commits now coexist with PR #9.
 
 ---
 
@@ -68,12 +67,14 @@ conflicts**, with the rest auto-merging:
 | `apps/dashboard/src/pages/SessionPage.tsx` | Auto-merges | Keep PR #9's memoised timeline/panels plus word playback |
 | `apps/dashboard/src/lib/useSession.ts` | Auto-merges | Keep `speech.chunk` queue and batched deltas; word playback is separate |
 
-**Recommendation:** rebase `73c0c99` and `38cebb9` onto `origin/main` (or merge
-`origin/main` into local `main` on an integration branch) before any further
-performance work. The runtime conflict is mostly imports; the real design work
-is `TranscriptPanel` (memoisation vs per-word buttons) and making the merged
-`faster_whisper.py` conditional. Do not evaluate the merged stack from the local
-tree; it does not contain PR #9 yet.
+**Recommendation (done):** rebase `73c0c99` and `38cebb9` onto `origin/main`
+(or merge `origin/main` into local `main` on an integration branch) before any
+further performance work. The runtime conflict was mostly imports; the real
+design work was `TranscriptPanel` (memoisation vs per-word buttons) and making
+the merged `faster_whisper.py` conditional.
+
+**Status:** merged in `b793ccc`; 174 pytest, 28 Playwright, `tsc` and ruff are
+clean. The merged transcript now memoises each line and caches its word timings.
 
 ### 1.3 New feature costs that remain
 
@@ -95,9 +96,10 @@ Even after PR #9, some costs remain visible:
 ### 2.1 MPS: implemented on `origin/main`, not yet integrated locally
 
 PR #9 adds `CTRA_ASR_DEVICE=auto` → MPS on arm64 macOS, `float16`, with a CPU
-int8 fallback. That is the right implementation. The local checkout still has
-the pre-PR `device="auto"` / `int8` path, so the numbers below were measured by
-forcing the backend explicitly with `assess_asr_backend.py`.
+int8 fallback. That is the right implementation. The pre-merge checkout used
+`device="auto"` / `int8`, so the CPU/MPS numbers below were measured by forcing
+the backend explicitly with `assess_asr_backend.py`; the merged tree now has both
+paths and the conditional timestamps described here.
 
 A repeat on the 15 s fixture:
 
@@ -249,14 +251,27 @@ Required verification after integration:
 
 ### 4.2 P0 — integration and cheap remaining wins (days)
 
-1. **Combine MPS + word timestamps in one adapter.**
+**Status after this pass:**
+
+| Item | Status |
+| --- | --- |
+| Merge PR #9 + clickable words/accuracy | **Done** (`b793ccc`); 174 pytest, 28 Playwright, tsc/ruff clean |
+| Conditional word timestamps + decode-time CPU fallback | **Done** (`17b66c1`); precise on MPS, estimated on CPU |
+| Memoise clickable transcript lines | **Done** (`17b66c1`); per-line memo + `Transcript.words` arrays cached |
+| `asr_wait_ms`, pool wait depth, `tts_first_chunk_ms` | **Done** (`17b66c1`, `7762ab2`) |
+| MPS full-fixture validation | **Done**: `base`/`small` WER same, p95 parity; MPS is not a reliable 2× |
+| Event-delegation/virtualisation beyond memoised lines | **Remaining** (optional if long sessions still feel slow) |
+
+The detailed items below are retained as the rationale.
+
+1. **Combine MPS + word timestamps in one adapter.** — done.
    - The merge auto-combines them in `faster_whisper.py`; verify the result and
      default precise timings on only when the effective device is MPS; off/
      estimated on CPU.
    - Add a decode-time MPS→CPU retry (the PR only falls back on load).
    - Expected: keep the MPS win and recover 7–20 % CPU ASR on the fallback path.
 
-2. **Make the clickable-word UI cheap.**
+2. **Make the clickable-word UI cheap.** — memoised; further virtualisation optional.
    - Memoise `TranscriptPanel` after adding words, or render one text span with
      event delegation and a single active-word overlay.
    - Do not recreate `transcriptWords()` arrays for every utterance on every
@@ -264,16 +279,18 @@ Required verification after integration:
    - Keep PR #9's `content-visibility` and add windowing after ~500 lines.
    - Expected: the PR's render isolation survives the clickable-word feature.
 
-3. **Instrument the pool and the new chunks.**
+3. **Instrument the pool and the new chunks.** — done.
    - `asr_wait_ms` per utterance, pool refcounts, per-model queue depth.
    - `tts_first_chunk_ms` and `tts_chunk_count` in diagnostics.
    - Expected: makes the next decisions measurable rather than speculative.
 
-4. **Verify MPS WER and model-size behaviour.**
+4. **Verify MPS WER and model-size behaviour.** — done for `base`/`small`; extend to medium/large.
    - Run the ten fixtures on CPU vs MPS; check small/medium/large models, not just
      `base`.
    - Decide whether `auto` should use MPS for every model or only tiny/base/small.
-   - Expected: a safe default, not a one-clip default.
+   - Result: `base` 26.1–26.2 % WER both, p95 1.07–1.12 s MPS vs 0.98–1.10 s CPU;
+     `small` 21.5 % both, p95 1.88 s MPS vs 1.46 s CPU. Keep MPS as an opt-in
+     contention trade-off; do not plan on 2×.
 
 ### 4.3 P1 — the remaining latency step (1–2 weeks)
 
@@ -411,31 +428,36 @@ These are targets, not commitments; the first step is instrumentation.
 
 ## 7. Migration plan
 
-### Phase 0 — integration and baseline (1–2 days)
+### Phase 0 — integration and baseline (1–2 days) — **done**
 
 - Rebase `73c0c99` + `38cebb9` onto `origin/main` (`54d39ef`) or merge
   `origin/main` into an integration branch. Resolve the pool + word-timestamp
-  conflict first.
+  conflict first. **Merged in `b793ccc`.**
 - Run `pytest`, Playwright, `tsc` and the Docusaurus build on the merged tree.
+  **174 pytest, 28 Playwright, tsc/ruff clean.**
 - Re-run `make eval-asr` (MPS is auto now; word timestamps are on) and record
-  CPU vs MPS WER/p95.
+  CPU vs MPS WER/p95. **Done: WER parity, p95 parity; MPS is not a reliable 2×.**
 - Run a paired live benchmark: MPS ASR + Ollama streaming + chunked TTS.
+  **Still open — Ollama was unloaded during the eval.**
 - Add `asr_wait_ms`, `tts_first_chunk_ms`, pool queue depth and model load time
-  to the existing diagnostics.
+  to the existing diagnostics. **Done in `17b66c1` and `7762ab2`.**
 - Add a 1 h mock-utterance browser profile: JS heap, DOM nodes, long tasks,
-  scroll FPS.
+  scroll FPS. **Still open.**
 
 Acceptance: merged tree passes all suites; MPS WER parity or an explicit
 fallback decision; pool queueing quantified; no word-playback regression.
 
-### Phase 1 — remaining cheap wins (2–4 days)
+### Phase 1 — remaining cheap wins (2–4 days) — **mostly done**
 
-- Conditional word timestamps: precise on MPS, estimated on CPU.
-- MPS decode-time fallback (not only load-time).
+- Conditional word timestamps: precise on MPS, estimated on CPU. **Done.**
+- MPS decode-time fallback (not only load-time). **Done.**
 - Make the clickable-word transcript cheap: memoise per utterance, event
-  delegation or virtualisation; keep PR #9's `content-visibility`.
-- Validate MPS on `base`/`small`/`medium`, not only one clip.
-- Verify TTS chunk/final, Stop, export and replay semantics.
+  delegation or virtualisation; keep PR #9's `content-visibility`. **Line
+  memoisation done; event delegation/virtualisation remains optional.**
+- Validate MPS on `base`/`small`/`medium`, not only one clip. **Base/small done;
+  medium/large remain.**
+- Verify TTS chunk/final, Stop, export and replay semantics. **E2E voice tests
+  pass; a manual export/replay check remains.**
 
 Acceptance: CPU fallback recovers 7–20 % ASR; long-session long tasks < 50 ms;
 TTS first chunk < 1 s; no regression in e2e.
