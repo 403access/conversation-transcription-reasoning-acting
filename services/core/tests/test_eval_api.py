@@ -102,4 +102,9 @@ def test_eval_fixture_thumbnail_is_served_as_jpeg(client: TestClient) -> None:
 def test_eval_fixtures_advertise_thumbnails(client: TestClient) -> None:
     payload = client.get("/api/eval/asr/fixtures").json()
 
-    assert all(fixture["has_thumbnail"] for fixture in payload)
+    assert payload
+    for fixture in payload:
+        if (fixture.get("source") or {}).get("corpus") == "ami":
+            assert not fixture["has_thumbnail"]
+        else:
+            assert fixture["has_thumbnail"]

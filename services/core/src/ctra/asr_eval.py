@@ -12,6 +12,7 @@ transcript for inspection.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import platform
@@ -26,7 +27,7 @@ from typing import Any
 
 import numpy as np
 
-from ctra.benchmark import run_benchmark, words
+from ctra.benchmark import benchmark_transcriber, run_benchmark, words
 from ctra.engines import EngineStatus
 from ctra.recordings import BYTES_PER_SAMPLE, CHANNELS, SAMPLE_RATE
 
@@ -282,59 +283,75 @@ async def iter_evaluate(
     }
 
     rows: list[dict[str, Any]] = []
-    for index, fixture in enumerate(fixtures, start=1):
-        pcm = read_wav_pcm(fixture.audio)
-        reference = fixture.reference
-        with tempfile.TemporaryDirectory(prefix="ctra-eval-") as scratch:
-            raw = Path(scratch) / "fixture.pcm"
-            raw.write_bytes(pcm)
-            benchmark: dict[str, Any] | None = None
-            async for event in run_benchmark(
-                raw,
-                models=models,
-                engines=engines,
-                language=fixture.language,
-                reference=reference,
-                limit_bytes=len(pcm),
-                vad_threshold=(
-                    fixture.vad_threshold if fixture.vad_threshold is not None else vad_threshold
-                ),
-                silence_ms=silence_ms,
-                max_utterance_ms=max_utterance_ms,
-            ):
-                if event["type"] == "done":
-                    benchmark = event["benchmark"]
-        if benchmark is None:
-            raise FixtureError(f"benchmark for '{fixture.id}' produced no result")
+    # Load every model once and warm it up before timing, so the first
+    # utterance of a clip does not report the model load as decode latency.
+    transcribers = {model: benchmark_transcriber(engines, model) for model in models}
+    silence = np.zeros(SAMPLE_RATE, dtype=np.int16)
+    try:
+        for transcriber in transcribers.values():
+            # Warmup failures surface again on the real clip with a model row.
+            with contextlib.suppress(Exception):
+                await transcriber.transcribe(silence, SAMPLE_RATE, None)
 
-        fixture_rows = [
-            {
+        for index, fixture in enumerate(fixtures, start=1):
+            pcm = read_wav_pcm(fixture.audio)
+            reference = fixture.reference
+            with tempfile.TemporaryDirectory(prefix="ctra-eval-") as scratch:
+                raw = Path(scratch) / "fixture.pcm"
+                raw.write_bytes(pcm)
+                benchmark: dict[str, Any] | None = None
+                async for event in run_benchmark(
+                    raw,
+                    models=models,
+                    engines=engines,
+                    language=fixture.language,
+                    reference=reference,
+                    limit_bytes=len(pcm),
+                    vad_threshold=(
+                        fixture.vad_threshold
+                        if fixture.vad_threshold is not None
+                        else vad_threshold
+                    ),
+                    silence_ms=silence_ms,
+                    max_utterance_ms=max_utterance_ms,
+                    transcribers=transcribers,
+                ):
+                    if event["type"] == "done":
+                        benchmark = event["benchmark"]
+            if benchmark is None:
+                raise FixtureError(f"benchmark for '{fixture.id}' produced no result")
+
+            fixture_rows = [
+                {
+                    "fixture": fixture.id,
+                    "profile": fixture.profile,
+                    "model": result["model"],
+                    "engine": result["engine"],
+                    "language": result["language"],
+                    "wer": result["wer"],
+                    "p50_ms": result["p50_ms"],
+                    "p95_ms": result["p95_ms"],
+                    "realtime_factor": result["realtime_factor"],
+                    "segments": result["segments"],
+                    "words": result["words"],
+                    "reference_words": len(words(reference)),
+                    "transcript": result["transcript"],
+                    "reference": reference,
+                    "error": result["error"],
+                }
+                for result in benchmark["results"]
+            ]
+            rows.extend(fixture_rows)
+            yield {
+                "type": "fixture",
                 "fixture": fixture.id,
-                "profile": fixture.profile,
-                "model": result["model"],
-                "engine": result["engine"],
-                "language": result["language"],
-                "wer": result["wer"],
-                "p50_ms": result["p50_ms"],
-                "p95_ms": result["p95_ms"],
-                "realtime_factor": result["realtime_factor"],
-                "segments": result["segments"],
-                "words": result["words"],
-                "reference_words": len(words(reference)),
-                "transcript": result["transcript"],
-                "reference": reference,
-                "error": result["error"],
+                "index": index,
+                "total": total,
+                "rows": fixture_rows,
             }
-            for result in benchmark["results"]
-        ]
-        rows.extend(fixture_rows)
-        yield {
-            "type": "fixture",
-            "fixture": fixture.id,
-            "index": index,
-            "total": total,
-            "rows": fixture_rows,
-        }
+    finally:
+        for transcriber in transcribers.values():
+            await transcriber.close()
 
     yield {
         "type": "done",

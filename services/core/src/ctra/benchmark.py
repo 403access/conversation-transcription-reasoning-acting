@@ -118,7 +118,7 @@ def count_segments(
     )
 
 
-def _benchmark_transcriber(engines: EngineStatus, requested_model: str) -> Transcriber:
+def benchmark_transcriber(engines: EngineStatus, requested_model: str) -> Transcriber:
     if requested_model == "mock" or engines.asr_engine == "mock":
         return fallback_transcriber()
     if requested_model == SHERPA_MODEL:
@@ -194,8 +194,14 @@ async def run_benchmark(
     silence_ms: int,
     max_utterance_ms: int,
     sample_rate: int = SAMPLE_RATE,
+    transcribers: dict[str, Transcriber] | None = None,
 ) -> AsyncIterator[dict[str, Any]]:
-    """Yield benchmark progress events and one final completed record."""
+    """Yield benchmark progress events and one final completed record.
+
+    Pass ``transcribers`` to reuse already-loaded models across recordings, as
+    the fixture evaluation does. Callers that provide them own their lifetime;
+    otherwise each model is created and closed for this run.
+    """
     recording_ms = duration_ms(limit_bytes)
     total_segments = await asyncio.to_thread(
         count_segments,
@@ -217,7 +223,8 @@ async def run_benchmark(
 
     results: list[dict[str, Any]] = []
     for model in models:
-        transcriber = _benchmark_transcriber(engines, model)
+        owned = transcribers is None
+        transcriber = benchmark_transcriber(engines, model) if owned else transcribers[model]
         yield {
             "type": "model.start",
             "model": model,
@@ -264,7 +271,8 @@ async def run_benchmark(
         except Exception as exc:  # noqa: BLE001 - file or segmenter failure
             error = str(exc) or exc.__class__.__name__
         finally:
-            await transcriber.close()
+            if owned:
+                await transcriber.close()
 
         elapsed_ms = int((time.perf_counter() - started) * 1000)
         result = _summarise(
