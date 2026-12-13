@@ -31,7 +31,13 @@ from ctra.engines import (
 )
 from ctra.llm.base import Reasoner
 from ctra.llm.parse import split_actions
-from ctra.recordings import AudioRecorder, recording_info, recording_path
+from ctra.recordings import (
+    AudioRecorder,
+    RecordingLimitError,
+    enforce_recording_retention,
+    recording_info,
+    recording_path,
+)
 from ctra.schemas import SessionSettings
 from ctra.store import Store, new_id
 from ctra.tts.base import SpeechSynthesizer, Voice, split_speech
@@ -97,8 +103,12 @@ class SessionRuntime:
         self._last_level_at = 0.0
         self._last_audio_info_at = 0.0
         self._last_activity = time.monotonic()
+        self._recording_warned = False
         self.recorder: AudioRecorder | None = (
-            AudioRecorder(recording_path(core_settings.data_dir, self.session_id))
+            AudioRecorder(
+                recording_path(core_settings.data_dir, self.session_id),
+                max_bytes=core_settings.recording_max_bytes,
+            )
             if core_settings.record_audio
             else None
         )
@@ -247,7 +257,11 @@ class SessionRuntime:
         }
 
     def audio_info(self) -> dict[str, Any]:
-        return recording_info(self.core_settings.data_dir, self.session_id)
+        return recording_info(
+            self.core_settings.data_dir,
+            self.session_id,
+            limit_bytes=self.core_settings.recording_max_bytes,
+        )
 
     async def start(self) -> None:
         if self.transcriber is None:
@@ -350,8 +364,28 @@ class SessionRuntime:
 
         # Persist first: replay and benchmark data must survive an ASR failure.
         if self.recorder is not None:
+            recorder = self.recorder
             try:
-                self.recorder.write(data)
+                recorder.write(data)
+            except RecordingLimitError as exc:
+                log.warning("Audio recording limit reached for %s: %s", self.session_id, exc)
+                with _suppress():
+                    recorder.close()
+                self.recorder = None
+                await self.broadcast(
+                    {
+                        "type": "warning",
+                        "message": (
+                            f"Audio recording stopped at its "
+                            f"{exc.limit_bytes / 1024**2:.2f} MB budget. "
+                            "Transcription continues; raise CTRA_RECORDING_MAX_GB "
+                            "or delete old recordings to record more."
+                        ),
+                    }
+                )
+                await self.broadcast(
+                    {"type": "audio.progress", "audio": self.audio_info()}
+                )
             except Exception as exc:  # noqa: BLE001 - keep transcription alive
                 log.exception("Audio recording failed for %s: %s", self.session_id, exc)
                 self.recorder = None
@@ -361,6 +395,20 @@ class SessionRuntime:
                         "message": f"Audio recording stopped: {exc}",
                     }
                 )
+            else:
+                ratio = recorder.limit_ratio
+                if not self._recording_warned and ratio is not None and ratio >= 0.8:
+                    self._recording_warned = True
+                    await self.broadcast(
+                        {
+                            "type": "warning",
+                            "message": (
+                                f"Audio recording is at {ratio * 100:.0f}% of its "
+                                "budget. Raise CTRA_RECORDING_MAX_GB or delete old "
+                                "recordings before it stops."
+                            ),
+                        }
+                    )
 
         pcm = np.frombuffer(data, dtype=np.int16)
         segments = self.segmenter.push(pcm)
@@ -1091,6 +1139,18 @@ class RuntimeHub:
         runtime = self._runtimes.pop(session_id, None)
         if runtime is not None:
             await runtime.shutdown()
+        if (
+            self.settings.recording_max_total_bytes
+            or self.settings.recording_max_age_days
+        ):
+            removed = enforce_recording_retention(
+                self.settings.data_dir,
+                max_age_days=self.settings.recording_max_age_days,
+                max_total_bytes=self.settings.recording_max_total_bytes,
+                active_session_ids=set(self._runtimes),
+            )
+            if removed:
+                log.info("retention removed %d old recording(s)", len(removed))
 
     async def close_all(self) -> None:
         task, self._evict_task = self._evict_task, None

@@ -50,6 +50,9 @@ make dev-core
 | `CTRA_SILENCE_MS` | `450` | Silence needed to close an utterance |
 | `CTRA_MAX_UTTERANCE_MS` | `8000` | Hard cut so latency stays bounded |
 | `CTRA_RECORD_AUDIO` | `true` | Persist raw PCM before segmentation for replay and benchmarks |
+| `CTRA_RECORDING_MAX_GB` | `2` | Per-session recording budget; recording stops cleanly at the limit |
+| `CTRA_RECORDING_MAX_TOTAL_GB` | `0` | Optional global recording budget; `0` keeps files until their session is deleted |
+| `CTRA_RECORDING_MAX_AGE_DAYS` | `0` | Optional recording age limit in days; `0` disables age retention |
 | `CTRA_CORS_ORIGINS` | empty | Comma-separated extra origins |
 
 Local dev origins (`localhost` / `127.0.0.1` on any port) are always allowed.
@@ -170,7 +173,11 @@ Raw session audio is an append-only PCM file under
 `$CTRA_DATA_DIR/recordings/<session_id>.pcm` (16 kHz mono int16). It is written
 before segmentation, served as a seekable WAV, and deleted with its session. Set
 `CTRA_RECORD_AUDIO=false` to keep only transcripts. Deleting a session cascades
-to all child rows and removes its recording.
+to all child rows and removes its recording. `CTRA_RECORDING_MAX_GB` stops a
+single recording at a fixed budget (and warns at 80%);
+`CTRA_RECORDING_MAX_TOTAL_GB` and `CTRA_RECORDING_MAX_AGE_DAYS` enforce global
+retention at startup and when a session closes. Active sessions are never
+deleted by retention.
 
 There is no migration framework yet; the schema is created with
 `CREATE TABLE IF NOT EXISTS` and is considered pre-1.0.

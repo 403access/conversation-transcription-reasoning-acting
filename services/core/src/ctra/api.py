@@ -142,6 +142,7 @@ def _audio_info(
         request.app.state.settings.data_dir,
         session_id,
         size_bytes=size_bytes,
+        limit_bytes=request.app.state.settings.recording_max_bytes,
     )
 
 

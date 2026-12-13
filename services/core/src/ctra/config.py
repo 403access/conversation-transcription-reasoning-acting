@@ -81,6 +81,9 @@ class Settings:
     silence_ms: int = 450
     vad_threshold: float = 0.012
     record_audio: bool = True
+    recording_max_gb: float = 2.0
+    recording_max_total_gb: float = 0.0
+    recording_max_age_days: int = 0
 
     @property
     def db_path(self) -> Path:
@@ -89,6 +92,18 @@ class Settings:
     @property
     def recordings_dir(self) -> Path:
         return self.data_dir / "recordings"
+
+    @property
+    def recording_max_bytes(self) -> int | None:
+        if self.recording_max_gb <= 0:
+            return None
+        return int(self.recording_max_gb * 1024**3)
+
+    @property
+    def recording_max_total_bytes(self) -> int:
+        if self.recording_max_total_gb <= 0:
+            return 0
+        return int(self.recording_max_total_gb * 1024**3)
 
     @property
     def sherpa_dir(self) -> Path:
@@ -142,4 +157,7 @@ def load_settings() -> Settings:
         silence_ms=_env_int("CTRA_SILENCE_MS", 450),
         vad_threshold=_env_float("CTRA_VAD_THRESHOLD", 0.012),
         record_audio=_env_bool("CTRA_RECORD_AUDIO", True),
+        recording_max_gb=max(0.0, _env_float("CTRA_RECORDING_MAX_GB", 2.0)),
+        recording_max_total_gb=max(0.0, _env_float("CTRA_RECORDING_MAX_TOTAL_GB", 0.0)),
+        recording_max_age_days=max(0, _env_int("CTRA_RECORDING_MAX_AGE_DAYS", 0)),
     )

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import struct
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -56,11 +57,13 @@ def recording_info(
     session_id: str,
     *,
     size_bytes: int | None = None,
+    limit_bytes: int | None = None,
 ) -> dict[str, Any]:
     """Metadata for the dashboard and benchmarks, derived from the PCM file."""
     path = recording_path(data_dir, session_id)
     size = recording_size(path) if size_bytes is None else max(0, size_bytes)
-    return {
+    limit = max(0, int(limit_bytes)) if limit_bytes is not None else None
+    payload: dict[str, Any] = {
         "available": size > 0,
         "url": f"/api/sessions/{session_id}/audio",
         "size_bytes": size,
@@ -69,7 +72,12 @@ def recording_info(
         "channels": CHANNELS,
         "bits_per_sample": BITS_PER_SAMPLE,
         "mime": MIME,
+        "limit_bytes": limit,
+        "remaining_bytes": max(0, limit - size) if limit else None,
+        "limit_ratio": round(size / limit, 3) if limit else None,
+        "limit_reached": bool(limit and size >= limit),
     }
+    return payload
 
 
 def waveform_peaks(path: Path, buckets: int) -> list[float]:
@@ -116,11 +124,87 @@ def remove_recording(data_dir: Path, session_id: str) -> None:
         return
 
 
+def enforce_recording_retention(
+    data_dir: Path,
+    *,
+    max_age_days: int = 0,
+    max_total_bytes: int = 0,
+    active_session_ids: set[str] | None = None,
+    now: float | None = None,
+) -> list[Path]:
+    """Delete old or excess recordings, never touching an active session."""
+    directory = recording_dir(data_dir)
+    if not directory.is_dir():
+        return []
+    active = active_session_ids or set()
+    current = time.time() if now is None else now
+    files = sorted(
+        (
+            path
+            for path in directory.iterdir()
+            if path.is_file() and path.suffix in {".pcm", ".flac", ".opus"}
+        ),
+        key=lambda path: path.stat().st_mtime,
+    )
+    removed: list[Path] = []
+
+    if max_age_days > 0:
+        cutoff = current - max_age_days * 86_400
+        for path in list(files):
+            if path.stem in active:
+                continue
+            try:
+                old = path.stat().st_mtime < cutoff
+            except OSError:
+                continue
+            if old:
+                try:
+                    path.unlink()
+                except OSError:
+                    continue
+                files.remove(path)
+                removed.append(path)
+
+    if max_total_bytes > 0:
+        total = 0
+        for path in files:
+            try:
+                total += path.stat().st_size
+            except OSError:
+                continue
+        for path in files:
+            if total <= max_total_bytes:
+                break
+            if path.stem in active:
+                continue
+            try:
+                size = path.stat().st_size
+                path.unlink()
+            except OSError:
+                continue
+            total -= size
+            removed.append(path)
+
+    return removed
+
+
+class RecordingLimitError(RuntimeError):
+    """The per-session recording budget has been reached."""
+
+    def __init__(self, path: Path, limit_bytes: int) -> None:
+        self.path = path
+        self.limit_bytes = limit_bytes
+        super().__init__(
+            f"recording reached its {limit_bytes / 1024**2:.2f} MB budget"
+        )
+
+
 class AudioRecorder:
     """Append raw PCM to a session file as soon as frames arrive."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, max_bytes: int | None = None) -> None:
         self.path = path
+        self.max_bytes = max(0, int(max_bytes)) if max_bytes is not None else None
         self._handle: Any = None
         self._size_bytes = 0
 
@@ -128,9 +212,27 @@ class AudioRecorder:
     def size_bytes(self) -> int:
         return self._size_bytes
 
+    @property
+    def limit_ratio(self) -> float | None:
+        if not self.max_bytes:
+            return None
+        return min(1.0, self._size_bytes / self.max_bytes)
+
     def write(self, data: bytes) -> None:
         if not data:
             return
+        if self.max_bytes is not None:
+            remaining = self.max_bytes - self._size_bytes
+            if remaining <= 0:
+                raise RecordingLimitError(self.path, self.max_bytes)
+            if len(data) > remaining:
+                allowed = remaining - (remaining % BYTES_PER_SAMPLE)
+                if allowed > 0:
+                    self._write(data[:allowed])
+                raise RecordingLimitError(self.path, self.max_bytes)
+        self._write(data)
+
+    def _write(self, data: bytes) -> None:
         if self._handle is None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             self._handle = self.path.open("ab", buffering=0)

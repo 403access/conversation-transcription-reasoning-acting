@@ -12,6 +12,7 @@ from ctra.api import router, ws_router
 from ctra.config import Settings, load_settings
 from ctra.engines import detect_engines
 from ctra.profiles import PROFILES, ProfileRegistry
+from ctra.recordings import enforce_recording_retention
 from ctra.runtime import RuntimeHub
 from ctra.store import Store
 
@@ -32,6 +33,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engines = await detect_engines(settings)
         hub = RuntimeHub(store, settings, engines)
         hub.start()
+        removed = enforce_recording_retention(
+            settings.data_dir,
+            max_age_days=settings.recording_max_age_days,
+            max_total_bytes=settings.recording_max_total_bytes,
+        )
+        if removed:
+            log.info("retention removed %d old recording(s)", len(removed))
         profiles = ProfileRegistry.load(PROFILES, settings.data_dir)
         app.state.settings = settings
         app.state.store = store
