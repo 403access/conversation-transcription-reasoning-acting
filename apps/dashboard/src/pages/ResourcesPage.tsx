@@ -179,6 +179,10 @@ export function ResourcesPage() {
 
   const verdictKey = (verdict: EstimateResource["verdict"]) =>
     `resources.verdict.${verdict}` as TranslationKey;
+  const diskUsedRatio =
+    estimate && estimate.disk.free
+      ? estimate.disk.needed_now / estimate.disk.free
+      : null;
 
   return (
     <div className="page">
@@ -497,8 +501,8 @@ export function ResourcesPage() {
                     </div>
                     <div className="meter">
                       <span
-                        className={`meter-fill tone-${ratioTone(estimate.disk.ratio)}`}
-                        style={{ width: `${clampPercent(estimate.disk.ratio)}%` }}
+                        className={`meter-fill tone-${ratioTone(diskUsedRatio)}`}
+                        style={{ width: `${clampPercent(diskUsedRatio)}%` }}
                       />
                     </div>
                     <span className="muted small">
