@@ -62,6 +62,7 @@ from ctra.recordings import (
     PEAKS_MIN,
     SAMPLE_RATE,
     duration_ms,
+    incremental_peaks,
     iter_wav_bytes,
     parse_range,
     recording_info,
@@ -69,7 +70,6 @@ from ctra.recordings import (
     recording_size,
     remove_recording,
     wav_header,
-    waveform_peaks,
 )
 from ctra.resources import catalog_payload, detect_system, estimate_stack, profile_estimate
 from ctra.runtime import RuntimeHub, SessionCapacityError, parse_control
@@ -637,7 +637,7 @@ def session_audio_peaks(
     pcm_size = recording_size(path)
     if pcm_size <= 0:
         raise HTTPException(status_code=404, detail="No audio recorded for this session")
-    peaks = waveform_peaks(path, buckets)
+    peaks = incremental_peaks(path, buckets)
     return JSONResponse(
         {
             "available": bool(peaks),

@@ -15,6 +15,7 @@ from ctra.recordings import (
     AudioRecorder,
     RecordingLimitError,
     enforce_recording_retention,
+    incremental_peaks,
     recording_dir,
     recording_info,
     recording_path,
@@ -221,6 +222,31 @@ def test_audio_is_saved_before_asr_finishes(client: TestClient) -> None:
                 break
         assert path.exists()
         assert path.stat().st_size == len(pcm_tone(1000))
+
+
+def test_incremental_peaks_follow_a_growing_recording(tmp_path: Path) -> None:
+    path = tmp_path / "growing.pcm"
+    path.write_bytes(pcm_tone(90_000))
+
+    first = incremental_peaks(path, 800)
+    assert len(first) == 800
+    assert max(first) > 0.1
+
+    path.write_bytes(pcm_tone(90_000) + pcm_silence(10_000))
+    second = incremental_peaks(path, 800)
+
+    assert len(second) == 800
+    assert second != first
+    assert max(second[-80:]) == 0.0
+
+
+def test_incremental_peaks_reset_when_the_file_shrinks(tmp_path: Path) -> None:
+    path = tmp_path / "shrinking.pcm"
+    path.write_bytes(pcm_tone(90_000))
+    assert max(incremental_peaks(path, 800)) > 0.1
+
+    path.write_bytes(pcm_silence(90_000))
+    assert max(incremental_peaks(path, 800)) == 0.0
 
 
 def test_recorder_stops_at_the_budget(tmp_path: Path) -> None:

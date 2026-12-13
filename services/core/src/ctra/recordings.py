@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import struct
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -26,6 +27,7 @@ MIME = "audio/wav"
 PEAKS_DEFAULT = 800
 PEAKS_MIN = 32
 PEAKS_MAX = 2_048
+PEAK_GRANULARITY_MS = 100
 _INT16_SCALE = 32_768.0
 
 _RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
@@ -107,6 +109,83 @@ def waveform_peaks(path: Path, buckets: int) -> list[float]:
         return peaks
     finally:
         del pcm
+
+
+class _PeakTracker:
+    __slots__ = ("sample_count", "mtime_ns", "peaks")
+
+    def __init__(self) -> None:
+        self.sample_count = 0
+        self.mtime_ns = 0
+        self.peaks: list[float] = []
+
+
+_peak_lock = threading.Lock()
+_peak_trackers: dict[Path, _PeakTracker] = {}
+_PEAK_CACHE_MAX = 64
+
+
+def incremental_peaks(path: Path, buckets: int) -> list[float]:
+    """Waveform peaks that only read the part of the file added since last time.
+
+    The dashboard polls this endpoint about once per second while recording, so
+    rescanning the whole PCM file is O(recorded_time). Short files fall back to
+    the exact one-shot implementation; longer files keep one peak per 100 ms and
+    downsample that small list to the requested bucket count.
+    """
+    count = max(PEAKS_MIN, min(PEAKS_MAX, buckets))
+    try:
+        stat = path.stat()
+    except OSError:
+        return []
+    samples = stat.st_size // BYTES_PER_SAMPLE
+    if samples <= 0:
+        return []
+
+    frame = max(1, SAMPLE_RATE * PEAK_GRANULARITY_MS // 1000)
+    if samples < count * frame:
+        return waveform_peaks(path, count)
+
+    with _peak_lock:
+        tracker = _peak_trackers.get(path)
+        replaced = (
+            tracker is not None
+            and samples == tracker.sample_count
+            and stat.st_mtime_ns != tracker.mtime_ns
+        )
+        if tracker is None or samples < tracker.sample_count or replaced:
+            tracker = _PeakTracker()
+            _peak_trackers[path] = tracker
+        if samples > tracker.sample_count:
+            start = tracker.sample_count
+            try:
+                with path.open("rb") as handle:
+                    handle.seek(start * BYTES_PER_SAMPLE)
+                    data = handle.read((samples - start) * BYTES_PER_SAMPLE)
+            except OSError:
+                return []
+            pcm = np.frombuffer(data, dtype="<i2")
+            for offset in range(0, len(pcm), frame):
+                chunk = pcm[offset : offset + frame]
+                tracker.peaks.append(
+                    round(float(np.abs(chunk).max()) / _INT16_SCALE, 3)
+                )
+            tracker.sample_count += len(pcm)
+        tracker.mtime_ns = stat.st_mtime_ns
+        peaks = tuple(tracker.peaks)
+        if len(_peak_trackers) > _PEAK_CACHE_MAX:
+            for stale in [cached for cached in _peak_trackers if not cached.exists()]:
+                _peak_trackers.pop(stale, None)
+
+    if count >= len(peaks):
+        return list(peaks)
+    edges = np.linspace(0, len(peaks), count + 1, dtype=np.int64)
+    return [
+        max(peaks[int(edges[index]) : int(edges[index + 1])])
+        if edges[index + 1] > edges[index]
+        else 0.0
+        for index in range(count)
+    ]
 
 
 def remove_recording(data_dir: Path, session_id: str) -> None:

@@ -46,15 +46,48 @@ log = logging.getLogger(__name__)
 
 
 class Connection:
-    """One dashboard/audio socket with a serialized send path."""
+    """One dashboard/audio socket with a bounded, serialized send queue."""
 
-    def __init__(self, websocket: WebSocket) -> None:
+    def __init__(self, websocket: WebSocket, max_queue: int = 64) -> None:
         self.websocket = websocket
-        self._send_lock = asyncio.Lock()
+        self._queue: asyncio.Queue[str | None] = asyncio.Queue(maxsize=max_queue)
+        self.closed = False
+        self._writer = asyncio.create_task(self._write_loop(), name="ctra-ws-writer")
+
+    def send_text(self, text: str) -> None:
+        if self.closed:
+            return
+        try:
+            self._queue.put_nowait(text)
+        except asyncio.QueueFull:
+            # Keep the newest state rather than blocking every other client.
+            with _suppress():
+                self._queue.get_nowait()
+            with _suppress():
+                self._queue.put_nowait(text)
+            log.warning("websocket send queue full; dropped the oldest event")
 
     async def send(self, payload: dict[str, Any]) -> None:
-        async with self._send_lock:
-            await self.websocket.send_json(payload)
+        self.send_text(json.dumps(payload))
+
+    async def _write_loop(self) -> None:
+        while True:
+            text = await self._queue.get()
+            if text is None:
+                return
+            try:
+                await self.websocket.send_text(text)
+            except Exception:  # noqa: BLE001 - socket is gone
+                self.closed = True
+                return
+
+    async def close(self) -> None:
+        if self.closed:
+            return
+        self.closed = True
+        self._writer.cancel()
+        with _suppress():
+            await self._writer
 
 
 class SessionRuntime:
@@ -332,6 +365,7 @@ class SessionRuntime:
 
     async def disconnect(self, connection: Connection) -> None:
         self.connections.discard(connection)
+        await connection.close()
         if not self.connections:
             self.status = "idle"
             self.store.update_session(self.session_id, status="idle")
@@ -345,14 +379,16 @@ class SessionRuntime:
     async def broadcast(self, payload: dict[str, Any]) -> None:
         if not self.connections:
             return
+        text = json.dumps(payload)
         stale: list[Connection] = []
         for connection in list(self.connections):
-            try:
-                await connection.send(payload)
-            except Exception:  # noqa: BLE001 - socket is gone
+            if connection.closed:
                 stale.append(connection)
+                continue
+            connection.send_text(text)
         for connection in stale:
             self.connections.discard(connection)
+            await connection.close()
 
     # --- inbound ------------------------------------------------------
     async def handle_audio(self, data: bytes) -> None:
