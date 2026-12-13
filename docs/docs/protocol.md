@@ -465,6 +465,7 @@ Control messages:
 | `audio.level` | `rms` (0–1), `speaking` (bool) |
 | `audio.progress` | `audio` metadata (`available`, `size_bytes`, `duration_ms`, …) |
 | `utterance.final` | `utterance` (text, start/end ms, language, optional speaker, word timings, ASR latency) |
+| `transcript.partial` | `text`, `language`, `start_ms`, `end_ms` — volatile native-stream hypothesis; replaced by the next partial or cleared by `utterance.final` |
 | `reasoning.start` | `id`, `trigger`, `engine`, `model` |
 | `reasoning.delta` | `id`, `text` chunk |
 | `reasoning.final` | `reasoning` record (latency, prompt/completion/total tokens), `pending_actions` |

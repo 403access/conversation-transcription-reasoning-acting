@@ -80,6 +80,12 @@ export type SessionState = {
   connection: "connecting" | "open" | "closed";
   session: Session | null;
   utterances: Utterance[];
+  partial: {
+    text: string;
+    language: string | null;
+    start_ms: number;
+    end_ms: number;
+  } | null;
   reasoning: ReasoningEntry[];
   actions: ActionRecord[];
   artifacts: Artifact[];
@@ -99,6 +105,7 @@ const initialState: SessionState = {
   connection: "connecting",
   session: null,
   utterances: [],
+  partial: null,
   reasoning: [],
   actions: [],
   artifacts: [],
@@ -243,6 +250,7 @@ function reducer(state: SessionState, action: Action): SessionState {
         loaded: true,
         session: event.session,
         utterances: event.utterances,
+        partial: null,
         reasoning: event.reasoning.map(toEntry),
         actions: event.actions,
         artifacts: event.artifacts,
@@ -274,10 +282,13 @@ function reducer(state: SessionState, action: Action): SessionState {
       return { ...state, level: event.rms, speaking: event.speaking };
     case "audio.progress":
       return { ...state, audio: event.audio };
+    case "transcript.partial":
+      return { ...state, partial: event };
     case "utterance.final":
       return {
         ...state,
         utterances: [...state.utterances, event.utterance],
+        partial: null,
         activity: upsertActivity(state.activity, {
           id: event.utterance.id,
           kind: "asr",

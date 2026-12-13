@@ -32,12 +32,13 @@ cost single-digit milliseconds per event.
 | Per-session recording budget and age/total retention | Shipped |
 | Session/recording-aware estimator and `/api/diagnostics` | Shipped |
 | Parakeet profile and `CTRA_ASR_PREFER` | Shipped |
+| Native Apple Speech engine, partials and profile | Shipped (macOS 27+, opt-in) |
 | Opus/FLAC recording archive | Deferred: needs a recording-reader abstraction |
-| Streaming/partial ASR and MLX evaluation | Deferred: research spike |
+| Streaming ASR on non-Apple engines, MLX evaluation | Deferred: research spike |
 
 The deferred items are not blocked by the stack. Recording compression needs the
 WAV range, clips, peaks and benchmark readers to understand a second container;
-streaming ASR needs a model that emits partial hypotheses natively.
+non-Apple streaming needs a model that emits partial hypotheses natively.
 
 The remaining near-term work is the clickable-word integration, conditional word
 timestamps, streaming ASR/partials and pipeline overlap. See

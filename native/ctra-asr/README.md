@@ -5,10 +5,11 @@ on-device speech stack. It is the first native step in
 [`NATIVE_PERFORMANCE_PLAN.md`](../../NATIVE_PERFORMANCE_PLAN.md): the model runs
 on Apple's speech runtime (outside the Python process), not on CPU Whisper.
 
-**Status: wired as an opt-in CTRA engine.** The Python adapter
-(`ctra.asr.apple_speech`) keeps one stdio helper alive; `make native-build` and
-`CTRA_ASR_ENGINE=apple-speech` (or `CTRA_ASR_PREFER=apple-speech`) select it.
-Streaming `transcript.partial` events are still the next step.
+**Status: wired as an opt-in CTRA engine, including live partials.** The Python
+adapter (`ctra.asr.apple_speech`) starts a `--stream` helper per session, feeds
+audio frames continuously and forwards volatile results as `transcript.partial`.
+`make native-build` and `CTRA_ASR_ENGINE=apple-speech` (or
+`CTRA_ASR_PREFER=apple-speech`) select it.
 
 ## Build
 
@@ -61,9 +62,8 @@ path; CTRA uses the per-segment path.
 3. ~~Wire `CTRA_ASR_ENGINE=apple-speech` / detection~~ — done.
 4. ~~Compare WER, p95 and RSS against Whisper/Parakeet~~ — done (16.3% WER,
    p95 367 ms, 67.8 MB core RSS).
-5. **Emit `transcript.partial` over the WebSocket.** The helper already emits
-   volatile partials; the current adapter discards them and returns the final
-   text. This is the remaining latency step.
+5. ~~Emit `transcript.partial` over the WebSocket~~ — done; the dashboard shows
+   a live partial line and clears it on `utterance.final`.
 6. Decide the default policy. Apple Speech needs a locale (no auto-detect), so
    it fits a language-pinned profile; `auto` still prefers faster-whisper.
 

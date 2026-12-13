@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -24,6 +25,18 @@ class Transcript:
     wait_ms: int | None = None
 
 
+@dataclass(slots=True)
+class StreamEvent:
+    """One volatile or final result from a streaming recognizer."""
+
+    kind: str  # "partial" | "final"
+    text: str
+    language: str | None
+    start_ms: int
+    end_ms: int
+    latency_ms: int = 0
+
+
 class Transcriber(Protocol):
     engine: str
     model: str
@@ -33,6 +46,20 @@ class Transcriber(Protocol):
     ) -> Transcript: ...
 
     async def close(self) -> None: ...
+
+
+class StreamingTranscriber(Transcriber, Protocol):
+    """Optional extension: continuous audio in, partial/final events out."""
+
+    supports_streaming: bool
+
+    async def start_stream(self, language: str | None = None) -> None: ...
+
+    async def feed_stream(self, pcm: np.ndarray, sample_rate: int) -> None: ...
+
+    async def stop_stream(self) -> None: ...
+
+    def stream_events(self) -> AsyncIterator[StreamEvent]: ...
 
 
 def resample_linear(samples: np.ndarray, source: int, target: int) -> np.ndarray:

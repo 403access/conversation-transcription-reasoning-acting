@@ -152,6 +152,8 @@ class SessionRuntime:
         self.audio_queue: asyncio.Queue[Segment | None] = asyncio.Queue(maxsize=32)
         self.status = "idle"
         self._asr_task: asyncio.Task[None] | None = None
+        self._stream_task: asyncio.Task[None] | None = None
+        self._streaming = False
         self._reason_task: asyncio.Task[None] | None = None
         self._reason_lock = asyncio.Lock()
         self._speech_task: asyncio.Task[None] | None = None
@@ -245,6 +247,16 @@ class SessionRuntime:
     async def _acquire_transcriber(self) -> None:
         if self._asr_spec is None:
             self.transcriber = fallback_transcriber()
+            self._transcriber_lease = None
+            return
+        if self._asr_spec.engine == "apple-speech":
+            # The native helper owns a streaming process per session; sharing
+            # one helper across sessions would interleave two audio streams.
+            self.transcriber = make_transcriber(
+                self._asr_spec.engine,
+                self._asr_spec.model,
+                apple_bin=self._asr_spec.apple_bin,
+            )
             self._transcriber_lease = None
             return
         try:
@@ -345,11 +357,38 @@ class SessionRuntime:
     async def start(self) -> None:
         if self.transcriber is None:
             await self._acquire_transcriber()
-        if self._asr_task is None:
+        if (
+            self.transcriber is not None
+            and getattr(self.transcriber, "supports_streaming", False)
+            and (self._stream_task is None or self._stream_task.done())
+        ):
+            try:
+                await self.transcriber.start_stream(
+                    self.settings.asr_language or "en-US"
+                )
+                self._streaming = True
+                self._stream_task = asyncio.create_task(
+                    self._stream_worker(), name=f"asr-stream-{self.session_id}"
+                )
+            except Exception as exc:  # noqa: BLE001 - degrade to the segment path
+                await self._degrade_asr(exc)
+        if not self._streaming and self._asr_task is None:
             self._asr_task = asyncio.create_task(self._asr_worker(), name=f"asr-{self.session_id}")
+
+    async def _stop_stream(self) -> None:
+        task, self._stream_task = self._stream_task, None
+        self._streaming = False
+        if task is not None and not task.done():
+            task.cancel()
+            with _suppress():
+                await task
+        if self.transcriber is not None and hasattr(self.transcriber, "stop_stream"):
+            with _suppress():
+                await self.transcriber.stop_stream()
 
     async def shutdown(self) -> None:
         self._closed = True
+        await self._stop_stream()
         if self._reason_task and not self._reason_task.done():
             self._reason_task.cancel()
         if self._speech_task and not self._speech_task.done():
@@ -395,7 +434,10 @@ class SessionRuntime:
             "idle_s": round(now - self._last_activity, 3),
             "asr": self.engine_info()["asr"],
             "recording": self.audio_info(),
-            "asr_running": bool(self._asr_task and not self._asr_task.done()),
+            "asr_running": bool(
+                (self._asr_task and not self._asr_task.done())
+                or (self._stream_task and not self._stream_task.done())
+            ),
             "reason_running": bool(self._reason_task and not self._reason_task.done()),
             "speech_state": self._speech_state,
         }
@@ -434,9 +476,12 @@ class SessionRuntime:
             self.store.update_session(self.session_id, status="idle")
             if self._speech_state != "idle":
                 await self.stop_speech(reason="no-clients")
-            segment = self.segmenter.flush()
-            if segment is not None:
-                await self._queue_segment(segment)
+            if self._streaming:
+                await self._stop_stream()
+            else:
+                segment = self.segmenter.flush()
+                if segment is not None:
+                    await self._queue_segment(segment)
         await self.broadcast({"type": "presence", "clients": len(self.connections)})
 
     async def broadcast(self, payload: dict[str, Any]) -> None:
@@ -510,6 +555,27 @@ class SessionRuntime:
                     )
 
         pcm = np.frombuffer(data, dtype=np.int16)
+        if self._streaming and self.transcriber is not None:
+            try:
+                await self.transcriber.feed_stream(pcm, self.segmenter.sample_rate)
+                self.segmenter.push(pcm)
+            except Exception as exc:  # noqa: BLE001 - degrade to the segment path
+                await self._degrade_asr(exc)
+            now = time.monotonic()
+            if now - self._last_level_at >= 0.2:
+                self._last_level_at = now
+                await self.broadcast(
+                    {
+                        "type": "audio.level",
+                        "rms": round(self.segmenter.last_rms, 4),
+                        "speaking": self.segmenter.speaking,
+                    }
+                )
+            if self.recorder is not None and now - self._last_audio_info_at >= 1.0:
+                self._last_audio_info_at = now
+                await self.broadcast({"type": "audio.progress", "audio": self.audio_info()})
+            return
+
         segments = self.segmenter.push(pcm)
 
         now = time.monotonic()
@@ -632,6 +698,7 @@ class SessionRuntime:
 
     # --- engines ------------------------------------------------------
     async def _swap_transcriber(self) -> None:
+        await self._stop_stream()
         old = self.transcriber
         old_lease = self._transcriber_lease
         self.transcriber = None
@@ -644,6 +711,8 @@ class SessionRuntime:
         if old_lease is not None:
             with _suppress():
                 await old_lease.release()
+        if self.connections:
+            await self.start()
         await self.broadcast({"type": "asr.status", **self.engine_info()["asr"], "degraded": False})
 
     async def _swap_reasoner(self) -> None:
@@ -1095,6 +1164,74 @@ class SessionRuntime:
         return self._response_language(utterances)
 
     # --- ASR loop -----------------------------------------------------
+    async def _stream_worker(self) -> None:
+        transcriber = self.transcriber
+        if transcriber is None or not hasattr(transcriber, "stream_events"):
+            return
+        try:
+            async for event in transcriber.stream_events():
+                if event.kind == "partial":
+                    if event.text:
+                        await self.broadcast(
+                            {
+                                "type": "transcript.partial",
+                                "text": event.text,
+                                "language": event.language,
+                                "start_ms": event.start_ms,
+                                "end_ms": event.end_ms,
+                            }
+                        )
+                    continue
+                text = event.text.strip()
+                if not text:
+                    continue
+                self._last_activity = time.monotonic()
+                try:
+                    utterance = self.store.add_utterance(
+                        self.session_id,
+                        text,
+                        event.start_ms,
+                        event.end_ms,
+                        event.language,
+                        latency_ms=max(0, event.latency_ms),
+                        words=word_timings(
+                            text,
+                            (),
+                            event.start_ms,
+                            event.end_ms,
+                        ),
+                    )
+                except sqlite3.IntegrityError:
+                    log.info(
+                        "Session %s was deleted during streaming ASR; dropping result",
+                        self.session_id,
+                    )
+                    return
+                await self.broadcast(
+                    {
+                        "type": "utterance.final",
+                        "utterance": utterance,
+                        "timings": {
+                            "queue_ms": 0,
+                            "asr_wait_ms": 0,
+                            "asr_ms": max(0, event.latency_ms),
+                            "audio_ms": max(0, event.end_ms - event.start_ms),
+                        },
+                    }
+                )
+                if self.settings.reasoning_enabled and self.settings.auto_reason:
+                    self._utterances_since_reason += 1
+                    if self._utterances_since_reason >= self.settings.reason_every:
+                        self._utterances_since_reason = 0
+                        self._schedule_reason(trigger=utterance["id"])
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            await self._degrade_asr(exc)
+        finally:
+            if self._streaming:
+                self._streaming = False
+
     async def _asr_worker(self) -> None:
         while True:
             segment = await self.audio_queue.get()

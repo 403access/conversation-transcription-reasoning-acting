@@ -112,6 +112,7 @@ function TranscriptPanelBase({
   onPlayWord,
   playingWord,
   playbackError,
+  partial,
 }: {
   utterances: Utterance[];
   speaking: boolean;
@@ -122,6 +123,12 @@ function TranscriptPanelBase({
   onPlayWord?: (utterance: Utterance, index: number) => void;
   playingWord?: PlayingWord | null;
   playbackError?: string | null;
+  partial?: {
+    text: string;
+    language: string | null;
+    start_ms: number;
+    end_ms: number;
+  } | null;
 }) {
   const { t } = useI18n();
   const endRef = useRef<HTMLDivElement>(null);
@@ -200,6 +207,17 @@ function TranscriptPanelBase({
                 onPlayWord={onPlayWord}
               />
             ))}
+            {partial ? (
+              <li className="transcript-line is-partial" data-testid="transcript-partial">
+                <span className="transcript-time">{formatClock(partial.start_ms)}</span>
+                <div className="transcript-copy">
+                  <p className="transcript-text">
+                    {partial.text}
+                    <span className="transcript-partial-tag">{t("transcript.partial")}</span>
+                  </p>
+                </div>
+              </li>
+            ) : null}
           </ol>
         )}
         <div ref={endRef} />

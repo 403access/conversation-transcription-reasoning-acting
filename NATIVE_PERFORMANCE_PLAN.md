@@ -484,12 +484,13 @@ under normal load.
   `CTRA_ASR_ENGINE=apple-speech`.
 - Persistent stdio protocol; one helper process per pooled transcriber.
 - Ten-fixture result: **16.3% WER, p95 367 ms, RTF 36.2×, 67.8 MB core RSS**.
-- Remaining: stream the helper's volatile partials as `transcript.partial`;
-  evaluate FluidAudio Parakeet only if Apple's 10-language limit is a problem.
+- The helper's volatile results now stream as `transcript.partial`; the
+  dashboard shows a live partial line and clears it on `utterance.final`.
+- Evaluate FluidAudio Parakeet only if Apple's 10-language limit is a problem.
 
 Acceptance: native path meets or beats Parakeet WER, 2× ASR speed, < 500 MB
-shared, first partial < 600 ms; fallback is seamless. **Met on WER/speed/RSS;
-partial event delivery remains.**
+shared, first partial < 600 ms; fallback is seamless. **Met on WER/speed/RSS and
+partial delivery.**
 
 ### Phase 4 — native app (only if macOS-first)
 

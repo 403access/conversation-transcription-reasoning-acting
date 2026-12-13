@@ -466,6 +466,13 @@ export type ServerEvent =
   | { type: "audio.level"; rms: number; speaking: boolean }
   | { type: "audio.progress"; audio: AudioInfo }
   | { type: "utterance.final"; utterance: Utterance }
+  | {
+      type: "transcript.partial";
+      text: string;
+      language: string | null;
+      start_ms: number;
+      end_ms: number;
+    }
   | { type: "reasoning.start"; id: string; trigger: string | null; engine: string; model: string }
   | { type: "reasoning.delta"; id: string; text: string }
   | {

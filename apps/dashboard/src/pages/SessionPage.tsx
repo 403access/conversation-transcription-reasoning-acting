@@ -440,6 +440,7 @@ export function SessionPage() {
                 onPlayWord={wordPlayback.play}
                 playingWord={wordPlayback.playing}
                 playbackError={wordPlayback.error}
+                partial={state.partial}
               />
             </div>
             <div className="session-col">

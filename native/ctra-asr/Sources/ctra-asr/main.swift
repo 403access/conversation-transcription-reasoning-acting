@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreMedia
 import Foundation
 import Speech
 
@@ -8,6 +9,7 @@ struct CTRAASR {
         var file: String?
         var localeID = "en-US"
         var stdio = false
+        var stream = false
         var arguments = Array(CommandLine.arguments.dropFirst())
         while let argument = arguments.first {
             arguments.removeFirst()
@@ -20,10 +22,16 @@ struct CTRAASR {
                 if !arguments.isEmpty { arguments.removeFirst() }
             case "--stdio":
                 stdio = true
+            case "--stream":
+                stream = true
             default:
                 FileHandle.standardError.write(Data("unknown argument: \(argument)\n".utf8))
                 exit(2)
             }
+        }
+        if stream {
+            try await runStream(localeID: localeID)
+            return
         }
         if stdio {
             try await runStdio(localeID: localeID)
@@ -114,6 +122,132 @@ struct CTRAASR {
     }
 
 
+
+    static func runStream(localeID: String) async throws {
+        var analyzer: SpeechAnalyzer?
+        var continuation: AsyncStream<AnalyzerInput>.Continuation?
+        var converter: AnalyzerInputConverter?
+        var results: Task<Void, Error>?
+
+        func finish() async throws {
+            continuation?.finish()
+            if let analyzer {
+                try await analyzer.finalizeAndFinishThroughEndOfInput()
+            }
+            if let results {
+                try await results.value
+            }
+            try emit(["type": "stream_end"])
+            analyzer = nil
+            continuation = nil
+            converter = nil
+            results = nil
+        }
+
+        func start(localeID: String) async throws {
+            if analyzer != nil {
+                try await finish()
+            }
+            let requested = Locale(identifier: localeID)
+            guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: requested) else {
+                throw NSError(domain: "ctra-asr", code: 3, userInfo: [
+                    NSLocalizedDescriptionKey: "locale not supported: \(localeID)"
+                ])
+            }
+            let transcriber = SpeechTranscriber(
+                locale: locale,
+                transcriptionOptions: [],
+                reportingOptions: [.volatileResults],
+                attributeOptions: [.audioTimeRange]
+            )
+            if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+                try await request.downloadAndInstall()
+            }
+            guard let analyzerFormat = await SpeechAnalyzer.bestAvailableAudioFormat(
+                compatibleWith: [transcriber]
+            ) else {
+                throw NSError(domain: "ctra-asr", code: 4)
+            }
+            let newAnalyzer = SpeechAnalyzer(modules: [transcriber])
+            let (input, newContinuation) = AsyncStream.makeStream(of: AnalyzerInput.self)
+            results = Task {
+                for try await result in transcriber.results {
+                    let text = String(result.text.characters)
+                    let startMs = Int(CMTimeGetSeconds(result.range.start) * 1000)
+                    let endMs = Int(CMTimeGetSeconds(result.range.end) * 1000)
+                    let finalized = CMTimeGetSeconds(result.resultsFinalizationTime) * 1000
+                    try emit([
+                        "type": result.isFinal ? "final" : "partial",
+                        "text": text,
+                        "language": locale.identifier,
+                        "start_ms": startMs,
+                        "end_ms": endMs,
+                        "latency_ms": max(0, Int(finalized) - endMs),
+                    ])
+                }
+            }
+            analyzer = newAnalyzer
+            continuation = newContinuation
+            converter = AnalyzerInputConverter(analyzerFormat: analyzerFormat)
+            try await newAnalyzer.start(inputSequence: input)
+            try emit(["type": "ready", "language": locale.identifier])
+        }
+
+        func feed(_ data: Data) throws {
+            guard data.count % 2 == 0, let converter else { return }
+            let samples = data.withUnsafeBytes { raw -> [Int16] in
+                Array(raw.bindMemory(to: Int16.self))
+            }
+            guard let inputFormat = AVAudioFormat(
+                commonFormat: .pcmFormatFloat32,
+                sampleRate: 16_000,
+                channels: 1,
+                interleaved: false
+            ), let buffer = AVAudioPCMBuffer(
+                pcmFormat: inputFormat,
+                frameCapacity: AVAudioFrameCount(samples.count)
+            ), let channel = buffer.floatChannelData?[0] else {
+                throw NSError(domain: "ctra-asr", code: 6)
+            }
+            buffer.frameLength = AVAudioFrameCount(samples.count)
+            for index in samples.indices {
+                channel[index] = Float(samples[index]) / 32_768.0
+            }
+            for inputBuffer in try converter.convert(buffer, at: nil) {
+                continuation?.yield(inputBuffer)
+            }
+        }
+
+        while let line = readLine(strippingNewline: true) {
+            if line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                continue
+            }
+            guard
+                let data = line.data(using: .utf8),
+                let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                let type = object["type"] as? String
+            else {
+                FileHandle.standardError.write(Data("invalid stream request\n".utf8))
+                continue
+            }
+            switch type {
+            case "start":
+                try await start(localeID: (object["locale"] as? String) ?? localeID)
+            case "pcm":
+                if let encoded = object["pcm"] as? String,
+                   let pcm = Data(base64Encoded: encoded) {
+                    try feed(pcm)
+                }
+            case "end":
+                try await finish()
+            default:
+                FileHandle.standardError.write(Data("unknown stream message: \(type)\n".utf8))
+            }
+        }
+        if analyzer != nil {
+            try await finish()
+        }
+    }
 
     static func runStdio(localeID: String) async throws {
         while let line = readLine(strippingNewline: true) {
