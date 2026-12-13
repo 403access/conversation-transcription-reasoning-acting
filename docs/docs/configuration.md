@@ -32,6 +32,8 @@ make dev-core
 | `CTRA_LLM_ENGINE` | `auto` | `auto`, `ollama` or `mock` |
 | `CTRA_LLM_MODEL` | `llama3.2:3b` | Ollama model tag |
 | `CTRA_LLM_NUM_CTX` | `4096` | Ollama KV-cache window; keeps memory bounded |
+| `CTRA_LLM_NUM_PREDICT` | `160` | Maximum generated tokens per reasoning pass |
+| `CTRA_LLM_KEEP_ALIVE` | `30m` | How long Ollama keeps the model loaded between passes |
 | `CTRA_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama base URL |
 | `CTRA_TTS_ENGINE` | `auto` | `auto`, `say`, `espeak` or `mock` |
 | `CTRA_TTS_VOICE` | empty | Default local voice name |

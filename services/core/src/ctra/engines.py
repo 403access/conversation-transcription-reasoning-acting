@@ -264,8 +264,21 @@ def make_transcriber(
     return fallback_transcriber()
 
 
-def make_reasoner(model: str, ollama_url: str, num_ctx: int = 4096) -> Reasoner:
-    return OllamaReasoner(model=model, base_url=ollama_url, num_ctx=num_ctx)
+def make_reasoner(
+    model: str,
+    ollama_url: str,
+    num_ctx: int = 4096,
+    *,
+    keep_alive: str = "30m",
+    num_predict: int = 160,
+) -> Reasoner:
+    return OllamaReasoner(
+        model=model,
+        base_url=ollama_url,
+        num_ctx=num_ctx,
+        keep_alive=keep_alive,
+        num_predict=num_predict,
+    )
 
 
 def fallback_transcriber() -> Transcriber:

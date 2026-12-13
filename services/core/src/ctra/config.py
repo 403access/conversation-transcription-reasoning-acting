@@ -62,6 +62,8 @@ class Settings:
     llm_engine: str = "auto"
     llm_model: str = "llama3.2:3b"
     llm_num_ctx: int = 4096
+    llm_num_predict: int = 160
+    llm_keep_alive: str = "30m"
     ollama_url: str = "http://127.0.0.1:11434"
     tts_engine: str = "auto"
     tts_voice: str | None = None
@@ -117,6 +119,8 @@ def load_settings() -> Settings:
         llm_engine=(_env("CTRA_LLM_ENGINE", "auto") or "auto").strip().lower(),
         llm_model=_env("CTRA_LLM_MODEL", "llama3.2:3b") or "llama3.2:3b",
         llm_num_ctx=_env_int("CTRA_LLM_NUM_CTX", 4096),
+        llm_num_predict=max(32, _env_int("CTRA_LLM_NUM_PREDICT", 160)),
+        llm_keep_alive=(_env("CTRA_LLM_KEEP_ALIVE", "30m") or "30m").strip(),
         ollama_url=_env("CTRA_OLLAMA_URL", "http://127.0.0.1:11434") or "http://127.0.0.1:11434",
         tts_engine=(_env("CTRA_TTS_ENGINE", "auto") or "auto").strip().lower(),
         tts_voice=_env("CTRA_TTS_VOICE"),

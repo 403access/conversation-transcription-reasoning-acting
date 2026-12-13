@@ -47,7 +47,7 @@ from ctra.engines import (
     make_speech_synthesizer,
     make_transcriber,
 )
-from ctra.llm.ollama import list_models, pull_model, show_model
+from ctra.llm.ollama import list_models, loaded_models, pull_model, show_model
 from ctra.profiles import (
     DEFAULT_PROFILE_ID,
     Profile,
@@ -437,13 +437,14 @@ async def speak_preview(request: Request, payload: SpeakPreviewRequest) -> dict[
 
 
 @router.get("/system")
-def system_resources(request: Request) -> dict[str, Any]:
+async def system_resources(request: Request) -> dict[str, Any]:
     settings = request.app.state.settings
     engines = _engines(request)
     system = _system(request)
     return {
         "system": system.to_dict(),
         "catalog": catalog_payload(),
+        "ollama": {"loaded": await loaded_models(settings.ollama_url)},
         "defaults": {
             "asr_engine": settings.asr_engine,
             "asr_model": settings.asr_model,

@@ -30,29 +30,40 @@ class OllamaReasoner:
         model: str,
         base_url: str = "http://127.0.0.1:11434",
         num_ctx: int = 4096,
+        *,
+        keep_alive: str = "30m",
+        num_predict: int = 160,
     ) -> None:
         self.model = model
         self.num_ctx = num_ctx
+        self.keep_alive = keep_alive
+        self.num_predict = num_predict
         self.last_usage: TokenUsage | None = None
         self._client = httpx.AsyncClient(
             base_url=base_url.rstrip("/"),
             timeout=httpx.Timeout(connect=3.0, read=None, write=15.0, pool=5.0),
         )
 
-    async def stream_chat(self, messages: list[dict[str, Any]]) -> AsyncIterator[str]:
-        self.last_usage = None
-        payload = {
+    def _payload(self, messages: list[dict[str, Any]]) -> dict[str, Any]:
+        return {
             "model": self.model,
             "messages": messages,
             "stream": True,
+            # Keep one model warm between utterances instead of paying a
+            # 10-12 s load on the next reasoning pass.
+            "keep_alive": self.keep_alive,
             "options": {
                 "temperature": 0.3,
-                "num_predict": 320,
+                "num_predict": self.num_predict,
                 # Keep Ollama's KV cache small. Its default (131k) allocates
                 # ~17 GB for a 3B model; 4096 tokens needs ~2.6 GB.
                 "num_ctx": self.num_ctx,
             },
         }
+
+    async def stream_chat(self, messages: list[dict[str, Any]]) -> AsyncIterator[str]:
+        self.last_usage = None
+        payload = self._payload(messages)
         async with self._client.stream("POST", "/api/chat", json=payload) as response:
             response.raise_for_status()
             async for line in response.aiter_lines():
@@ -136,3 +147,42 @@ async def list_models(base_url: str, timeout: float = 1.5) -> list[str]:
             )
     except (httpx.HTTPError, ValueError):
         return []
+
+
+async def loaded_models(
+    base_url: str,
+    timeout: float = 1.5,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> list[dict[str, Any]]:
+    """Return the models Ollama currently holds in memory (``/api/ps``)."""
+    try:
+        async with httpx.AsyncClient(
+            base_url=base_url.rstrip("/"),
+            timeout=timeout,
+            transport=transport,
+        ) as client:
+            response = await client.get("/api/ps")
+            response.raise_for_status()
+            data = response.json()
+    except (httpx.HTTPError, ValueError):
+        return []
+
+    loaded: list[dict[str, Any]] = []
+    for item in data.get("models", []) if isinstance(data, dict) else []:
+        if not isinstance(item, dict):
+            continue
+        details = item.get("details") or {}
+        loaded.append(
+            {
+                "name": item.get("name") or item.get("model"),
+                "size": item.get("size"),
+                "size_vram": item.get("size_vram"),
+                "expires_at": item.get("expires_at"),
+                "context_length": details.get("context_length"),
+                "parameter_size": details.get("parameter_size"),
+                "quantization_level": details.get("quantization_level"),
+            }
+        )
+    return loaded
+
