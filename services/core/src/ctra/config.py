@@ -53,6 +53,7 @@ class Settings:
     data_dir: Path
     default_profile: str = "balanced"
     asr_engine: str = "auto"
+    asr_prefer: str = "auto"
     asr_model: str = "base"
     asr_language: str | None = None
     asr_device: str = "auto"
@@ -125,6 +126,7 @@ def load_settings() -> Settings:
         data_dir=Path(_env("CTRA_DATA_DIR", "./data") or "./data").expanduser(),
         default_profile=(_env("CTRA_PROFILE", "balanced") or "balanced").strip().lower(),
         asr_engine=(_env("CTRA_ASR_ENGINE", "auto") or "auto").strip().lower(),
+        asr_prefer=(_env("CTRA_ASR_PREFER", "auto") or "auto").strip().lower(),
         asr_model=_env("CTRA_ASR_MODEL", "base") or "base",
         asr_language=language,
         asr_device=(_env("CTRA_ASR_DEVICE", "auto") or "auto").strip().lower(),

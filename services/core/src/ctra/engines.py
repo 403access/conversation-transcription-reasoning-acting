@@ -129,6 +129,12 @@ async def detect_engines(settings: Settings) -> EngineStatus:
                 reason = f"the Parakeet model is incomplete at {settings.sherpa_dir}"
             notes.append(f"sherpa-onnx requested but {reason}; using mock ASR")
             asr_engine = MOCK_ENGINE
+    elif settings.asr_prefer == SHERPA_ENGINE and sherpa_available:
+        asr_engine = SHERPA_ENGINE
+        if whisper_available:
+            notes.append(
+                "CTRA_ASR_PREFER=sherpa-onnx selects Parakeet over faster-whisper."
+            )
     elif whisper_available:
         asr_engine = WHISPER_ENGINE
     elif sherpa_available:

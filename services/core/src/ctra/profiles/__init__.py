@@ -18,6 +18,7 @@ from ctra.profiles.gemma_quality import PROFILE as GEMMA_QUALITY
 from ctra.profiles.german_office import PROFILE as GERMAN_OFFICE
 from ctra.profiles.low_latency import PROFILE as LOW_LATENCY
 from ctra.profiles.offline_demo import PROFILE as OFFLINE_DEMO
+from ctra.profiles.parakeet import PROFILE as PARAKEET
 from ctra.profiles.quality_review import PROFILE as QUALITY_REVIEW
 from ctra.profiles.registry import ProfileRegistry
 
@@ -39,6 +40,7 @@ PROFILES: tuple[Profile, ...] = (
     BALANCED,
     LOW_LATENCY,
     GERMAN_OFFICE,
+    PARAKEET,
     GEMMA_LOCAL,
     QUALITY_REVIEW,
     GEMMA_QUALITY,
