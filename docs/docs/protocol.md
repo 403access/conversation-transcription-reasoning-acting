@@ -343,6 +343,58 @@ can be read back with `GET /api/sessions/{id}/benchmarks`.
 Returns benchmark records oldest-first, each with the model list, reference,
 recording duration, segment count, per-model results and `created_at`.
 
+### `GET /api/eval/asr`
+
+The last stored accuracy run over the committed film and meeting fixtures,
+written by `POST /api/eval/asr` or by `make eval-asr`. Returns `404` until the
+first run.
+The document holds `generated_at`, `host`, the fixture list, every row
+(`fixture`, `model`, `wer`, `p95_ms`, `realtime_factor`, `transcript`,
+`reference`) and a per-model `summary`.
+
+### `GET /api/eval/asr/fixtures`
+
+Fixture metadata from the manifest: `id`, `profile` (`clean`, `accented`,
+`noisy`), `language`, `duration_s`, `source` (title, year, licence and the
+transcript provenance) and `has_thumbnail`. Available before any run, so the
+page can render clip cards offline.
+
+### `GET /api/eval/asr/fixtures/{id}/audio`
+
+The 16 kHz mono WAV the harness scores. Public-domain film audio or a
+CC BY 4.0 AMI meeting window.
+
+### `GET /api/eval/asr/fixtures/{id}/thumbnail`
+
+A 480 px JPEG still from the middle of a film scene, used by the dashboard
+card. Meeting fixtures have no thumbnail.
+
+### `POST /api/eval/asr`
+
+Scores the committed fixtures with the requested models and streams NDJSON:
+
+```json
+{
+  "models": ["base", "small"],
+  "vad_threshold": 0.012,
+  "silence_ms": 650,
+  "max_utterance_ms": 15000
+}
+```
+
+Thresholds are optional and default to the server configuration. Models the
+server cannot load are rejected with `400` instead of silently falling back to
+the mock engine.
+
+```json
+{"type": "start", "models": ["base", "small"], "fixtures": [{"id": "clean-interrogation", "…": "…"}]}
+{"type": "fixture", "fixture": "clean-interrogation", "index": 1, "total": 7, "rows": [{"model": "base", "wer": 0.145, "…": "…"}]}
+{"type": "done", "result": {"generated_at": "…", "summary": ["…"], "rows": ["…"]}}
+```
+
+The completed result is persisted to `data/evals/asr.json` and served by
+`GET /api/eval/asr`. A run takes minutes on CPU; start one at a time.
+
 ## WebSocket
 
 Connect to `ws://127.0.0.1:8787/ws/{session_id}`. The server accepts, then sends:

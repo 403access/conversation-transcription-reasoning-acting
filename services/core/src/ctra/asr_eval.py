@@ -13,19 +13,22 @@ transcript for inspection.
 from __future__ import annotations
 
 import json
+import os
+import platform
 import re
 import tempfile
 import wave
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from ctra.benchmark import run_benchmark, word_error_rate, words
+from ctra.benchmark import run_benchmark, words
 from ctra.engines import EngineStatus
-from ctra.recordings import BYTES_PER_SAMPLE, CHANNELS, HEADER_SIZE, SAMPLE_RATE
+from ctra.recordings import BYTES_PER_SAMPLE, CHANNELS, SAMPLE_RATE
 
 FIXTURES_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "asr"
 MANIFEST_NAME = "manifest.json"
@@ -149,6 +152,7 @@ class Fixture:
     language: str | None
     audio: Path
     reference_file: Path
+    thumbnail: Path | None = None
     source: dict[str, Any] = field(default_factory=dict)
     start: float | None = None
     end: float | None = None
@@ -205,6 +209,7 @@ def load_manifest(path: Path = FIXTURES_DIR / MANIFEST_NAME) -> list[Fixture]:
 
         audio = base / str(entry.get("audio") or f"{fixture_id}.wav")
         reference_file = base / str(entry.get("reference") or f"{fixture_id}.txt")
+        thumbnail = base / str(entry.get("thumbnail") or f"thumbnails/{fixture_id}.jpg")
 
         fixtures.append(
             Fixture(
@@ -213,6 +218,7 @@ def load_manifest(path: Path = FIXTURES_DIR / MANIFEST_NAME) -> list[Fixture]:
                 language=entry.get("language") or None,
                 audio=audio,
                 reference_file=reference_file,
+                thumbnail=thumbnail,
                 source=entry.get("source") or {},
                 start=entry.get("start"),
                 end=entry.get("end"),
@@ -258,7 +264,7 @@ def write_wav(path: Path, pcm: bytes, *, rate: int = SAMPLE_RATE) -> None:
         handle.writeframes(pcm)
 
 
-async def evaluate(
+async def iter_evaluate(
     fixtures: Sequence[Fixture],
     *,
     models: Sequence[str],
@@ -266,10 +272,17 @@ async def evaluate(
     vad_threshold: float = 0.012,
     silence_ms: int = 650,
     max_utterance_ms: int = 15_000,
-) -> dict[str, Any]:
-    """Replay every fixture through every model and summarise the results."""
+) -> AsyncIterator[dict[str, Any]]:
+    """Yield one event per fixture, then the completed result."""
+    total = len(fixtures)
+    yield {
+        "type": "start",
+        "models": list(models),
+        "fixtures": [fixture_meta(fixture) for fixture in fixtures],
+    }
+
     rows: list[dict[str, Any]] = []
-    for fixture in fixtures:
+    for index, fixture in enumerate(fixtures, start=1):
         pcm = read_wav_pcm(fixture.audio)
         reference = fixture.reference
         with tempfile.TemporaryDirectory(prefix="ctra-eval-") as scratch:
@@ -294,42 +307,110 @@ async def evaluate(
         if benchmark is None:
             raise FixtureError(f"benchmark for '{fixture.id}' produced no result")
 
-        for result in benchmark["results"]:
-            rows.append(
-                {
-                    "fixture": fixture.id,
-                    "profile": fixture.profile,
-                    "model": result["model"],
-                    "engine": result["engine"],
-                    "language": result["language"],
-                    "wer": result["wer"],
-                    "p50_ms": result["p50_ms"],
-                    "p95_ms": result["p95_ms"],
-                    "realtime_factor": result["realtime_factor"],
-                    "segments": result["segments"],
-                    "words": result["words"],
-                    "reference_words": len(words(reference)),
-                    "transcript": result["transcript"],
-                    "reference": reference,
-                    "error": result["error"],
-                }
-            )
-
-    return {
-        "fixtures": [
+        fixture_rows = [
             {
-                "id": fixture.id,
+                "fixture": fixture.id,
                 "profile": fixture.profile,
-                "language": fixture.language,
-                "duration_s": fixture.duration_s,
-                "source": fixture.source,
+                "model": result["model"],
+                "engine": result["engine"],
+                "language": result["language"],
+                "wer": result["wer"],
+                "p50_ms": result["p50_ms"],
+                "p95_ms": result["p95_ms"],
+                "realtime_factor": result["realtime_factor"],
+                "segments": result["segments"],
+                "words": result["words"],
+                "reference_words": len(words(reference)),
+                "transcript": result["transcript"],
+                "reference": reference,
+                "error": result["error"],
             }
-            for fixture in fixtures
-        ],
-        "models": list(models),
-        "rows": rows,
-        "summary": summarise(rows, models),
+            for result in benchmark["results"]
+        ]
+        rows.extend(fixture_rows)
+        yield {
+            "type": "fixture",
+            "fixture": fixture.id,
+            "index": index,
+            "total": total,
+            "rows": fixture_rows,
+        }
+
+    yield {
+        "type": "done",
+        "result": {
+            "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "host": host_info(),
+            "fixtures": [fixture_meta(fixture) for fixture in fixtures],
+            "models": list(models),
+            "rows": rows,
+            "summary": summarise(rows, models),
+        },
     }
+
+
+async def evaluate(
+    fixtures: Sequence[Fixture],
+    *,
+    models: Sequence[str],
+    engines: EngineStatus,
+    vad_threshold: float = 0.012,
+    silence_ms: int = 650,
+    max_utterance_ms: int = 15_000,
+) -> dict[str, Any]:
+    """Replay every fixture through every model and summarise the results."""
+    async for event in iter_evaluate(
+        fixtures,
+        models=models,
+        engines=engines,
+        vad_threshold=vad_threshold,
+        silence_ms=silence_ms,
+        max_utterance_ms=max_utterance_ms,
+    ):
+        if event["type"] == "done":
+            return event["result"]
+    raise FixtureError("evaluation produced no result")
+
+
+def fixture_meta(fixture: Fixture) -> dict[str, Any]:
+    return {
+        "id": fixture.id,
+        "profile": fixture.profile,
+        "language": fixture.language,
+        "duration_s": fixture.duration_s,
+        "source": fixture.source,
+        "notes": fixture.notes,
+        "has_thumbnail": bool(fixture.thumbnail and fixture.thumbnail.is_file()),
+    }
+
+
+def host_info() -> dict[str, Any]:
+    return {
+        "platform": platform.platform(),
+        "machine": platform.machine(),
+        "processor": platform.processor() or platform.machine(),
+        "python": platform.python_version(),
+        "cpus": os.cpu_count() or 0,
+    }
+
+
+def results_path(data_dir: Path) -> Path:
+    """Where the dashboard reads the latest evaluation from."""
+    return data_dir / "evals" / "asr.json"
+
+
+def save_result(path: Path, result: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+
+
+def load_result(path: Path) -> dict[str, Any] | None:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except json.JSONDecodeError:
+        return None
 
 
 def summarise(rows: Sequence[dict[str, Any]], models: Sequence[str]) -> list[dict[str, Any]]:
@@ -420,11 +501,14 @@ __all__ = [
     "evaluate",
     "format_detail",
     "format_table",
+    "host_info",
+    "iter_evaluate",
     "load_manifest",
+    "load_result",
     "normalise_pcm",
     "read_wav_pcm",
+    "results_path",
+    "save_result",
     "summarise",
     "write_wav",
-    "word_error_rate",
-    "HEADER_SIZE",
 ]

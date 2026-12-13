@@ -123,6 +123,27 @@ class ProfileCreate(BaseModel):
         return language
 
 
+class EvalRequest(BaseModel):
+    """Models to score on the committed accuracy fixtures."""
+
+    models: list[str] = Field(default_factory=lambda: ["base", "small"], min_length=1, max_length=8)
+    vad_threshold: float | None = Field(default=None, gt=0, le=1)
+    silence_ms: int | None = Field(default=None, ge=50, le=5000)
+    max_utterance_ms: int | None = Field(default=None, ge=1000, le=60_000)
+
+    @field_validator("models")
+    @classmethod
+    def _models(cls, value: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for item in value:
+            model = item.strip()
+            if not re.fullmatch(_MODEL_PATTERN, model):
+                raise ValueError(f"invalid model id: {item}")
+            if model not in cleaned:
+                cleaned.append(model)
+        return cleaned
+
+
 class ModelPullRequest(BaseModel):
     """Ollama model tag to download."""
 

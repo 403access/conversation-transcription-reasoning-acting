@@ -98,6 +98,15 @@ touching a terminal.
 - [ ] If retained: waveform with utterance boundaries and click-to-seek.
 - [ ] If not: keep the synthetic meter and document the choice.
 
+### DSH-12 · Accuracy page — ✅
+
+- [x] `GET /api/eval/asr` serves the last stored evaluation; `POST` streams a run.
+- [x] Fixture clips are listed with profile, source, scene still and audio.
+- [x] Model comparison table with WER, p95, RTF and per-clip scores.
+- [x] Reference and transcripts expand per clip.
+- [x] Empty state points at `make eval-asr`; EN and DE copy.
+- [ ] Filter by profile or language when the set grows.
+
 ### DSH-11 · Recording replay and benchmarks — ✅
 
 - [x] Recording tab with a seekable WAV player, duration, size and download.

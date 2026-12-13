@@ -61,6 +61,10 @@ function Shell({ children }: { children: ReactNode }) {
             <Icon name="chip" />
             <span className="nav-label">{t("nav.models")}</span>
           </NavLink>
+          <NavLink to="/accuracy" title={t("nav.accuracy")}>
+            <Icon name="gauge" />
+            <span className="nav-label">{t("nav.accuracy")}</span>
+          </NavLink>
           <NavLink to="/resources" title={t("nav.resources")}>
             <Icon name="range" />
             <span className="nav-label">{t("nav.resources")}</span>

@@ -42,7 +42,7 @@ const EMPTY_FORM: FormState = {
   mode: "real",
 };
 
-const ASR_CHOICES = ["tiny", "base", "small", "medium", "large-v3", "tiny.en", "base.en"];
+const ASR_CHOICES = ["tiny", "base", "small", "medium", "large-v3", "large-v3-turbo", "tiny.en", "base.en"];
 const LLM_CHOICES = [
   "llama3.2:3b",
   "gemma3:4b",

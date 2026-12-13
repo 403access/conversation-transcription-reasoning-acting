@@ -32,6 +32,8 @@ from ctra.asr_eval import (
     format_detail,
     format_table,
     load_manifest,
+    results_path,
+    save_result,
 )
 from ctra.config import load_settings
 from ctra.engines import EngineStatus
@@ -47,10 +49,8 @@ def module_available(name: str) -> bool:
         return False
 
 
-def build_engines(models: list[str], data_dir: Path | None = None) -> EngineStatus:
+def build_engines(models: list[str]) -> EngineStatus:
     settings = load_settings()
-    if data_dir is not None:
-        settings = type(settings)(**{**settings.__dict__, "data_dir": data_dir})
     model_dir = settings.sherpa_dir or default_model_dir(settings.data_dir)
     available: list[str] = []
     if module_available("faster_whisper"):
@@ -92,7 +92,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--vad-threshold", type=float, default=0.012)
     parser.add_argument("--silence-ms", type=int, default=650)
     parser.add_argument("--max-utterance-ms", type=int, default=15_000)
-    parser.add_argument("--json", type=Path, help="write the full result as JSON")
+    parser.add_argument("--json", type=Path, help="write an extra copy of the result")
+    parser.add_argument(
+        "--no-save",
+        action="store_true",
+        help="do not update the dashboard's stored result",
+    )
     parser.add_argument("--detail", action="store_true", help="print one row per fixture")
     parser.add_argument("--max-wer", type=float, help="fail above this WER (0-1)")
     parser.add_argument("--max-p95-ms", type=float, help="fail above this p95 latency")
@@ -136,6 +141,10 @@ def main(argv: list[str] | None = None) -> int:
         args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
         print(f"\njson: {args.json}")
+    if not args.no_save:
+        stored = results_path(load_settings().data_dir)
+        save_result(stored, result)
+        print(f"saved: {stored}")
 
     problems = check_budgets(result["summary"], max_wer=args.max_wer, max_p95_ms=args.max_p95_ms)
     for problem in problems:

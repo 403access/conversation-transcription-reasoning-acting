@@ -15,7 +15,7 @@ const LANGUAGES: { value: string; label: string }[] = [
   { value: "pl", label: "Polski" },
 ];
 
-const ASR_MODELS = ["tiny", "base", "small", "medium", "large-v3", "tiny.en", "base.en"];
+const ASR_MODELS = ["tiny", "base", "small", "medium", "large-v3", "large-v3-turbo", "tiny.en", "base.en"];
 const SHERPA_MODEL = "parakeet-tdt-0.6b-v3";
 
 export function SettingsPanel({

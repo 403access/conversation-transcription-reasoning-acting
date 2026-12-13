@@ -66,6 +66,7 @@ WHISPER_FOOTPRINTS: dict[str, Footprint] = {
     "medium": Footprint(disk_bytes=1530 * MB, ram_bytes=2600 * MB, cpu_cores=6),
     "medium.en": Footprint(disk_bytes=1530 * MB, ram_bytes=2600 * MB, cpu_cores=6),
     "large-v3": Footprint(disk_bytes=3090 * MB, ram_bytes=5000 * MB, cpu_cores=8),
+    "large-v3-turbo": Footprint(disk_bytes=1620 * MB, ram_bytes=3000 * MB, cpu_cores=6),
     "large": Footprint(disk_bytes=3090 * MB, ram_bytes=5000 * MB, cpu_cores=8),
 }
 

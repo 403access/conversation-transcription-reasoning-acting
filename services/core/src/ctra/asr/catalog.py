@@ -16,6 +16,7 @@ WHISPER_MODELS = (
     "small",
     "medium",
     "large-v3",
+    "large-v3-turbo",
     "tiny.en",
     "base.en",
 )

@@ -36,6 +36,7 @@ export type IconName =
   | "filter"
   | "globe"
   | "bolt"
+  | "gauge"
   | "search";
 
 const paths: Record<IconName, ReactNode> = {
@@ -224,6 +225,13 @@ const paths: Record<IconName, ReactNode> = {
     </>
   ),
   bolt: <path d="M13 2L4 14h7l-1 8 9-12h-7z" />,
+  gauge: (
+    <>
+      <path d="M4 17a8 8 0 1 1 16 0" />
+      <path d="M12 17l4.5-5.5" />
+      <circle cx="12" cy="17" r="1.3" />
+    </>
+  ),
   search: (
     <>
       <circle cx="11" cy="11" r="7" />

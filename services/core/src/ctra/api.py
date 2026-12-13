@@ -21,6 +21,7 @@ from fastapi.responses import PlainTextResponse, StreamingResponse
 from ctra import __version__
 from ctra.asr.catalog import (
     ASR_ENGINES,
+    ASR_MODEL_CHOICES,
     SHERPA_ENGINE,
     SHERPA_MODEL,
     WHISPER_ENGINE,
@@ -28,6 +29,16 @@ from ctra.asr.catalog import (
     model_options,
 )
 from ctra.asr.mock import MockTranscriber
+from ctra.asr_eval import (
+    FixtureError,
+    fixture_meta,
+    iter_evaluate,
+    load_manifest,
+    load_result,
+    read_wav_pcm,
+    results_path,
+    save_result,
+)
 from ctra.benchmark import run_benchmark
 from ctra.engines import (
     EngineStatus,
@@ -52,11 +63,13 @@ from ctra.recordings import (
     recording_path,
     recording_size,
     remove_recording,
+    wav_header,
 )
 from ctra.resources import catalog_payload, detect_system, estimate_stack, profile_estimate
 from ctra.runtime import RuntimeHub, parse_control
 from ctra.schemas import (
     BenchmarkRequest,
+    EvalRequest,
     HealthResponse,
     ModelChatRequest,
     ModelPullRequest,
@@ -187,9 +200,7 @@ def models(request: Request) -> dict[str, Any]:
     return {
         **engines.to_dict(),
         "asr_models": list(
-            dict.fromkeys(
-                [*model_options()["auto"], *model_options()[SHERPA_ENGINE]]
-            )
+            dict.fromkeys([*model_options()["auto"], *model_options()[SHERPA_ENGINE]])
         ),
         "asr_model_options": model_options(),
         "asr_engines": list(ASR_ENGINES),
@@ -352,9 +363,7 @@ async def transcribe_preview(
 
     engines = _engines(request)
     resolved = engine or (
-        engines.asr_engine
-        if engines.asr_engine != "auto"
-        else engine_for_model(model)
+        engines.asr_engine if engines.asr_engine != "auto" else engine_for_model(model)
     )
     if resolved == SHERPA_ENGINE and SHERPA_ENGINE not in engines.asr_available:
         raise HTTPException(
@@ -651,6 +660,107 @@ def session_audio(
         headers=headers,
         media_type=MIME,
     )
+
+
+def _ensure_eval_models(engines: EngineStatus, models: list[str]) -> None:
+    """Refuse models the benchmark would silently replace with the mock engine."""
+    missing = []
+    for model in models:
+        if model not in ASR_MODEL_CHOICES:
+            raise HTTPException(status_code=400, detail=f"unknown ASR model '{model}'")
+        if model == SHERPA_MODEL:
+            available = SHERPA_ENGINE in engines.asr_available and engines.asr_model_dir
+        else:
+            available = WHISPER_ENGINE in engines.asr_available
+        if not available:
+            missing.append(model)
+    if missing:
+        raise HTTPException(
+            status_code=400,
+            detail=f"ASR models not installed: {', '.join(missing)}",
+        )
+
+
+@router.get("/eval/asr/fixtures")
+def asr_eval_fixtures() -> list[dict[str, Any]]:
+    """Fixture metadata for the accuracy page, available before any run."""
+    try:
+        return [fixture_meta(fixture) for fixture in load_manifest()]
+    except FixtureError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+def _fixture_or_404(fixture_id: str):
+    try:
+        fixtures = {fixture.id: fixture for fixture in load_manifest()}
+    except FixtureError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    fixture = fixtures.get(fixture_id)
+    if fixture is None:
+        raise HTTPException(status_code=404, detail=f"unknown fixture '{fixture_id}'")
+    return fixture
+
+
+@router.get("/eval/asr/fixtures/{fixture_id}/audio")
+def asr_eval_fixture_audio(fixture_id: str) -> Response:
+    fixture = _fixture_or_404(fixture_id)
+    try:
+        pcm = read_wav_pcm(fixture.audio)
+    except FixtureError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return Response(content=wav_header(len(pcm)) + pcm, media_type="audio/wav")
+
+
+@router.get("/eval/asr/fixtures/{fixture_id}/thumbnail")
+def asr_eval_fixture_thumbnail(fixture_id: str) -> Response:
+    fixture = _fixture_or_404(fixture_id)
+    if fixture.thumbnail is None or not fixture.thumbnail.is_file():
+        raise HTTPException(status_code=404, detail="no thumbnail for this fixture")
+    return Response(
+        content=fixture.thumbnail.read_bytes(),
+        media_type="image/jpeg",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@router.get("/eval/asr")
+def latest_asr_eval(request: Request) -> dict[str, Any]:
+    """The last stored evaluation, written by the API or `make eval-asr`."""
+    result = load_result(results_path(request.app.state.settings.data_dir))
+    if result is None:
+        raise HTTPException(status_code=404, detail="no ASR evaluation has been run yet")
+    return result
+
+
+@router.post("/eval/asr")
+async def run_asr_eval(request: Request, payload: EvalRequest) -> StreamingResponse:
+    """Score the committed fixtures model by model, streaming per-fixture events."""
+    settings = request.app.state.settings
+    engines = _engines(request)
+    _ensure_eval_models(engines, payload.models)
+    try:
+        fixtures = load_manifest()
+    except FixtureError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    async def events():
+        try:
+            async for event in iter_evaluate(
+                fixtures,
+                models=payload.models,
+                engines=engines,
+                vad_threshold=payload.vad_threshold or settings.vad_threshold,
+                silence_ms=payload.silence_ms or settings.silence_ms,
+                max_utterance_ms=payload.max_utterance_ms or settings.max_utterance_ms,
+            ):
+                if event["type"] == "done":
+                    save_result(results_path(settings.data_dir), event["result"])
+                yield json.dumps(event) + "\n"
+        except Exception as exc:  # noqa: BLE001 - surfaced to the dashboard
+            detail = str(exc) or exc.__class__.__name__
+            yield json.dumps({"type": "error", "detail": detail}) + "\n"
+
+    return StreamingResponse(events(), media_type="application/x-ndjson")
 
 
 @router.get("/sessions/{session_id}/benchmarks")

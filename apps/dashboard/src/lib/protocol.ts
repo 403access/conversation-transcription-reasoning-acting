@@ -338,6 +338,73 @@ export type BenchmarkRecord = {
   created_at: string;
 };
 
+export type EvalProfile = "clean" | "accented" | "noisy";
+
+export type EvalFixture = {
+  id: string;
+  profile: EvalProfile;
+  language: string | null;
+  duration_s: number | null;
+  source: {
+    url?: string;
+    title?: string;
+    year?: number;
+    license?: string;
+    captions?: string;
+  };
+  notes: string;
+  has_thumbnail?: boolean;
+};
+
+export type EvalRow = {
+  fixture: string;
+  profile: EvalProfile;
+  model: string;
+  engine: string;
+  language: string | null;
+  wer: number | null;
+  p50_ms: number;
+  p95_ms: number;
+  realtime_factor: number | null;
+  segments: number;
+  words: number;
+  reference_words: number;
+  transcript: string;
+  reference: string;
+  error: string | null;
+};
+
+export type EvalModelSummary = {
+  model: string;
+  engine: string;
+  fixtures: number;
+  wer: number | null;
+  p95_ms: number;
+  mean_realtime_factor: number | null;
+  failures: number;
+};
+
+export type AsrEvalResult = {
+  generated_at: string;
+  host: { platform?: string; machine?: string; cpus?: number; python?: string };
+  fixtures: EvalFixture[];
+  models: string[];
+  rows: EvalRow[];
+  summary: EvalModelSummary[];
+};
+
+export type EvalEvent =
+  | { type: "start"; models: string[]; fixtures: EvalFixture[] }
+  | {
+      type: "fixture";
+      fixture: string;
+      index: number;
+      total: number;
+      rows: EvalRow[];
+    }
+  | { type: "done"; result: AsrEvalResult }
+  | { type: "error"; detail: string };
+
 export type BenchmarkEvent =
   | {
       type: "start";

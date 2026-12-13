@@ -1,23 +1,24 @@
 {
-  "version": 1,
-  "note": "TRA-3 accuracy fixtures. Each scene comes from a US public-domain film whose YouTube upload carries an uploader-written English subtitle track. The subtitles are the reference transcript; keep windows inside dialogue so no music-only caption text leaks into WER.",
+  "version": 2,
+  "note": "TRA-3 accuracy fixtures. The film scenes come from US public-domain films whose YouTube uploads carry a verbatim English subtitle track; captions on some uploads are rewritten (AI re-dubs, translated subtitle packs), so every window is screened with a reference model before it is added: WER against the captions has to stay low, otherwise the text is not what the actors say. The modern clips come from the AMI Meeting Corpus (CC BY 4.0) and use its manual word-level transcriptions. Profiles follow content and measured speech-to-floor ratio, not model score.",
   "fixtures": [
     {
       "id": "clean-interrogation",
       "profile": "clean",
       "language": "en",
-      "start": 1047.31,
-      "end": 1091.01,
+      "start": 1046.8,
+      "end": 1091.5,
       "audio": "clean-interrogation.wav",
       "reference": "clean-interrogation.txt",
       "source": {
-        "url": "https://www.youtube.com/watch?v=WGyEelzJaMs",
+        "url": "https://www.youtube.com/watch?v=oSgrXAes_MI",
         "title": "Kansas City Confidential (1952)",
         "year": 1952,
         "license": "public domain (US), copyright not renewed",
         "captions": "uploader-provided English"
       },
-      "notes": "Interrogation room, overlapping male voices, no music bed. Studio-era optical soundtrack with limited bandwidth."
+      "notes": "Interrogation room, three speakers, no music bed. Highest measured speech-to-floor ratio of the set (39 dB).",
+      "thumbnail": "thumbnails/clean-interrogation.jpg"
     },
     {
       "id": "accented-kindler",
@@ -34,16 +35,89 @@
         "license": "public domain (US), copyright not renewed",
         "captions": "uploader-provided English"
       },
-      "notes": "Orson Welles as Franz Kindler speaks German-accented English against an American scene partner."
+      "notes": "Orson Welles as Franz Kindler speaks German-accented English against an American scene partner, over a light music bed (27 dB).",
+      "thumbnail": "thumbnails/accented-kindler.jpg"
     },
     {
-      "id": "noisy-interview",
+      "id": "accented-scottish",
+      "profile": "accented",
+      "language": "en",
+      "start": 3567.4,
+      "end": 3611.9,
+      "audio": "accented-scottish.wav",
+      "reference": "accented-scottish.txt",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=A-87HNuGmWM",
+        "title": "The 39 Steps (1935)",
+        "year": 1935,
+        "license": "public domain (US), copyright not renewed",
+        "captions": "uploader-provided English"
+      },
+      "notes": "Highland sequence: Scottish and English regional accents in a two-hander with no music (25 dB).",
+      "thumbnail": "thumbnails/accented-scottish.jpg"
+    },
+    {
+      "id": "accented-ensemble",
+      "profile": "accented",
+      "language": "en",
+      "start": 5282.1,
+      "end": 5326.7,
+      "audio": "accented-ensemble.wav",
+      "reference": "accented-ensemble.txt",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=HPNwWfPiGKQ",
+        "title": "Beat the Devil (1953)",
+        "year": 1953,
+        "license": "public domain (US), copyright not renewed",
+        "captions": "uploader-provided English"
+      },
+      "notes": "Hotel-lobby ensemble: Italian, Hungarian and British accents over each other (19 dB).",
+      "thumbnail": "thumbnails/accented-ensemble.jpg"
+    },
+    {
+      "id": "noisy-detour",
+      "profile": "noisy",
+      "language": "en",
+      "start": 2298.9,
+      "end": 2343.8,
+      "audio": "noisy-detour.wav",
+      "reference": "noisy-detour.txt",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=rteEkq6qz1w",
+        "title": "Detour (1945)",
+        "year": 1945,
+        "license": "public domain (US), copyright not renewed",
+        "captions": "uploader-provided English"
+      },
+      "notes": "Poverty-row optical soundtrack: hiss and pumping on every line, lowest speech-to-floor ratio of the set (15 dB).",
+      "thumbnail": "thumbnails/noisy-detour.jpg"
+    },
+    {
+      "id": "noisy-train",
+      "profile": "noisy",
+      "language": "en",
+      "start": 2125.6,
+      "end": 2170.1,
+      "audio": "noisy-train.wav",
+      "reference": "noisy-train.txt",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=-6lNFsLTVZk",
+        "title": "The Lady Vanishes (1938)",
+        "year": 1938,
+        "license": "public domain (US), copyright not renewed",
+        "captions": "uploader-provided English"
+      },
+      "notes": "Train corridor: continuous carriage rumble under overlapping voices (17 dB).",
+      "thumbnail": "thumbnails/noisy-train.jpg"
+    },
+    {
+      "id": "noisy-score",
       "profile": "noisy",
       "language": "en",
       "start": 2895.85,
       "end": 2940.23,
-      "audio": "noisy-interview.wav",
-      "reference": "noisy-interview.txt",
+      "audio": "noisy-score.wav",
+      "reference": "noisy-score.txt",
       "source": {
         "url": "https://www.youtube.com/watch?v=BhbPMf7Jz10",
         "title": "D.O.A. (1950)",
@@ -51,7 +125,68 @@
         "license": "public domain (US), copyright not renewed",
         "captions": "uploader-provided English"
       },
-      "notes": "Fast overlapping dialogue with a continuous score underneath, the hardest of the three for a segment-level model."
+      "notes": "Fast overlapping dialogue over a continuous jazz score; the music fills defeat the energy VAD (27 dB).",
+      "thumbnail": "thumbnails/noisy-score.jpg"
+    },
+    {
+      "id": "modern-meeting-intro",
+      "profile": "clean",
+      "language": "en",
+      "start": 85.74,
+      "end": 132.28,
+      "audio": "modern-meeting-intro.wav",
+      "reference": "modern-meeting-intro.txt",
+      "source": {
+        "url": "https://groups.inf.ed.ac.uk/ami/corpus/",
+        "title": "AMI Meeting Corpus — ES2002a",
+        "year": 2005,
+        "license": "CC BY 4.0",
+        "transcript": "manual orthographic transcription with word timings",
+        "corpus": "ami",
+        "meeting": "ES2002a",
+        "channel": "Mix-Headset"
+      },
+      "notes": "Project kick-off in a quiet meeting room (headset mix), three speakers taking turns. Contemporary conversational speech instead of a film mix."
+    },
+    {
+      "id": "modern-meeting-chat",
+      "profile": "accented",
+      "language": "en",
+      "start": 393.17,
+      "end": 442.17,
+      "audio": "modern-meeting-chat.wav",
+      "reference": "modern-meeting-chat.txt",
+      "source": {
+        "url": "https://groups.inf.ed.ac.uk/ami/corpus/",
+        "title": "AMI Meeting Corpus — ES2002a",
+        "year": 2005,
+        "license": "CC BY 4.0",
+        "transcript": "manual orthographic transcription with word timings",
+        "corpus": "ami",
+        "meeting": "ES2002a",
+        "channel": "Mix-Headset"
+      },
+      "notes": "Two British English speakers in small talk about a dog; headset mix with little overlap, so the reference follows the turn order."
+    },
+    {
+      "id": "modern-meeting-room",
+      "profile": "noisy",
+      "language": "en",
+      "start": 974.99,
+      "end": 1020.26,
+      "audio": "modern-meeting-room.wav",
+      "reference": "modern-meeting-room.txt",
+      "source": {
+        "url": "https://groups.inf.ed.ac.uk/ami/corpus/",
+        "title": "AMI Meeting Corpus — ES2002a",
+        "year": 2005,
+        "license": "CC BY 4.0",
+        "transcript": "manual orthographic transcription with word timings",
+        "corpus": "ami",
+        "meeting": "ES2002a",
+        "channel": "Array1-01"
+      },
+      "notes": "The same meeting recorded by a table array microphone: distance, room reverberation and four overlapping voices. The far-field counterpart to the headset clips."
     }
   ]
 }

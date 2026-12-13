@@ -1,9 +1,12 @@
 import type {
+  AsrEvalResult,
   AudioInfo,
   BenchmarkEvent,
   BenchmarkRecord,
   Engines,
   EstimateResponse,
+  EvalEvent,
+  EvalFixture,
   ModelsResponse,
   ProfileCreatePayload,
   ProfileInfo,
@@ -197,6 +200,31 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ text, voice, language }),
     }),
+  asrEvalFixtures: () => request<EvalFixture[]>("/api/eval/asr/fixtures"),
+  asrEval: async (): Promise<AsrEvalResult | null> => {
+    const response = await fetch(`${base}/api/eval/asr`);
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(await readError(response));
+    return (await response.json()) as AsrEvalResult;
+  },
+  runAsrEval: async (
+    models: string[],
+    onEvent: (event: EvalEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<void> => {
+    const response = await fetch(`${base}/api/eval/asr`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ models }),
+      signal,
+    });
+    if (!response.ok) throw new Error(await readError(response));
+    await streamEvents(response, onEvent);
+  },
+  fixtureAudioUrl: (id: string) =>
+    `${base}/api/eval/asr/fixtures/${encodeURIComponent(id)}/audio`,
+  fixtureThumbnailUrl: (id: string) =>
+    `${base}/api/eval/asr/fixtures/${encodeURIComponent(id)}/thumbnail`,
   pullModel: async (
     model: string,
     onEvent: (event: ModelPullEvent) => void,
@@ -298,6 +326,8 @@ export function wsUrl(path: string): string {
 export type {
   Engines,
   EstimateResponse,
+  EvalEvent,
+  EvalFixture,
   ModelsResponse,
   ProfileInfo,
   Session,

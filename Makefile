@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help setup models models-gemma dev dev-core dev-dashboard dev-docs dev-site test test-py test-e2e build lint format clean docker-up docker-up-ollama docker-down docker-logs docker-reset
+.PHONY: help setup models models-gemma models-sherpa dev dev-core dev-dashboard dev-docs dev-site test test-py test-e2e fixtures-asr fixtures-ami eval-asr assess assess-runtime assess-ollama assess-capacity build lint format clean docker-up docker-up-ollama docker-down docker-logs docker-reset
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -41,6 +41,27 @@ test-py:
 
 test-e2e: ## Playwright end-to-end suite (mock engines, fake microphone)
 	npm run test --workspace @ctra/e2e
+
+fixtures-asr: ## Re-cut the TRA-3 film fixtures from public-domain YouTube sources
+	uv run --project services/core --with yt-dlp --with av python services/core/scripts/fetch_asr_fixtures.py
+
+fixtures-ami: ## Re-cut the modern meeting fixtures from the AMI corpus
+	uv run --project services/core python services/core/scripts/fetch_ami_fixtures.py
+
+eval-asr: ## WER and latency over the committed film and meeting fixtures
+	uv run --project services/core python services/core/scripts/eval_asr.py --detail
+
+assess: ## Run the runtime, Ollama and capacity assessments
+	$(MAKE) assess-runtime assess-ollama assess-capacity
+
+assess-runtime: ## Measure core RSS while N sessions load a real ASR model
+	uv run --project services/core python services/core/scripts/assess_runtime_memory.py
+
+assess-ollama: ## Measure Ollama load time, memory and tokens/s for the configured models
+	uv run --project services/core python services/core/scripts/assess_ollama.py
+
+assess-capacity: ## Print audio, memory and disk budgets for a stack
+	uv run --project services/core python services/core/scripts/assess_capacity.py
 
 build: ## Build dashboard, docs and marketing site
 	npm run build

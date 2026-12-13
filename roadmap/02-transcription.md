@@ -38,14 +38,26 @@ latency predictable, and never take the session down when a model fails.
 - [x] Emit `asr.status` with `degraded: true` on runtime failure.
 - [x] Keep segmentation and event emission identical in mock mode.
 
-### TRA-3 · Accuracy harness — ⏳ Next
+### TRA-3 · Accuracy harness — ✅
 
-- [ ] Curate three local audio fixtures (clean, accented, noisy) with reference
+- [x] Curate three local audio fixtures (clean, accented, noisy) with reference
       transcripts.
-- [ ] Compute WER per model size in a `make eval-asr` target.
-- [ ] Record latency percentiles per fixture (`tiny.en`, `base.en`, `small.en`).
-- [ ] Publish a table in the docs and use it to set defaults.
+- [x] Compute WER per model size in a `make eval-asr` target.
+- [x] Record latency percentiles per fixture.
+- [x] Publish the table in the docs and use it to set defaults.
 - [ ] Gate releases on WER and p95 latency budgets.
+
+Fixtures are ten 45-second clips: seven scenes from US public-domain films
+whose YouTube uploads carry human-written English subtitles, plus three windows
+from the AMI Meeting Corpus (CC BY 4.0) with manual word-level transcripts. A
+human reference means the harness never scores a model against another model.
+Three candidate film uploads were discarded: two had AI re-dubbed audio that
+did not match the captions, one shipped a translated subtitle pack. Screening is
+scripted (`discover_asr_fixtures.py`, `find_fixture_windows.py`,
+`screen_asr_fixture.py`), the AMI clips are rebuilt by
+`fetch_ami_fixtures.py`, and the results are shown on the dashboard's Accuracy
+page. See `docs/docs/testing.md` for the fixture table, the tools and the
+measured WER.
 
 ### TRA-10 · Recorded-audio benchmark — ✅
 
@@ -55,7 +67,7 @@ latency predictable, and never take the session down when a model fails.
 - [x] Report aggregate and per-segment latency, p50/p95 and realtime factor.
 - [x] Compute WER when an operator supplies a reference transcript.
 - [x] Persist benchmark results with the session and show them in the dashboard.
-- [ ] Run the same harness from `make eval-asr` over the TRA-3 fixtures.
+- [x] Run the same harness from `make eval-asr` over the TRA-3 fixtures.
 
 ### TRA-4 · Partial transcripts — ⏳ Next
 

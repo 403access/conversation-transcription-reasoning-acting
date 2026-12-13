@@ -10,7 +10,7 @@ import type {
 } from "../lib/protocol";
 import { Icon } from "./Icon";
 
-const ASR_MODELS = ["tiny", "base", "small", "medium", "large-v3", "tiny.en", "base.en"];
+const ASR_MODELS = ["tiny", "base", "small", "medium", "large-v3", "large-v3-turbo", "tiny.en", "base.en"];
 const LANGUAGES: { value: string; label: string }[] = [
   { value: "de", label: "Deutsch" },
   { value: "en", label: "English" },

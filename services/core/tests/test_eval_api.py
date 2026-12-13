@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+import json
+
+from fastapi.testclient import TestClient
+
+from ctra.asr_eval import results_path
+from ctra.config import Settings
+
+
+def stored_result() -> dict:
+    return {
+        "generated_at": "2026-12-13T01:00:00+00:00",
+        "host": {"platform": "test", "machine": "arm64"},
+        "fixtures": [
+            {
+                "id": "clean-interrogation",
+                "profile": "clean",
+                "language": "en",
+                "duration_s": 44.7,
+                "source": {"title": "Kansas City Confidential (1952)"},
+                "notes": "",
+            }
+        ],
+        "models": ["base"],
+        "rows": [],
+        "summary": [
+            {
+                "model": "base",
+                "engine": "faster-whisper",
+                "fixtures": 1,
+                "wer": 0.145,
+                "p95_ms": 1200.0,
+                "mean_realtime_factor": 9.0,
+                "failures": 0,
+            }
+        ],
+    }
+
+
+def test_eval_fixtures_have_profiles_and_sources(client: TestClient) -> None:
+    payload = client.get("/api/eval/asr/fixtures").json()
+
+    assert len(payload) >= 3
+    assert {fixture["profile"] for fixture in payload} == {"clean", "accented", "noisy"}
+    for fixture in payload:
+        assert fixture["source"]["title"]
+        assert fixture["duration_s"] > 10
+
+
+def test_eval_fixture_audio_is_served_as_wav(client: TestClient) -> None:
+    response = client.get("/api/eval/asr/fixtures/clean-interrogation/audio")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "audio/wav"
+    assert response.content[:4] == b"RIFF"
+    assert len(response.content) > 44
+
+
+def test_eval_fixture_audio_404_for_unknown_id(client: TestClient) -> None:
+    assert client.get("/api/eval/asr/fixtures/nope/audio").status_code == 404
+
+
+def test_eval_result_missing_until_saved(client: TestClient, settings: Settings) -> None:
+    assert client.get("/api/eval/asr").status_code == 404
+
+    path = results_path(settings.data_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(stored_result()), encoding="utf-8")
+
+    payload = client.get("/api/eval/asr").json()
+    assert payload["summary"][0]["model"] == "base"
+    assert payload["fixtures"][0]["id"] == "clean-interrogation"
+
+
+def test_eval_rejects_unknown_model(client: TestClient) -> None:
+    response = client.post("/api/eval/asr", json={"models": ["not-a-model"]})
+
+    assert response.status_code == 400
+    assert "unknown ASR model" in response.json()["detail"]
+
+
+def test_eval_rejects_out_of_range_threshold(client: TestClient) -> None:
+    response = client.post("/api/eval/asr", json={"models": ["base"], "vad_threshold": 4})
+
+    assert response.status_code == 422
+
+
+def test_eval_requires_a_model(client: TestClient) -> None:
+    assert client.post("/api/eval/asr", json={"models": []}).status_code == 422
+
+
+def test_eval_fixture_thumbnail_is_served_as_jpeg(client: TestClient) -> None:
+    response = client.get("/api/eval/asr/fixtures/clean-interrogation/thumbnail")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/jpeg"
+    assert response.content[:2] == b"\xff\xd8"
+    assert response.headers["cache-control"].startswith("public")
+
+
+def test_eval_fixtures_advertise_thumbnails(client: TestClient) -> None:
+    payload = client.get("/api/eval/asr/fixtures").json()
+
+    assert all(fixture["has_thumbnail"] for fixture in payload)

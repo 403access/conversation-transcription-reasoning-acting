@@ -1,0 +1,189 @@
+import { expect, test } from "@playwright/test";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "..", "..");
+const dataDir = path.join(root, "services", "core", ".data-e2e");
+
+function seedEvaluation() {
+  const fixture = (id: string, profile: string, title: string) => ({
+    id,
+    profile,
+    language: "en",
+    duration_s: 44.7,
+    source: { title, year: 1952, license: "public domain (US)" },
+    notes: "seeded for the dashboard spec",
+  });
+  const row = (id: string, model: string, wer: number) => ({
+    fixture: id,
+    profile: "clean",
+    model,
+    engine: "faster-whisper",
+    language: "en",
+    wer,
+    p50_ms: 900,
+    p95_ms: 1200,
+    realtime_factor: 9.0,
+    segments: 6,
+    words: 170,
+    reference_words: 176,
+    transcript: `${model} transcript`,
+    reference: "Reference words for the seeded clip.",
+    error: null,
+  });
+
+  const result = {
+    generated_at: "2026-12-13T01:24:00+00:00",
+    host: { platform: "test", machine: "arm64", cpus: 8 },
+    fixtures: [
+      fixture("clean-interrogation", "clean", "Kansas City Confidential (1952)"),
+      fixture("accented-kindler", "accented", "The Stranger (1946)"),
+    ],
+    models: ["small", "large-v3-turbo"],
+    rows: [
+      row("clean-interrogation", "small", 0.102),
+      row("clean-interrogation", "large-v3-turbo", 0.091),
+      row("accented-kindler", "small", 0.296),
+      row("accented-kindler", "large-v3-turbo", 0.227),
+    ],
+    summary: [
+      {
+        model: "small",
+        engine: "faster-whisper",
+        fixtures: 2,
+        wer: 0.199,
+        p95_ms: 4200,
+        mean_realtime_factor: 3.0,
+        failures: 0,
+      },
+      {
+        model: "large-v3-turbo",
+        engine: "faster-whisper",
+        fixtures: 2,
+        wer: 0.159,
+        p95_ms: 9100,
+        mean_realtime_factor: 0.8,
+        failures: 0,
+      },
+    ],
+  };
+
+  const target = path.join(dataDir, "evals", "asr.json");
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, JSON.stringify(result, null, 2));
+}
+
+test.beforeAll(() => {
+  seedEvaluation();
+});
+
+test("accuracy page shows the stored evaluation and audio clips", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
+  await page.goto("/accuracy");
+
+  await expect(page.getByRole("heading", { name: "ASR accuracy" })).toBeVisible();
+  await expect(page.getByTestId("eval-meta")).toContainText("arm64");
+
+  const table = page.locator(".accuracy-table");
+  await expect(table.getByText("large-v3-turbo")).toBeVisible();
+  await expect(table.getByText("BEST")).toBeVisible();
+
+  const cards = page.locator(".accuracy-card");
+  await expect(cards).toHaveCount(10);
+
+  const kansas = page.locator(".accuracy-card", { hasText: "Kansas City Confidential" });
+  await expect(kansas).toContainText("10.2%");
+  await expect(kansas.locator("audio")).toHaveAttribute(
+    "src",
+    /\/api\/eval\/asr\/fixtures\/clean-interrogation\/audio$/,
+  );
+  await expect(kansas.locator("img.accuracy-thumb")).toHaveAttribute(
+    "src",
+    /\/api\/eval\/asr\/fixtures\/clean-interrogation\/thumbnail$/,
+  );
+
+  await kansas.getByRole("button", { name: "Reference and transcripts" }).click();
+  await expect(kansas).toContainText("Kansas City Confidential");
+  await expect(kansas).toContainText("Reference words for the seeded clip.");
+});
+
+test("accuracy page streams the run log while evaluating", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
+
+  const events = [
+    {
+      type: "start",
+      models: ["small"],
+      fixtures: [],
+    },
+    {
+      type: "fixture",
+      fixture: "clean-interrogation",
+      index: 7,
+      total: 7,
+      rows: [
+        {
+          fixture: "clean-interrogation",
+          profile: "clean",
+          model: "small",
+          engine: "faster-whisper",
+          language: "en",
+          wer: 0.091,
+          p50_ms: 900,
+          p95_ms: 1200,
+          realtime_factor: 3.1,
+          segments: 6,
+          words: 170,
+          reference_words: 176,
+          transcript: "small transcript",
+          reference: "Reference words for the seeded clip.",
+          error: null,
+        },
+      ],
+    },
+    {
+      type: "done",
+      result: {
+        generated_at: "2026-12-13T01:24:00+00:00",
+        host: { machine: "arm64" },
+        fixtures: [],
+        models: ["small"],
+        rows: [],
+        summary: [],
+      },
+    },
+  ];
+
+  await page.route("**/api/eval/asr", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/x-ndjson",
+      body: `${events.map((event) => JSON.stringify(event)).join("\n")}\n`,
+    });
+  });
+
+  await page.goto("/accuracy");
+  const log = page.getByTestId("eval-log");
+  await expect(log).toContainText("Run log");
+  await expect(log).toContainText("Run the evaluation to stream");
+
+  await page.getByTestId("eval-run").click();
+  await expect(log.getByTestId("eval-log-item")).toHaveCount(3);
+  await expect(log).toContainText("Evaluation started");
+  await expect(log).toContainText("Kansas City Confidential");
+  await expect(log).toContainText("WER 9.1%");
+  await expect(log).toContainText("Evaluation finished");
+});
+
+test("accuracy page renders in German", async ({ page, request }) => {
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "de"));
+  const response = await request.get("/api/eval/asr/fixtures");
+  expect(response.ok()).toBeTruthy();
+
+  await page.goto("/accuracy");
+  await expect(page.getByRole("heading", { name: "ASR-Genauigkeit" })).toBeVisible();
+  await expect(page.locator(".accuracy-card")).toHaveCount(10);
+});

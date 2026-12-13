@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { App } from "./App";
+import { AccuracyPage } from "./pages/AccuracyPage";
 import { I18nProvider } from "./lib/i18n";
 import { FlowPage } from "./pages/FlowPage";
 import { ModelsPage } from "./pages/ModelsPage";
@@ -22,6 +23,7 @@ createRoot(document.getElementById("root")!).render(
             <Route index element={<SessionsPage />} />
             <Route path="profiles" element={<ProfilesPage />} />
             <Route path="models" element={<ModelsPage />} />
+            <Route path="accuracy" element={<AccuracyPage />} />
             <Route path="resources" element={<ResourcesPage />} />
             <Route path="sessions/:sessionId" element={<SessionPage />} />
             <Route path="flow" element={<FlowPage />} />

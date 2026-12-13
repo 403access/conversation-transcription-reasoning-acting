@@ -19,6 +19,8 @@ before adding another one.
 from __future__ import annotations
 
 import argparse
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -148,6 +150,83 @@ def slice_pcm(path: Path, start: float, end: float) -> bytes:
     return window.tobytes()
 
 
+def find_ffmpeg() -> str | None:
+    """A local ffmpeg, or the static binary shipped by imageio-ffmpeg."""
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    try:
+        import imageio_ffmpeg
+    except ModuleNotFoundError:
+        return None
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+
+def make_thumbnail(fixture: Fixture, source_url: str, cache: Path, *, force: bool) -> None:
+    """Grab one mid-scene frame at 480 px wide for the dashboard card."""
+    if fixture.thumbnail is None:
+        return
+    if fixture.thumbnail.is_file() and not force:
+        print(f"  {fixture.thumbnail.name} already exists")
+        return
+    ffmpeg = find_ffmpeg()
+    if ffmpeg is None:
+        print("  thumbnail skipped: no ffmpeg (add --with imageio-ffmpeg)")
+        return
+    if fixture.start is None or fixture.end is None:
+        return
+
+    middle = (fixture.start + fixture.end) / 2
+    clip = cache / f"thumb-{fixture.id}.mp4"
+    command = [
+        sys.executable,
+        "-m",
+        "yt_dlp",
+        "-q",
+        "--no-warnings",
+        "-f",
+        "worstvideo[height<=360]/worstvideo/worst",
+        "--ffmpeg-location",
+        ffmpeg,
+        "--download-sections",
+        f"*{middle - 2:.1f}-{middle + 2:.1f}",
+        "--force-keyframes-at-cuts",
+        "--force-overwrites",
+        "-o",
+        str(clip),
+        source_url,
+    ]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != 0 or not clip.is_file():
+        print(f"  thumbnail download failed: {result.stderr.strip()[:160]}")
+        return
+
+    fixture.thumbnail.parent.mkdir(parents=True, exist_ok=True)
+    extract = [
+        ffmpeg,
+        "-y",
+        "-loglevel",
+        "error",
+        "-ss",
+        "2",
+        "-i",
+        str(clip),
+        "-frames:v",
+        "1",
+        "-vf",
+        "scale=480:-2",
+        "-q:v",
+        "4",
+        str(fixture.thumbnail),
+    ]
+    extracted = subprocess.run(extract, capture_output=True, text=True)
+    clip.unlink(missing_ok=True)
+    if extracted.returncode != 0 or not fixture.thumbnail.is_file():
+        print(f"  thumbnail extraction failed: {extracted.stderr.strip()[:160]}")
+        return
+    print(f"  wrote {fixture.thumbnail.relative_to(fixture.thumbnail.parents[1])}")
+
+
 def build(fixture: Fixture, audio: Path, subtitles: Path, *, force: bool) -> None:
     if fixture.audio.is_file() and not force:
         print(f"  {fixture.audio.name} already exists (use --force to rebuild)")
@@ -198,6 +277,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--force", action="store_true", help="recut the fixture audio")
     parser.add_argument("--redownload", action="store_true", help="refresh the source cache")
     parser.add_argument(
+        "--no-thumbnails",
+        action="store_true",
+        help="skip the 480 px scene still used by the dashboard",
+    )
+    parser.add_argument(
         "--verify",
         metavar="MODEL",
         help="transcribe the fresh fixtures with a Whisper model and print WER",
@@ -218,6 +302,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{fixture.id} ({fixture.profile}) <- {source_url}")
         audio, subtitles = download(source_url, args.cache, force=args.redownload)
         build(fixture, audio, subtitles, force=args.force)
+        if not args.no_thumbnails:
+            make_thumbnail(fixture, source_url, args.cache, force=args.force)
         if args.verify:
             verify(fixture, args.verify)
 
