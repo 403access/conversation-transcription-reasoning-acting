@@ -166,6 +166,9 @@ troubleshooting: [docs/docker.md](./docs/docs/docker.md).
   acceptance criteria.
 - **Performance:** [`docs/docs/performance.md`](./docs/docs/performance.md) —
   latency budget, measured costs and the ranked improvement plan.
+- **Native performance plan:** [`NATIVE_PERFORMANCE_PLAN.md`](./NATIVE_PERFORMANCE_PLAN.md) —
+  what changed after the first pass, current regressions, and whether to go
+  native for ASR or the whole app.
 - **German guide:** [`docs/docs/german.md`](./docs/docs/german.md)
 - **Protocol:** [`docs/docs/protocol.md`](./docs/docs/protocol.md)
 

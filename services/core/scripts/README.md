@@ -2,17 +2,19 @@
 
 Small measurement harnesses for the architecture and hardware reports
 ([`TECH_STACK_ARCHITECTURE_REPORT.md`](../../../TECH_STACK_ARCHITECTURE_REPORT.md),
-[`RESOURCE_USAGE_AND_CAPACITY.md`](../../../RESOURCE_USAGE_AND_CAPACITY.md)).
+[`RESOURCE_USAGE_AND_CAPACITY.md`](../../../RESOURCE_USAGE_AND_CAPACITY.md),
+[`NATIVE_PERFORMANCE_PLAN.md`](../../../NATIVE_PERFORMANCE_PLAN.md)).
 They are not part of the test suite and never run in CI; run them on a machine
 where the models are already installed.
 
 ```bash
-make assess          # runtime memory + Ollama + capacity arithmetic
+make assess          # runtime memory + Ollama + ASR backend + capacity arithmetic
 ```
 
 | Script | What it measures | Prerequisites |
 | --- | --- | --- |
 | `assess_runtime_memory.py` | Core RSS while 1..N sessions load a real ASR engine, plus per-session ASR latency | `faster-whisper` (`make models`) or Parakeet (`make models-sherpa`); macOS `say` for the default probe WAV |
+| `assess_asr_backend.py` | faster-whisper CPU vs MPS, with and without precise word timestamps, on one fixture clip | `faster-whisper` and a committed fixture |
 | `assess_ollama.py` | Model load time, prompt/generation time, tokens/s, Ollama-reported memory | Ollama running and the model pulled |
 | `assess_capacity.py` | Audio recording rate, queue memory, TTS message size, model RAM and disk budget | none (pure arithmetic) |
 
@@ -47,6 +49,27 @@ Reading the output:
 The numbers are process RSS from `ps`. Shared model pages can make the marginal
 delta smaller than the model file size, and ONNX models can copy their weights;
 treat the deltas as architecture evidence, not as a model-size table.
+
+> On `origin/main` (PR #9) sessions share a ref-counted ASR pool, so this script
+> should show roughly one model plus small per-session growth, not one model per
+> session. The pre-PR tables in `RESOURCE_USAGE_AND_CAPACITY.md` are the
+> “before” measurement.
+
+## ASR backend
+
+```bash
+# Default: base on CPU int8 and Apple MPS float16, with/without word timestamps
+make assess-asr
+
+# Five runs over a longer clip
+uv run --project services/core python services/core/scripts/assess_asr_backend.py \
+  --model base --start 6 --duration 15 --runs 5
+```
+
+`device="auto"` in faster-whisper chooses CUDA when present and otherwise CPU;
+it does not choose MPS. The script makes the backend explicit and reports best
+and median wall time, RTF and text similarity to the CPU baseline. MPS is
+experimental in CTranslate2: validate WER before making it the default.
 
 ## Ollama
 

@@ -13,6 +13,13 @@
 > [`HARDWARE_ANALYSIS.md`](HARDWARE_ANALYSIS.md). The latency-focused assessment and
 > ranked improvement plan are in [`PERFORMANCE_ANALYSIS.md`](PERFORMANCE_ANALYSIS.md)
 > and the Docusaurus page [`docs/docs/performance.md`](docs/docs/performance.md).
+>
+> **PR #9 update:** `origin/main` now ships the shared ASR pool, MPS backend,
+> chunked TTS, recording guard, queued fan-out and session-aware diagnostics
+> described in the recommendations below. This report records the pre-PR
+> baseline and the reasoning; see
+> [`NATIVE_PERFORMANCE_PLAN.md`](NATIVE_PERFORMANCE_PLAN.md) for what is now
+> shipped, what remains, and the branch-divergence/conflict list.
 
 ---
 

@@ -14,6 +14,12 @@ those numbers into capacity arithmetic. Model accuracy and quality alternatives
 are covered in [`STT_ANALYSIS.md`](STT_ANALYSIS.md) and
 [`TTS_ANALYSIS.md`](TTS_ANALYSIS.md).
 
+> **PR #9 update:** `origin/main` now ships a shared, ref-counted ASR pool with
+> idle eviction. The per-session RSS tables below describe the pre-PR/local
+> branch, where every session owns a model; they remain useful as the “before”
+> measurement. After integration, re-run `make assess-runtime` and expect roughly
+> one shared model instead of N. The disk and queue arithmetic is unchanged.
+
 ---
 
 ## 1. Method and caveats

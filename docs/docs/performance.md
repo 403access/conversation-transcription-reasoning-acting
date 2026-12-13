@@ -18,6 +18,14 @@ render loop. The expensive wins are model lifecycle (a shared ASR pool) and
 recording retention. Replacing FastAPI, asyncio or SQLite would not help: those
 cost single-digit milliseconds per event.
 
+> **Status:** PR #9 ships most of the P0/P1 plan: MPS ASR, 450/8 s segmentation,
+> Ollama governance, chunked TTS, dashboard render isolation, shared ASR pool,
+> recording guard, queued fan-out, incremental peaks and session-aware
+> diagnostics. Remaining work is the clickable-word integration, conditional
+> word timestamps, streaming ASR/partials, pipeline overlap and Opus/FLAC. See
+> [`NATIVE_PERFORMANCE_PLAN.md`](https://github.com/403access/conversation-transcription-reasoning-acting/blob/main/NATIVE_PERFORMANCE_PLAN.md)
+> for the integration checklist and native decision.
+
 ## Method and caveats
 
 Measurements were taken on 13 December 2026 on an Apple M3 MacBook Air
@@ -39,35 +47,38 @@ Two further caveats:
 
 ## Latency budget
 
-Balanced profile, warm engines:
+Pre-PR #9 baseline, warm engines. The post-PR #9 budget is in
+[Before and after](#before-and-after) below; the numbers here remain useful as
+the “before” measurement.
 
 | Stage | Typical cost | Notes |
 | --- | ---: | --- |
-| Speech ends → segment closes | **650 ms** | `silence_ms`; pure added latency on every utterance |
-| ASR, 5–15 s utterance | **0.6–2.9 s** | Segment length and backend dominate |
+| Speech ends → segment closes | **650 ms** | `silence_ms` before PR #9 (now 450 ms) |
+| ASR, 5–15 s utterance | **0.6–2.9 s** | CPU baseline; MPS reduces this by 1.4–1.6× typical |
 | **Transcript visible** | **~1.3–2.4 s** | VAD hangover + one ASR pass |
 | Reasoning debounce | **1.2 s** | `reason_debounce_ms` in `balanced` |
-| LLM, 80-word reply | **1.3–3.7 s** | 50–110 tokens at 30–38 tok/s; model swaps add 10–12 s |
-| TTS, whole reply | **1.5–2.6 s** | 405 chars → 38 s audio / 1.69 MB WAV |
+| LLM, 80-word reply | **1.3–3.7 s** | 50–110 tokens at 30–38 tok/s; now capped at 160 tokens |
+| TTS, whole reply | **1.5–2.6 s** | 405 chars → 38 s audio / 1.69 MB WAV; now sentence-chunked |
 | **Speech end → first spoken word** | **~5–10 s** | VAD + ASR + debounce + LLM + full TTS |
 
 The two structural facts behind those numbers:
 
 - **Transcript latency is bounded by the VAD hangover plus one ASR pass.** No
   amount of database tuning changes it; the model backend and the segment
-  boundaries do.
-- **Voice latency is bounded by synthesising the whole reply before anything is
-  sent.** The WAV is base64-encoded and delivered as one `speech.final` event.
+  boundaries do. PR #9 cut the hangover to 450 ms and the forced cut to 8 s.
+- **Voice latency was bounded by synthesising the whole reply before anything
+  was sent.** PR #9 now sends sentence chunks and queues playback client-side;
+  the remaining limit is the first chunk plus the LLM's first sentence.
 
 ## Measured costs
 
 | Path | Measurement | Reading |
 | --- | --- | --- |
 | faster-whisper `base`, CPU int8, 15 s clip | 2.96 s best | ~5× realtime under load |
-| faster-whisper `base`, **MPS float16**, same clip | **1.44 s best** | **2.06× faster**, 99.4% identical text |
+| faster-whisper `base`, **MPS float16**, same clip | **1.44 s best** | **2.06× faster** best case; 1.35–1.6× in a repeat, 99.4% identical text |
 | `base` with `word_timestamps=True` | +8–17% wall time | Paid on every utterance for clickable words |
 | Parakeet TDT v3, 8 s clip | 0.89 s warm | ~9× realtime under load |
-| Eval, 10 fixtures (loaded machine) | base: 7.3× RTF, 27.2% WER, p95 mean 1.73 s | Parakeet: **15.2× RTF, 18.2% WER, p95 0.93 s** |
+| Eval, 10 fixtures (loaded machine) | base: 7.2× RTF, 26.6% WER, p95 2.0 s | Parakeet: **15.6× RTF, 17.6% WER, p95 0.9 s** |
 | Ollama `llama3.2:3b` @4096 | 13.3 tok/s at load 13.6; 30–38 tok/s idle | Generation, not TTFT, is the cost |
 | `say`, 405 chars | 2.58 s synthesis → 38.2 s audio | 14.8× realtime |
 | SQLite, 100 inserts with commit | 6.9 ms | **0.07 ms/commit — not a bottleneck** |
@@ -98,24 +109,24 @@ cost is memory, not time.
 
 ### P0 — days, highest return per effort
 
-| Change | Expected gain | Effort | Risk |
-| --- | --- | --- | --- |
-| **MPS ASR backend on Apple Silicon** (`device="mps"`, `compute_type="float16"` with CPU fallback) | **−50% ASR wall time**; 2.06× measured | 0.5–1 day | Experimental backend; validate WER and contention with Ollama on the shared GPU |
-| **Sentence-chunked TTS** (synthesise and send per sentence, queue playback client-side) | First audio **3–4× sooner**; peak message ~10× smaller | 1–2 days | Protocol addition; client playback queue and stop semantics |
-| **Isolate the dashboard render loop** (memoise transcript/canvas/range, batch delta events, throttle the level meter, virtualise after ~500 lines) | **5–20× less main-thread work** on long sessions | 1–2 days | UI correctness and scroll anchoring |
-| **Tune segmentation** (`silence_ms 650→450`, `max_utterance_ms 15 s→8 s`, stop forcing `word_timestamps` on every utterance) | **−0.3–0.5 s** transcript latency; lower ASR p95 | 0.5 day | More segments under noise; estimated word timings are less precise |
-| **Govern Ollama** (`keep_alive` ~30 m, `num_predict` ~160 live, one loaded model) | Removes **10–12 s model swaps**; bounds generation | 0.5 day | Slightly less complete replies if the cap is too low |
+| Change | Expected gain | Status |
+| --- | --- | --- |
+| **MPS ASR backend on Apple Silicon** (`device="mps"`, `compute_type="float16"` with CPU fallback) | **−50% ASR wall time**; 2.06× measured best case, 1.35–1.6× in a repeat | **Shipped in PR #9**; verify WER across the fixtures and add a decode-time CPU fallback |
+| **Sentence-chunked TTS** (synthesise and send per sentence, queue playback client-side) | First audio **3–4× sooner**; peak message ~10× smaller | **Shipped in PR #9**; verify Stop/export/replay |
+| **Isolate the dashboard render loop** (memoise transcript/canvas/range, batch delta events, throttle the level meter, virtualise after ~500 lines) | **5–20× less main-thread work** on long sessions | **Shipped in PR #9**; must be preserved when clickable words are merged |
+| **Tune segmentation** (`silence_ms 650→450`, `max_utterance_ms 15 s→8 s`, stop forcing `word_timestamps` on every utterance) | **−0.3–0.5 s** transcript latency; lower ASR p95 | Segmentation **shipped**; conditional word timestamps **remaining** |
+| **Govern Ollama** (`keep_alive` ~30 m, `num_predict` ~160 live, one loaded model) | Removes **10–12 s model swaps**; bounds generation | **Shipped in PR #9**; measure model-swap behaviour with multiple models |
 
 ### P1 — 1–2 weeks, capacity and robustness
 
-| Change | Expected gain | Effort |
+| Change | Expected gain | Status |
 | --- | --- | --- |
-| **Shared ASR pool** with refcount, idle TTL, LRU eviction, session cap and a global ASR semaphore | 4 Whisper sessions **924 MB → ~500 MB**; 3 Parakeet sessions **~2.7 GB → ~1.2 GB**; idle returns to ~66 MB | 2–4 days |
-| **Recording guard** (`CTRA_RECORDING_MAX_GB`/age, warn at 80%, stop cleanly) then Opus or FLAC | **110 MB/h → ~11 MB/h** with Opus; 3 × 8 h from 2.57 GB to ~0.26 GB | 0.5 day + 1–2 days |
-| **Efficient broadcast** (serialise once, per-connection bounded send queue) | Protects p95 with multiple viewers and large speech events | ~1 day |
-| **Incremental waveform peaks** (cache by time bucket or maintain a rolling buffer in the recorder) | Removes an O(file) scan every second | 0.5 day |
-| **Honest estimator** (session count, shared/per-session split, browser/OS reserve, recording hours) | Capacity verdicts that match the running process | 1 day |
-| **Latency budget instrumentation** (`vad_close`, `asr`, `llm_ttft`, `llm_total`, `tts_first_audio`) | Makes every later change verifiable | 1 day |
+| **Shared ASR pool** with refcount, idle TTL, LRU eviction, session cap and a global ASR semaphore | 4 Whisper sessions **924 MB → ~500 MB**; 3 Parakeet sessions **~2.7 GB → ~1.2 GB**; idle returns to ~66 MB | **Shipped in PR #9**; measure pool queueing (`CTRA_ASR_CONCURRENCY=1`) |
+| **Recording guard** (`CTRA_RECORDING_MAX_GB`/age, warn at 80%, stop cleanly) then Opus or FLAC | **110 MB/h → ~11 MB/h** with Opus; 3 × 8 h from 2.57 GB to ~0.26 GB | Quota/retention **shipped**; Opus/FLAC **deferred** |
+| **Efficient broadcast** (serialise once, per-connection bounded send queue) | Protects p95 with multiple viewers and large speech events | **Shipped in PR #9** |
+| **Incremental waveform peaks** (cache by time bucket or maintain a rolling buffer in the recorder) | Removes an O(file) scan every second | **Shipped in PR #9** |
+| **Honest estimator** (session count, shared/per-session split, browser/OS reserve, recording hours) | Capacity verdicts that match the running process | **Shipped in PR #9** |
+| **Latency budget instrumentation** (`vad_close`, `asr`, `llm_ttft`, `llm_total`, `tts_first_audio`) | Makes every later change verifiable | Partial: add `asr_wait_ms`, pool queue depth, `tts_first_chunk_ms` |
 
 ### P2 — only with a product reason
 
@@ -123,9 +134,10 @@ cost is memory, not time.
   Whisper). The only credible route to **0.3–0.6 s** transcript latency, because
   it removes the hangover and waits for the utterance to finish. Expect 1–2
   weeks and more decode work.
-- **Parakeet as the default STT** on 16 GB+ machines once the model pool exists.
-  It currently wins on both WER and throughput; German WER is the deciding
-  number and is still unmeasured.
+- **Parakeet as the default STT** on 16 GB+ machines. The pool now makes its
+  memory acceptable and the new `parakeet` profile is selectable, but the default
+  `auto` still prefers faster-whisper. It wins on both WER and throughput;
+  German WER is the deciding number and is still unmeasured.
 - **MLX-LM or whisper.cpp** evaluation for another 1.3–2× on Apple Silicon.
   Another runtime to integrate; do it after the cheap wins.
 
@@ -133,24 +145,24 @@ cost is memory, not time.
 
 Modelled from the measured stage costs above; ranges are deliberately wide.
 
-| Stage | Today | After P0 |
+| Stage | Before PR #9 | After PR #9 |
 | --- | ---: | ---: |
 | Segment close | 650 ms | 450 ms |
 | ASR (5 s utterance) | 1.0 s | 0.5 s |
 | **Transcript visible** | **~1.65 s** | **~0.95 s** |
-| Debounce | 1.2 s | 0.6 s |
-| LLM (80 words) | 2.4 s | 1.8 s |
+| Debounce | 1.2 s | 1.2 s (unchanged) |
+| LLM (80 words) | 2.4 s | 1.8 s (160-token cap) |
 | First TTS audio | 2.0 s | 0.45 s |
 | **Speech end → first spoken word** | **~8.3 s** | **~4.2 s** |
 
 ## Capacity
 
-| Resource | Today | After P1 |
+| Resource | Before PR #9 | After PR #9 |
 | --- | ---: | ---: |
-| 4 Whisper sessions RSS | 924 MB | ~500 MB |
-| 3 Parakeet sessions RSS | ~2.7 GB | ~1.2 GB |
+| 4 Whisper sessions RSS | 924 MB | ~500 MB (shared pool) |
+| 3 Parakeet sessions RSS | ~2.7 GB | ~1.2 GB (shared pool) |
 | Idle RSS | retained | ~66 MB after TTL |
-| 3 × 8 h recording | 2.57 GB | 0.26 GB (Opus) |
+| 3 × 8 h recording | 2.57 GB | **2.57 GB** (quota only; Opus/FLAC deferred) |
 | TTS payload per reply/client | 2.4–3.3 MB | ~0.2–0.3 MB per chunk |
 | Dashboard renders/s | 15–50 full page | 2–5 isolated |
 
@@ -165,12 +177,13 @@ the most urgent capacity fix; compression is the multiplier.
   where the latency is.
 - Do not move SQLite to a writer thread as a first move; it is 0.07 ms per
   commit.
-- Do not split into microservices before model lifecycle is correct. The problem
-  is per-session model instances, not process architecture.
+- Do not split into microservices now that the shared model pool exists; the
+  remaining bottleneck is streaming/endpointing, not process architecture.
 - Do not add PyTorch or multi-gigabyte models to the base install.
 - Do not run multiple different Ollama models concurrently on 8–16 GB machines.
-- Do not assume `device="auto"` picks MPS. CTranslate2's auto device chooses
-  CUDA when present and otherwise CPU; MPS needs to be requested explicitly.
+- Do not assume raw CTranslate2 `device="auto"` picks MPS. CTRA's
+  `CTRA_ASR_DEVICE=auto` now resolves MPS explicitly on arm64 macOS; the library
+  default still chooses CUDA or CPU.
 
 ## Reproducing
 
@@ -212,8 +225,8 @@ for device, compute_type in (("cpu", "int8"), ("mps", "float16")):
 ## Open questions
 
 1. **MPS accuracy parity** across the full fixture set, not one clip. The single
-   15 s comparison was 99.4% similar, but WER should be re-run before MPS becomes
-   the default.
+   15 s comparison was 99.4% similar; the merged code needs a full WER run
+   before `CTRA_ASR_DEVICE=auto` is trusted for every model size.
 2. **GPU contention.** ASR on MPS shares the 10-core GPU with Ollama. The ASR
    win is 2× in isolation; the combined live-loop win needs a paired benchmark.
 3. **Parakeet German WER** on the fixtures. The memory cost is known, the German
