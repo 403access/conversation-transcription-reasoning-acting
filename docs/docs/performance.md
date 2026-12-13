@@ -1,0 +1,222 @@
+---
+sidebar_position: 7
+title: Performance
+description: Where CTRA spends its milliseconds, what the stack costs, and the ranked plan to make the loop faster.
+---
+
+# Performance and latency
+
+This page answers three questions with measurements rather than intuition:
+
+1. **Where does the time go** between someone speaking and the transcript, reasoning and voice appearing?
+2. **What does the stack cost** in CPU, memory and disk per session?
+3. **Which changes are worth making**, in what order, and how much can they buy?
+
+The short version: the architecture is a good fit. The inexpensive wins are the
+ASR backend, the VAD/reasoning cadence, sentence-chunked TTS, and the dashboard
+render loop. The expensive wins are model lifecycle (a shared ASR pool) and
+recording retention. Replacing FastAPI, asyncio or SQLite would not help: those
+cost single-digit milliseconds per event.
+
+## Method and caveats
+
+Measurements were taken on 13 December 2026 on an Apple M3 MacBook Air
+(8 CPU cores, 10-core GPU, 24 GB unified memory, macOS 27.2.1) with Python
+3.12.16, faster-whisper 1.2.1 / CTranslate2 4.9.2, sherpa-onnx 2.0.4 and
+Ollama 0.40.22. The machine was a busy developer laptop: load average ranged
+from 13 to 38 during the runs, mostly because another ASR evaluation was
+running. **Absolute latencies are therefore a pessimistic lower bound.** The
+relative comparisons (CPU vs MPS, base vs Parakeet) and the idle-ish numbers in
+the [committed accuracy report](https://github.com/403access/conversation-transcription-reasoning-acting/tree/main/reports/asr-accuracy/2026-12-13)
+are the numbers to trust for planning.
+
+Two further caveats:
+
+- Memory is reported as RSS from `ps`; macOS shares mapped pages between
+  processes, so the marginal cost of a model is not its file size.
+- The dashboard render costs are derived from the code path (event frequency ×
+  rendered nodes), not from a Chrome performance profile. They are directional.
+
+## Latency budget
+
+Balanced profile, warm engines:
+
+| Stage | Typical cost | Notes |
+| --- | ---: | --- |
+| Speech ends → segment closes | **650 ms** | `silence_ms`; pure added latency on every utterance |
+| ASR, 5–15 s utterance | **0.6–2.9 s** | Segment length and backend dominate |
+| **Transcript visible** | **~1.3–2.4 s** | VAD hangover + one ASR pass |
+| Reasoning debounce | **1.2 s** | `reason_debounce_ms` in `balanced` |
+| LLM, 80-word reply | **1.3–3.7 s** | 50–110 tokens at 30–38 tok/s; model swaps add 10–12 s |
+| TTS, whole reply | **1.5–2.6 s** | 405 chars → 38 s audio / 1.69 MB WAV |
+| **Speech end → first spoken word** | **~5–10 s** | VAD + ASR + debounce + LLM + full TTS |
+
+The two structural facts behind those numbers:
+
+- **Transcript latency is bounded by the VAD hangover plus one ASR pass.** No
+  amount of database tuning changes it; the model backend and the segment
+  boundaries do.
+- **Voice latency is bounded by synthesising the whole reply before anything is
+  sent.** The WAV is base64-encoded and delivered as one `speech.final` event.
+
+## Measured costs
+
+| Path | Measurement | Reading |
+| --- | --- | --- |
+| faster-whisper `base`, CPU int8, 15 s clip | 2.96 s best | ~5× realtime under load |
+| faster-whisper `base`, **MPS float16**, same clip | **1.44 s best** | **2.06× faster**, 99.4% identical text |
+| `base` with `word_timestamps=True` | +8–17% wall time | Paid on every utterance for clickable words |
+| Parakeet TDT v3, 8 s clip | 0.89 s warm | ~9× realtime under load |
+| Eval, 10 fixtures (loaded machine) | base: 7.3× RTF, 27.2% WER, p95 mean 1.73 s | Parakeet: **15.2× RTF, 18.2% WER, p95 0.93 s** |
+| Ollama `llama3.2:3b` @4096 | 13.3 tok/s at load 13.6; 30–38 tok/s idle | Generation, not TTFT, is the cost |
+| `say`, 405 chars | 2.58 s synthesis → 38.2 s audio | 14.8× realtime |
+| SQLite, 100 inserts with commit | 6.9 ms | **0.07 ms/commit — not a bottleneck** |
+| EnergySegmenter, 30 s audio | 5.9 ms | **0.02% of a core** |
+| `waveform_peaks`, 50 MB file | 6.9 ms | O(file) per poll — grows with recording length |
+| base64 + JSON for a 2.4 MB speech event | 2.1 + 5.0 ms | ~7 ms per reply; not the main cost |
+
+The 10-fixture evaluation (seven public-domain film scenes and three AMI meeting
+windows) is the fairest accuracy/speed comparison available today. Parakeet is
+both more accurate and roughly twice as fast as Whisper `base` on that set; its
+cost is memory, not time.
+
+## What is *not* the bottleneck
+
+- **SQLite.** Each commit costs about 0.07 ms. A writer thread, batching or
+  `asyncio.to_thread` around the store would be defensive engineering, not a
+  measurable win at one to three sessions.
+- **Base64 and JSON.** A large speech event costs ~7 ms on the event loop. It is
+  worth encoding once for fan-out and chunking the payload, but it is not where
+  the seconds are.
+- **NumPy VAD.** The segmenter processes 30 s of audio in 5.9 ms (0.02% of a
+  core). The energy VAD's problem is semantic (hangover, music, long forced
+  cuts), not computational.
+- **FastAPI/Uvicorn.** The HTTP and socket layer is negligible next to model
+  inference. A different framework would not move the numbers on this page.
+
+## Improvement plan
+
+### P0 — days, highest return per effort
+
+| Change | Expected gain | Effort | Risk |
+| --- | --- | --- | --- |
+| **MPS ASR backend on Apple Silicon** (`device="mps"`, `compute_type="float16"` with CPU fallback) | **−50% ASR wall time**; 2.06× measured | 0.5–1 day | Experimental backend; validate WER and contention with Ollama on the shared GPU |
+| **Sentence-chunked TTS** (synthesise and send per sentence, queue playback client-side) | First audio **3–4× sooner**; peak message ~10× smaller | 1–2 days | Protocol addition; client playback queue and stop semantics |
+| **Isolate the dashboard render loop** (memoise transcript/canvas/range, batch delta events, throttle the level meter, virtualise after ~500 lines) | **5–20× less main-thread work** on long sessions | 1–2 days | UI correctness and scroll anchoring |
+| **Tune segmentation** (`silence_ms 650→450`, `max_utterance_ms 15 s→8 s`, stop forcing `word_timestamps` on every utterance) | **−0.3–0.5 s** transcript latency; lower ASR p95 | 0.5 day | More segments under noise; estimated word timings are less precise |
+| **Govern Ollama** (`keep_alive` ~30 m, `num_predict` ~160 live, one loaded model) | Removes **10–12 s model swaps**; bounds generation | 0.5 day | Slightly less complete replies if the cap is too low |
+
+### P1 — 1–2 weeks, capacity and robustness
+
+| Change | Expected gain | Effort |
+| --- | --- | --- |
+| **Shared ASR pool** with refcount, idle TTL, LRU eviction, session cap and a global ASR semaphore | 4 Whisper sessions **924 MB → ~500 MB**; 3 Parakeet sessions **~2.7 GB → ~1.2 GB**; idle returns to ~66 MB | 2–4 days |
+| **Recording guard** (`CTRA_RECORDING_MAX_GB`/age, warn at 80%, stop cleanly) then Opus or FLAC | **110 MB/h → ~11 MB/h** with Opus; 3 × 8 h from 2.57 GB to ~0.26 GB | 0.5 day + 1–2 days |
+| **Efficient broadcast** (serialise once, per-connection bounded send queue) | Protects p95 with multiple viewers and large speech events | ~1 day |
+| **Incremental waveform peaks** (cache by time bucket or maintain a rolling buffer in the recorder) | Removes an O(file) scan every second | 0.5 day |
+| **Honest estimator** (session count, shared/per-session split, browser/OS reserve, recording hours) | Capacity verdicts that match the running process | 1 day |
+| **Latency budget instrumentation** (`vad_close`, `asr`, `llm_ttft`, `llm_total`, `tts_first_audio`) | Makes every later change verifiable | 1 day |
+
+### P2 — only with a product reason
+
+- **Streaming or partial ASR** (Moonshine, sherpa streaming, or sliding-window
+  Whisper). The only credible route to **0.3–0.6 s** transcript latency, because
+  it removes the hangover and waits for the utterance to finish. Expect 1–2
+  weeks and more decode work.
+- **Parakeet as the default STT** on 16 GB+ machines once the model pool exists.
+  It currently wins on both WER and throughput; German WER is the deciding
+  number and is still unmeasured.
+- **MLX-LM or whisper.cpp** evaluation for another 1.3–2× on Apple Silicon.
+  Another runtime to integrate; do it after the cheap wins.
+
+## Before and after
+
+Modelled from the measured stage costs above; ranges are deliberately wide.
+
+| Stage | Today | After P0 |
+| --- | ---: | ---: |
+| Segment close | 650 ms | 450 ms |
+| ASR (5 s utterance) | 1.0 s | 0.5 s |
+| **Transcript visible** | **~1.65 s** | **~0.95 s** |
+| Debounce | 1.2 s | 0.6 s |
+| LLM (80 words) | 2.4 s | 1.8 s |
+| First TTS audio | 2.0 s | 0.45 s |
+| **Speech end → first spoken word** | **~8.3 s** | **~4.2 s** |
+
+## Capacity
+
+| Resource | Today | After P1 |
+| --- | ---: | ---: |
+| 4 Whisper sessions RSS | 924 MB | ~500 MB |
+| 3 Parakeet sessions RSS | ~2.7 GB | ~1.2 GB |
+| Idle RSS | retained | ~66 MB after TTL |
+| 3 × 8 h recording | 2.57 GB | 0.26 GB (Opus) |
+| TTS payload per reply/client | 2.4–3.3 MB | ~0.2–0.3 MB per chunk |
+| Dashboard renders/s | 15–50 full page | 2–5 isolated |
+
+Raw PCM is 32,000 bytes per second: 110 MiB per hour per session, 0.86 GiB per
+8-hour session. At the time of measurement this machine had **3.8 GiB free**,
+so three concurrent 8-hour sessions would fill the volume. A recording quota is
+the most urgent capacity fix; compression is the multiplier.
+
+## What not to do
+
+- Do not replace FastAPI, asyncio or SQLite. The measured Python overhead is not
+  where the latency is.
+- Do not move SQLite to a writer thread as a first move; it is 0.07 ms per
+  commit.
+- Do not split into microservices before model lifecycle is correct. The problem
+  is per-session model instances, not process architecture.
+- Do not add PyTorch or multi-gigabyte models to the base install.
+- Do not run multiple different Ollama models concurrently on 8–16 GB machines.
+- Do not assume `device="auto"` picks MPS. CTranslate2's auto device chooses
+  CUDA when present and otherwise CPU; MPS needs to be requested explicitly.
+
+## Reproducing
+
+```bash
+# Accuracy and per-utterance latency over ten fixtures
+make eval-asr
+
+# Multi-session ASR memory (starts an isolated core)
+make assess-runtime
+
+# Ollama load time, memory and tokens/s at CTRA's context
+make assess-ollama
+
+# Audio, queue, TTS and disk arithmetic
+make assess-capacity
+```
+
+The MPS comparison can be reproduced with a short script against a fixture:
+
+```python
+import wave
+import numpy as np
+from faster_whisper import WhisperModel
+
+with wave.open("services/core/fixtures/asr/clean-interrogation.wav") as handle:
+    pcm = np.frombuffer(handle.readframes(handle.getnframes()), dtype=np.int16)
+
+audio = pcm[16_000 * 6 : 16_000 * 21].astype(np.float32) / 32768.0
+
+for device, compute_type in (("cpu", "int8"), ("mps", "float16")):
+    model = WhisperModel("base", device=device, compute_type=compute_type)
+    segments, _ = model.transcribe(
+        audio, beam_size=1, language=None, vad_filter=False,
+        condition_on_previous_text=False, word_timestamps=False,
+    )
+    print(device, " ".join(segment.text.strip() for segment in segments)[:120])
+```
+
+## Open questions
+
+1. **MPS accuracy parity** across the full fixture set, not one clip. The single
+   15 s comparison was 99.4% similar, but WER should be re-run before MPS becomes
+   the default.
+2. **GPU contention.** ASR on MPS shares the 10-core GPU with Ollama. The ASR
+   win is 2× in isolation; the combined live-loop win needs a paired benchmark.
+3. **Parakeet German WER** on the fixtures. The memory cost is known, the German
+   accuracy claim is not yet measured.
+4. **Browser profile on a long session.** The render-path analysis is code-level;
+   a 1-hour transcript profile would quantify it.

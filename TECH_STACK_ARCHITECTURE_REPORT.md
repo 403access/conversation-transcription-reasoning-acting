@@ -10,7 +10,9 @@
 > [`RESOURCE_USAGE_AND_CAPACITY.md`](RESOURCE_USAGE_AND_CAPACITY.md). Model-specific
 > alternatives are analysed in [`STT_ANALYSIS.md`](STT_ANALYSIS.md),
 > [`TTS_ANALYSIS.md`](TTS_ANALYSIS.md) and the earlier
-> [`HARDWARE_ANALYSIS.md`](HARDWARE_ANALYSIS.md).
+> [`HARDWARE_ANALYSIS.md`](HARDWARE_ANALYSIS.md). The latency-focused assessment and
+> ranked improvement plan are in [`PERFORMANCE_ANALYSIS.md`](PERFORMANCE_ANALYSIS.md)
+> and the Docusaurus page [`docs/docs/performance.md`](docs/docs/performance.md).
 
 ---
 

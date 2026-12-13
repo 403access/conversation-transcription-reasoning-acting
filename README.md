@@ -164,6 +164,8 @@ troubleshooting: [docs/docker.md](./docs/docs/docker.md).
 - **Marketing site:** <https://403access.github.io/conversation-transcription-reasoning-acting/>
 - **Roadmap:** [`roadmap/`](./roadmap) — seven tasks with checklists and
   acceptance criteria.
+- **Performance:** [`docs/docs/performance.md`](./docs/docs/performance.md) —
+  latency budget, measured costs and the ranked improvement plan.
 - **German guide:** [`docs/docs/german.md`](./docs/docs/german.md)
 - **Protocol:** [`docs/docs/protocol.md`](./docs/docs/protocol.md)
 
