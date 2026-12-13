@@ -666,7 +666,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     fixtures = load_manifest(args.manifest)
-    selected = [f for f in fixtures if not args.only or f.id in set(args.only)]
+    wanted = set(args.only or [])
+    # Corpus-backed fixtures have their own fetchers; this one handles uploads.
+    selected = [
+        f
+        for f in fixtures
+        if not (f.source or {}).get("corpus") and (not wanted or f.id in wanted)
+    ]
     if not selected:
         print(f"no fixtures matched {args.only}", file=sys.stderr)
         return 1

@@ -45,3 +45,6 @@ native/ctra-asr/.build/
 .vscode/*
 !.vscode/extensions.json
 *.swp
+
+# On-demand accuracy audio (manifest + references are committed)
+services/core/fixtures/asr/media/

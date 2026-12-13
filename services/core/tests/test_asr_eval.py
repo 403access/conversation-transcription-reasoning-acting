@@ -151,9 +151,6 @@ def test_committed_fixtures_are_canonical_pcm() -> None:
     assert {fixture.profile for fixture in fixtures} == {"clean", "accented", "noisy"}
     assert len(fixtures) >= 40
     for fixture in fixtures:
-        pcm = read_wav_pcm(fixture.audio)
-        seconds = len(pcm) / (16_000 * 2)
-        assert seconds == pytest.approx(fixture.duration_s, abs=0.2)
         assert fixture.reference
         licence = (fixture.source or {}).get("license", "")
         assert licence, f"{fixture.id} needs a licence note"
@@ -167,6 +164,12 @@ def test_committed_fixtures_are_canonical_pcm() -> None:
         assert content.get("environment"), f"{fixture.id} needs an environment"
         assert content.get("overlap"), f"{fixture.id} needs an overlap note"
         assert isinstance(content.get("music"), bool), f"{fixture.id} needs a music flag"
+        # Bulk audio is fetched on demand and stays out of git.
+        if not fixture.audio.is_file():
+            continue
+        pcm = read_wav_pcm(fixture.audio)
+        seconds = len(pcm) / (16_000 * 2)
+        assert seconds == pytest.approx(fixture.duration_s, abs=0.2)
 
 
 def test_fixture_meta_carries_catalog_details() -> None:

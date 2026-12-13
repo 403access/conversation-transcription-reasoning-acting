@@ -250,7 +250,7 @@ def read_wav_pcm(path: Path) -> bytes:
         raise FixtureError(f"{path} is not a readable WAV file: {exc}") from exc
     except FileNotFoundError as exc:
         raise FixtureError(
-            f"missing fixture audio at {path} (run `make fixtures-asr` to fetch the sources)"
+            f"missing fixture audio at {path} (run `make fixtures-all` to fetch it)"
         ) from exc
     if channels != CHANNELS or width != BYTES_PER_SAMPLE or rate != SAMPLE_RATE:
         raise FixtureError(

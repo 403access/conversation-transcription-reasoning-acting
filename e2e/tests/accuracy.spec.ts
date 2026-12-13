@@ -99,10 +99,9 @@ test("accuracy page shows the stored evaluation and audio clips", async ({ page,
   const pagination = page.getByRole("navigation", { name: "Catalog pages" });
   await expect(pagination).toBeVisible();
   await pagination.getByRole("button", { name: "Next" }).click();
-  await expect(pagination.getByRole("button", { name: "Page 2" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  await expect(
+    pagination.getByRole("button", { name: "Page 2", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
   await expect(cards).toHaveCount(firstPage);
 
   await page.getByLabel("Search clips").fill("Kansas City Confidential");

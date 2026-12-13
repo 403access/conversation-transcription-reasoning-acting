@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help setup models models-gemma models-sherpa dev dev-core dev-dashboard dev-docs dev-site test test-py test-e2e fixtures-asr fixtures-ami fixtures-fleurs eval-asr assess assess-runtime assess-ollama assess-asr assess-capacity native-build native-check build lint format clean docker-up docker-up-ollama docker-down docker-logs docker-reset
+.PHONY: help setup models models-gemma models-sherpa dev dev-core dev-dashboard dev-docs dev-site test test-py test-e2e fixtures-asr fixtures-ami fixtures-fleurs fixtures-bulk fixtures-all eval-asr assess assess-runtime assess-ollama assess-asr assess-capacity native-build native-check build lint format clean docker-up docker-up-ollama docker-down docker-logs docker-reset
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -51,7 +51,13 @@ fixtures-ami: ## Re-cut the modern meeting fixtures from the AMI corpus
 fixtures-fleurs: ## Re-cut the multilingual read-speech fixtures from FLEURS
 	uv run --project services/core python services/core/scripts/fetch_fleurs_fixtures.py
 
-eval-asr: ## WER and latency over the committed 57-clip accuracy catalog
+fixtures-bulk: ## Fetch on-demand LibriSpeech, MLS, EdAcc and VoxPopuli audio
+	uv run --project services/core --with duckdb --with av python services/core/scripts/fetch_bulk_fixtures.py
+
+fixtures-all: ## Fetch every on-demand audio file for the accuracy catalog
+	$(MAKE) fixtures-asr fixtures-ami fixtures-fleurs fixtures-bulk
+
+eval-asr: ## WER and latency over the committed accuracy catalog
 	uv run --project services/core python services/core/scripts/eval_asr.py --detail
 
 assess: ## Run the runtime, Ollama, ASR backend and capacity assessments

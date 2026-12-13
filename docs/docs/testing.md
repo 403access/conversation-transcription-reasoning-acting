@@ -49,18 +49,26 @@ so no network calls, model downloads or OS voice processes occur.
 ## ASR accuracy fixtures
 
 `make eval-asr` measures real engines against the committed speech catalog:
-57 windows recorded between 1935 and 2026, with one to five speakers and seven
-languages (`en`, `fr`, `es`, `it`, `de`, `nl`, `pl`). The references are
-human-written: uploader subtitles for films, talks, lectures, interviews,
-audiobooks, podcasts, public meetings and courtroom audio, AMI's manual
-word-level transcription for the meeting clips, and FLEURS transcriptions for
-the read-speech clips. Either way WER compares the model with text no speech
-model produced. The dashboard's **Accuracy** page
-shows the same stored result, filters the catalog by decade, content, language
-and speaker count, and opens every clip's metadata, audio and transcripts in a
-pushed-in detail sidebar.
+257 windows (93 minutes) recorded between 1935 and 2026, with one to five
+speakers and twelve languages (`en`, `de`, `fr`, `es`, `it`, `nl`, `pl`, `pt`,
+`ru`, `ja`, `ko`, `zh`). The references are human-written: uploader subtitles
+for films, talks, lectures, interviews, audiobooks, podcasts, public meetings
+and courtroom audio; AMI's manual word-level transcription for the meeting
+clips; and the FLEURS, LibriSpeech and EdAcc transcriptions for the corpus
+clips. Either way WER compares the model with text no speech model produced.
+The dashboard's **Accuracy** page shows the same stored result, filters the
+catalog by decade, content, language and speaker count, and opens every clip's
+metadata, audio and transcripts in a pushed-in detail sidebar.
+
+The bulk corpora keep the repository small: their manifest entries and
+references are committed, but the WAVs live under
+`services/core/fixtures/asr/media/` (gitignored) and are fetched on demand.
+Run `make fixtures-all` once before evaluating or playing them; without audio
+the page shows an offline marker on the card and the evaluation explains which
+command to run.
 
 ```bash
+make fixtures-all                   # fetch the on-demand WAVs once
 make eval-asr                       # base + small, per-fixture rows
 uv run --project services/core python \
   services/core/scripts/eval_asr.py --models base small large-v3-turbo \
@@ -76,9 +84,10 @@ The catalog deliberately spans very different media:
 | Lectures | 4 | Feynman, Lewin, Yale open courseware, a 2024 Edinburgh lecture |
 | Interviews | 4 | Gorbachev, a-ha in 1990, Irish farmers, Margot Robbie |
 | Public speeches | 4 | JFK (1961, 1962), Martin Luther King (1963), Queen Elizabeth (2019) |
-| Meetings | 4 | AMI 2005 headset/table-array plus a 2021 public video call |
-| Audiobooks | 3 | 2017–2026 solo narration, 60 s and 120 s windows |
-| Read speech | 8 | 2022 FLEURS studio readers in Dutch, Polish, German and French |
+| Meetings | 33 | 29 AMI headset windows across ten meetings, plus the 2021 video call and earlier AMI clips |
+| Audiobooks | 59 | 56 LibriSpeech chapters from 1935–2026 plus the original narration windows |
+| Read speech | 83 | FLEURS studio readers in eleven locales, 2022 |
+| Phone calls | 40 | EdAcc dyadic conversations, 2023, wide accent coverage |
 | Other | 8 | Podcast, panel, courtroom, sports commentary, street, ASMR, tutorial, mission radio |
 
 Every manifest entry carries a `content` block: kind, recording year, speaker
@@ -106,14 +115,20 @@ again to score the whole catalog.
 The full run, per-clip table and rejected candidates are archived in
 `reports/asr-accuracy/2026-12-13/` together with a dashboard screenshot.
 
-The fixtures are committed as 16 kHz mono WAVs and `.txt` references, so the
-harness and the page run offline. `make fixtures-asr` now downloads only the
-pinned window plus padding with `yt-dlp`/ffmpeg, slices it with PyAV, and
-writes the upload poster as the card image. Previously cached full sources are
-still reused. `make fixtures-ami` re-downloads AMI meeting audio and manual
-annotations with the standard library and rebuilds the reference from the word
-timings. `make fixtures-fleurs` streams the FLEURS dev archives, keeps only the
-pinned WAVs and rebuilds the reference from the TSV transcriptions.
+The original 57 fixtures are committed as 16 kHz mono WAVs and `.txt`
+references, so they run offline out of the box. The 200 bulk entries commit
+only the manifest and references; their audio is fetched on demand into the
+ignored `media/` directory. `make fixtures-all` runs every fetcher:
+`fixtures-asr` (YouTube/archive uploads), `fixtures-ami`, `fixtures-fleurs`
+and `fixtures-bulk` (LibriSpeech, Multilingual LibriSpeech, EdAcc and
+VoxPopuli). `make fixtures-asr` downloads only the pinned window plus padding
+with `yt-dlp`/ffmpeg, slices it with PyAV, and writes the upload poster as the
+card image. Previously cached full sources are still reused. `fixtures-ami`
+re-downloads AMI meeting audio and manual annotations and rebuilds the
+reference from the word timings. `fixtures-fleurs` streams the FLEURS dev
+archives, keeps only the pinned WAVs and rebuilds the reference from the TSV
+transcriptions. `fixtures-bulk` pages rows through the Hugging Face dataset
+viewer or reads VoxPopuli's remote Parquet shards with DuckDB.
 
 Two details keep the numbers honest:
 

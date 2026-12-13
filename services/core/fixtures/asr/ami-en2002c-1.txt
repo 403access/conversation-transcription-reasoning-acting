@@ -1,0 +1,1 @@
+Um so yeah, just a few more things to do with that and then uh once Pernilla gets the uh the index, um then that's gonna be kind of fun. Like I'm just wondering, have you had to well the way you're doi I was gonna ask if the way you were doing it, you were loading like a new corpus each time for each meeting, but you're doing the objects.
