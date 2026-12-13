@@ -46,6 +46,7 @@ the bottleneck at one to three sessions.
 | --- | --- |
 | faster-whisper `base`, CPU int8, 15 s clip | 2.96 s (~5× realtime, loaded machine) |
 | faster-whisper `base`, MPS float16, same clip | **1.44 s — 2.06× faster best case**; 1.35–1.6× in a repeat, 99.4% identical text |
+| faster-whisper `base`, ten-fixture eval, MPS vs CPU | 26.1–26.2% WER, p95 1.07–1.12 s vs 0.98–1.10 s — **parity** |
 | Parakeet TDT v3, 8 s clip | 0.89 s warm (~9× realtime, loaded machine) |
 | 10-fixture eval, loaded machine | base 26.6% WER / 7.2× RTF; Parakeet **17.6% WER / 15.6× RTF** |
 | SQLite, 100 inserts with commit | 6.9 ms (0.07 ms/commit) |

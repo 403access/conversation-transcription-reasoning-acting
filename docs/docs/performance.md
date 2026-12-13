@@ -93,6 +93,8 @@ The two structural facts behind those numbers:
 | --- | --- | --- |
 | faster-whisper `base`, CPU int8, 15 s clip | 2.96 s best | ~5× realtime under load |
 | faster-whisper `base`, **MPS float16**, same clip | **1.44 s best** | **2.06× faster** best case; 1.35–1.6× in a repeat, 99.4% identical text |
+| faster-whisper `base`, ten-fixture eval, MPS vs CPU | base: 26.1–26.2% WER, p95 1.07–1.12 s vs 0.98–1.10 s | **Parity**, not 2×; keep MPS as an opt-in/contention trade-off |
+| faster-whisper `small`, ten-fixture eval, MPS vs CPU | 21.5% WER both; p95 1.88 s vs 1.46 s in one pair | CPU can win on shorter segments |
 | `base` with `word_timestamps=True` | +8–17% wall time | Paid on every utterance for clickable words |
 | Parakeet TDT v3, 8 s clip | 0.89 s warm | ~9× realtime under load |
 | Eval, 10 fixtures (loaded machine) | base: 7.2× RTF, 26.6% WER, p95 2.0 s | Parakeet: **15.6× RTF, 17.6% WER, p95 0.9 s** |
@@ -128,7 +130,7 @@ cost is memory, not time.
 
 | Change | Expected gain | Status |
 | --- | --- | --- |
-| **MPS ASR backend on Apple Silicon** (`device="mps"`, `compute_type="float16"` with CPU fallback) | **−50% ASR wall time**; 2.06× measured best case, 1.35–1.6× in a repeat | **Shipped in PR #9**; verify WER across the fixtures and add a decode-time CPU fallback |
+| **MPS ASR backend on Apple Silicon** (`device="mps"`, `compute_type="float16"` with CPU fallback) | **−50% ASR wall time** on long clean clips; 2.06× best case, 1.35–1.6× repeat, **ten-fixture p95 parity** | **Shipped in PR #9**; keep as opt-in/contention trade-off, not a 2× headline |
 | **Sentence-chunked TTS** (synthesise and send per sentence, queue playback client-side) | First audio **3–4× sooner**; peak message ~10× smaller | **Shipped in PR #9**; verify Stop/export/replay |
 | **Isolate the dashboard render loop** (memoise transcript/canvas/range, batch delta events, throttle the level meter, virtualise after ~500 lines) | **5–20× less main-thread work** on long sessions | **Shipped in PR #9**; must be preserved when clickable words are merged |
 | **Tune segmentation** (`silence_ms 650→450`, `max_utterance_ms 15 s→8 s`, stop forcing `word_timestamps` on every utterance) | **−0.3–0.5 s** transcript latency; lower ASR p95 | Segmentation **shipped**; conditional word timestamps **remaining** |

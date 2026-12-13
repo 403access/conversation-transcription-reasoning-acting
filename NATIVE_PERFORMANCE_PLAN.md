@@ -115,10 +115,23 @@ Reading it:
 - **MPS vs CPU:** 1.35–1.40× on this run, 1.55–1.60× on 5 s and 8 s clips.
   The PR's 2.06× is a best case under CPU contention; MPS is much less sensitive
   to CPU load. Plan for **1.4–1.6× typical, up to 2× on a busy CPU**.
+- **On the full ten-fixture eval, MPS is roughly parity, not 2×.** With the
+  merged conditional-timestamp code:
+  `base` MPS 26.1–26.2 % WER, p95 1.07–1.12 s, RTF 17.6–18.8; CPU 26.1 % WER,
+  p95 0.98–1.10 s, RTF 18.2–18.8. `small` was CPU 1.46 s p95 vs MPS 1.88 s
+  in one pair (same 21.5 % WER). The 2.06× result was one clean 15 s clip under
+  CPU contention; most live segments are shorter and MPS launch/transfer
+  overhead eats the win.
 - **Word timestamps are expensive on CPU:** +7–21 % (0.67 → 0.73 s here,
   +21 % on the 8 s clip). On MPS they cost **~5 %** (0.49 → 0.52 s).
 - The text is 99.4 % similar; WER parity across the full fixture set is still
   the gate before MPS becomes the unconditional default.
+
+**Decision:** keep MPS as an opt-in `CTRA_ASR_DEVICE=mps` / `auto` choice, but
+do not use “2× faster” as the planning number. The honest headline is
+**roughly parity on the ten fixtures, 1.4–1.6× on long clean clips, and a
+different CPU/GPU contention profile**. If p95 matters more than GPU offload,
+`CTRA_ASR_DEVICE=cpu` is a legitimate default on this machine.
 
 Two integration notes:
 
