@@ -42,7 +42,7 @@ the bottleneck at one to three sessions.
 
 Measurements were taken on a busy M3 MacBook Air (load 13–38), so absolute
 latencies are a pessimistic bound. See the docs page for the method, caveats and
-reproduction commands.
+reproduction commands and the implementation status of each item.
 
 ## Priority
 

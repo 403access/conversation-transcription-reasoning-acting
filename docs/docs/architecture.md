@@ -74,8 +74,8 @@ server events, so a viewer-only tab works without owning a microphone.
 ### VAD segmentation instead of fixed windows
 
 Fixed 5-second windows chop words and produce awkward partial phrases.
-The energy segmenter keeps 240 ms of pre-roll, closes on 650 ms of silence and
-force-cuts at 15 s. That keeps utterances semantically whole while bounding
+The energy segmenter keeps 240 ms of pre-roll, closes on 450 ms of silence and
+force-cuts at 8 s. That keeps utterances semantically whole while bounding
 latency. Partial transcripts are an explicit roadmap item, not an accident.
 
 ### One WebSocket per session

@@ -18,6 +18,26 @@ render loop. The expensive wins are model lifecycle (a shared ASR pool) and
 recording retention. Replacing FastAPI, asyncio or SQLite would not help: those
 cost single-digit milliseconds per event.
 
+## Implementation status
+
+| Item | Status |
+| --- | --- |
+| MPS ASR backend on Apple Silicon, CPU fallback | Shipped |
+| Shorter VAD hangover and forced segments | Shipped |
+| Ollama `keep_alive`, bounded `num_predict`, `/api/ps` | Shipped |
+| Sentence-chunked TTS with client playback queue | Shipped |
+| Memoised dashboard trees, batched deltas, incremental peaks | Shipped |
+| Shared ASR pool, idle eviction, session cap | Shipped |
+| Per-session recording budget and age/total retention | Shipped |
+| Session/recording-aware estimator and `/api/diagnostics` | Shipped |
+| Parakeet profile and `CTRA_ASR_PREFER` | Shipped |
+| Opus/FLAC recording archive | Deferred: needs a recording-reader abstraction |
+| Streaming/partial ASR and MLX evaluation | Deferred: research spike |
+
+The deferred items are not blocked by the stack. Recording compression needs the
+WAV range, clips, peaks and benchmark readers to understand a second container;
+streaming ASR needs a model that emits partial hypotheses natively.
+
 ## Method and caveats
 
 Measurements were taken on 13 December 2026 on an Apple M3 MacBook Air
@@ -138,10 +158,10 @@ Modelled from the measured stage costs above; ranges are deliberately wide.
 | Segment close | 650 ms | 450 ms |
 | ASR (5 s utterance) | 1.0 s | 0.5 s |
 | **Transcript visible** | **~1.65 s** | **~0.95 s** |
-| Debounce | 1.2 s | 0.6 s |
+| Debounce (profile-dependent) | 1.2 s | 1.2 s |
 | LLM (80 words) | 2.4 s | 1.8 s |
 | First TTS audio | 2.0 s | 0.45 s |
-| **Speech end → first spoken word** | **~8.3 s** | **~4.2 s** |
+| **Speech end → first spoken word** | **~8.3 s** | **~4.4 s** |
 
 ## Capacity
 
@@ -150,7 +170,7 @@ Modelled from the measured stage costs above; ranges are deliberately wide.
 | 4 Whisper sessions RSS | 924 MB | ~500 MB |
 | 3 Parakeet sessions RSS | ~2.7 GB | ~1.2 GB |
 | Idle RSS | retained | ~66 MB after TTL |
-| 3 × 8 h recording | 2.57 GB | 0.26 GB (Opus) |
+| 3 × 8 h recording | 2.57 GB | 2.57 GB unless Opus lands (quota stops the growth) |
 | TTS payload per reply/client | 2.4–3.3 MB | ~0.2–0.3 MB per chunk |
 | Dashboard renders/s | 15–50 full page | 2–5 isolated |
 

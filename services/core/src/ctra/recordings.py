@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import re
 import struct
+import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -25,6 +27,7 @@ MIME = "audio/wav"
 PEAKS_DEFAULT = 800
 PEAKS_MIN = 32
 PEAKS_MAX = 2_048
+PEAK_GRANULARITY_MS = 100
 _INT16_SCALE = 32_768.0
 
 _RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
@@ -56,11 +59,13 @@ def recording_info(
     session_id: str,
     *,
     size_bytes: int | None = None,
+    limit_bytes: int | None = None,
 ) -> dict[str, Any]:
     """Metadata for the dashboard and benchmarks, derived from the PCM file."""
     path = recording_path(data_dir, session_id)
     size = recording_size(path) if size_bytes is None else max(0, size_bytes)
-    return {
+    limit = max(0, int(limit_bytes)) if limit_bytes is not None else None
+    payload: dict[str, Any] = {
         "available": size > 0,
         "url": f"/api/sessions/{session_id}/audio",
         "size_bytes": size,
@@ -69,7 +74,12 @@ def recording_info(
         "channels": CHANNELS,
         "bits_per_sample": BITS_PER_SAMPLE,
         "mime": MIME,
+        "limit_bytes": limit,
+        "remaining_bytes": max(0, limit - size) if limit else None,
+        "limit_ratio": round(size / limit, 3) if limit else None,
+        "limit_reached": bool(limit and size >= limit),
     }
+    return payload
 
 
 def waveform_peaks(path: Path, buckets: int) -> list[float]:
@@ -101,6 +111,83 @@ def waveform_peaks(path: Path, buckets: int) -> list[float]:
         del pcm
 
 
+class _PeakTracker:
+    __slots__ = ("sample_count", "mtime_ns", "peaks")
+
+    def __init__(self) -> None:
+        self.sample_count = 0
+        self.mtime_ns = 0
+        self.peaks: list[float] = []
+
+
+_peak_lock = threading.Lock()
+_peak_trackers: dict[Path, _PeakTracker] = {}
+_PEAK_CACHE_MAX = 64
+
+
+def incremental_peaks(path: Path, buckets: int) -> list[float]:
+    """Waveform peaks that only read the part of the file added since last time.
+
+    The dashboard polls this endpoint about once per second while recording, so
+    rescanning the whole PCM file is O(recorded_time). Short files fall back to
+    the exact one-shot implementation; longer files keep one peak per 100 ms and
+    downsample that small list to the requested bucket count.
+    """
+    count = max(PEAKS_MIN, min(PEAKS_MAX, buckets))
+    try:
+        stat = path.stat()
+    except OSError:
+        return []
+    samples = stat.st_size // BYTES_PER_SAMPLE
+    if samples <= 0:
+        return []
+
+    frame = max(1, SAMPLE_RATE * PEAK_GRANULARITY_MS // 1000)
+    if samples < count * frame:
+        return waveform_peaks(path, count)
+
+    with _peak_lock:
+        tracker = _peak_trackers.get(path)
+        replaced = (
+            tracker is not None
+            and samples == tracker.sample_count
+            and stat.st_mtime_ns != tracker.mtime_ns
+        )
+        if tracker is None or samples < tracker.sample_count or replaced:
+            tracker = _PeakTracker()
+            _peak_trackers[path] = tracker
+        if samples > tracker.sample_count:
+            start = tracker.sample_count
+            try:
+                with path.open("rb") as handle:
+                    handle.seek(start * BYTES_PER_SAMPLE)
+                    data = handle.read((samples - start) * BYTES_PER_SAMPLE)
+            except OSError:
+                return []
+            pcm = np.frombuffer(data, dtype="<i2")
+            for offset in range(0, len(pcm), frame):
+                chunk = pcm[offset : offset + frame]
+                tracker.peaks.append(
+                    round(float(np.abs(chunk).max()) / _INT16_SCALE, 3)
+                )
+            tracker.sample_count += len(pcm)
+        tracker.mtime_ns = stat.st_mtime_ns
+        peaks = tuple(tracker.peaks)
+        if len(_peak_trackers) > _PEAK_CACHE_MAX:
+            for stale in [cached for cached in _peak_trackers if not cached.exists()]:
+                _peak_trackers.pop(stale, None)
+
+    if count >= len(peaks):
+        return list(peaks)
+    edges = np.linspace(0, len(peaks), count + 1, dtype=np.int64)
+    return [
+        max(peaks[int(edges[index]) : int(edges[index + 1])])
+        if edges[index + 1] > edges[index]
+        else 0.0
+        for index in range(count)
+    ]
+
+
 def remove_recording(data_dir: Path, session_id: str) -> None:
     path = recording_path(data_dir, session_id)
     try:
@@ -116,11 +203,104 @@ def remove_recording(data_dir: Path, session_id: str) -> None:
         return
 
 
+def recordings_usage(data_dir: Path) -> dict[str, int]:
+    """Number of files and bytes currently used by recorded audio."""
+    directory = recording_dir(data_dir)
+    files = 0
+    total = 0
+    if directory.is_dir():
+        for path in directory.iterdir():
+            if not path.is_file():
+                continue
+            try:
+                total += path.stat().st_size
+            except OSError:
+                continue
+            files += 1
+    return {"files": files, "bytes": total}
+
+
+def enforce_recording_retention(
+    data_dir: Path,
+    *,
+    max_age_days: int = 0,
+    max_total_bytes: int = 0,
+    active_session_ids: set[str] | None = None,
+    now: float | None = None,
+) -> list[Path]:
+    """Delete old or excess recordings, never touching an active session."""
+    directory = recording_dir(data_dir)
+    if not directory.is_dir():
+        return []
+    active = active_session_ids or set()
+    current = time.time() if now is None else now
+    files = sorted(
+        (
+            path
+            for path in directory.iterdir()
+            if path.is_file() and path.suffix in {".pcm", ".flac", ".opus"}
+        ),
+        key=lambda path: path.stat().st_mtime,
+    )
+    removed: list[Path] = []
+
+    if max_age_days > 0:
+        cutoff = current - max_age_days * 86_400
+        for path in list(files):
+            if path.stem in active:
+                continue
+            try:
+                old = path.stat().st_mtime < cutoff
+            except OSError:
+                continue
+            if old:
+                try:
+                    path.unlink()
+                except OSError:
+                    continue
+                files.remove(path)
+                removed.append(path)
+
+    if max_total_bytes > 0:
+        total = 0
+        for path in files:
+            try:
+                total += path.stat().st_size
+            except OSError:
+                continue
+        for path in files:
+            if total <= max_total_bytes:
+                break
+            if path.stem in active:
+                continue
+            try:
+                size = path.stat().st_size
+                path.unlink()
+            except OSError:
+                continue
+            total -= size
+            removed.append(path)
+
+    return removed
+
+
+class RecordingLimitError(RuntimeError):
+    """The per-session recording budget has been reached."""
+
+    def __init__(self, path: Path, limit_bytes: int) -> None:
+        self.path = path
+        self.limit_bytes = limit_bytes
+        super().__init__(
+            f"recording reached its {limit_bytes / 1024**2:.2f} MB budget"
+        )
+
+
 class AudioRecorder:
     """Append raw PCM to a session file as soon as frames arrive."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, max_bytes: int | None = None) -> None:
         self.path = path
+        self.max_bytes = max(0, int(max_bytes)) if max_bytes is not None else None
         self._handle: Any = None
         self._size_bytes = 0
 
@@ -128,9 +308,27 @@ class AudioRecorder:
     def size_bytes(self) -> int:
         return self._size_bytes
 
+    @property
+    def limit_ratio(self) -> float | None:
+        if not self.max_bytes:
+            return None
+        return min(1.0, self._size_bytes / self.max_bytes)
+
     def write(self, data: bytes) -> None:
         if not data:
             return
+        if self.max_bytes is not None:
+            remaining = self.max_bytes - self._size_bytes
+            if remaining <= 0:
+                raise RecordingLimitError(self.path, self.max_bytes)
+            if len(data) > remaining:
+                allowed = remaining - (remaining % BYTES_PER_SAMPLE)
+                if allowed > 0:
+                    self._write(data[:allowed])
+                raise RecordingLimitError(self.path, self.max_bytes)
+        self._write(data)
+
+    def _write(self, data: bytes) -> None:
         if self._handle is None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             self._handle = self.path.open("ab", buffering=0)

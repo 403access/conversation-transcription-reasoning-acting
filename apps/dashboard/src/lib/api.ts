@@ -257,6 +257,8 @@ export const api = {
     reasoning_enabled: boolean;
     num_ctx: number;
     tts_engine: string;
+    sessions?: number;
+    recording_hours?: number;
   }) =>
     request<EstimateResponse>("/api/resources/estimate", {
       method: "POST",

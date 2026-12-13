@@ -44,6 +44,19 @@ GB = 1024**3
 RUNTIME_OVERHEAD_BYTES = 400 * MB
 # Room kept free after model downloads (SQLite growth, logs, OS caches).
 DISK_SAFETY_BYTES = 512 * MB
+# Planning reserves for the machine-level total, not for CTRA itself.
+BROWSER_RAM_BYTES = 512 * MB
+OS_RESERVE_BYTES = 2 * GB
+RECORDING_BYTES_PER_SECOND = 32_000
+
+# Measured first-load and marginal RSS from the runtime assessment. Whisper
+# shares mapped weights between instances while ONNX Runtime allocates its own
+# arenas, so the two engines scale very differently.
+ASR_RUNTIME_RAM: dict[str, tuple[int, int]] = {
+    "base": (447 * MB, 137 * MB),
+    "base.en": (447 * MB, 137 * MB),
+    SHERPA_MODEL: (1132 * MB, 753 * MB),
+}
 
 
 @dataclass(frozen=True)
@@ -396,9 +409,13 @@ def estimate_stack(
     installed_models: Iterable[str] = (),
     asr_installed: bool | None = None,
     asr_model_dir: Path | None = None,
+    sessions: int = 1,
+    recording_hours: float = 0.0,
 ) -> dict[str, Any]:
     """Estimate the footprint of one stack and compare it with the machine."""
     installed_models = list(installed_models)
+    sessions = max(1, min(64, int(sessions)))
+    recording_hours = max(0.0, float(recording_hours))
     asr_real = asr_engine != "mock"
     llm_real = reasoning_enabled and llm_engine != "mock"
     tts_real = tts_engine not in {"mock", ""}
@@ -423,7 +440,12 @@ def estimate_stack(
         if asr_installed is None:
             asr_installed = asr_model_installed(asr_engine, asr_model, asr_model_dir)
         download = 0 if asr_installed else footprint.disk_bytes
-        ram_required += footprint.ram_bytes
+        first_load, marginal = ASR_RUNTIME_RAM.get(
+            asr_model,
+            (footprint.ram_bytes, max(48 * MB, footprint.ram_bytes // 4)),
+        )
+        asr_ram = first_load + (sessions - 1) * marginal
+        ram_required += asr_ram
         disk_total += footprint.disk_bytes
         disk_download += download
         cores_required = max(cores_required, footprint.cpu_cores)
@@ -431,7 +453,10 @@ def estimate_stack(
             {
                 "id": "asr",
                 "model": asr_model,
-                "ram_bytes": footprint.ram_bytes,
+                "ram_bytes": asr_ram,
+                "first_load_bytes": first_load,
+                "session_ram_bytes": marginal,
+                "sessions": sessions,
                 "disk_bytes": footprint.disk_bytes,
                 "download_bytes": download,
                 "installed": bool(asr_installed),
@@ -464,20 +489,28 @@ def estimate_stack(
         ram_required += 80 * MB
         components.append({"id": "tts", "ram_bytes": 80 * MB, "disk_bytes": 0, "installed": True})
 
+    recording_bytes = int(
+        RECORDING_BYTES_PER_SECOND * recording_hours * 3600 * sessions
+    )
+
     warnings: list[str] = []
     ram_total = system.ram_total
     ram_available = system.ram_available or ram_total
     disk_free = system.disk_free
+    machine_required = ram_required + BROWSER_RAM_BYTES + OS_RESERVE_BYTES
 
     ram_fits_total = ram_total is None or ram_required <= int(ram_total * 0.9)
     ram_fits_now = ram_available is None or ram_required <= ram_available
+    machine_fits = ram_total is None or machine_required <= int(ram_total * 0.9)
     fits_ram = ram_fits_total and ram_fits_now
     if ram_total is not None and ram_required > int(ram_total * 0.7):
         warnings.append("ram_tight")
     if ram_available is not None and ram_required > ram_available:
         warnings.append("ram_now")
+    if not machine_fits:
+        warnings.append("machine_tight")
 
-    disk_needed = int(disk_download + DISK_SAFETY_BYTES)
+    disk_needed = int(disk_download + DISK_SAFETY_BYTES + recording_bytes)
     disk_fits = disk_free is None or disk_needed <= disk_free
     if not disk_fits:
         warnings.append("disk_low")
@@ -511,6 +544,8 @@ def estimate_stack(
         "ok": verdict != "insufficient",
         "verdict": verdict,
         "warnings": warnings,
+        "sessions": sessions,
+        "recording_hours": recording_hours,
         "ram": {
             "required": ram_required,
             "total": ram_total,
@@ -518,10 +553,18 @@ def estimate_stack(
             "headroom": (ram_available - ram_required) if ram_available is not None else None,
             "ratio_total": _ratio(ram_required, ram_total),
             "ratio_available": _ratio(ram_required, ram_available),
+            "browser_bytes": BROWSER_RAM_BYTES,
+            "os_reserve_bytes": OS_RESERVE_BYTES,
+            "machine_required": machine_required,
+            "machine_headroom": (ram_total - machine_required) if ram_total is not None else None,
+            "machine_ratio": _ratio(machine_required, ram_total),
+            "machine_fits": machine_fits,
         },
         "disk": {
             "models_total": disk_total,
             "download_required": disk_download,
+            "recording_bytes": recording_bytes,
+            "recording_hours": recording_hours,
             "needed_now": disk_needed,
             "free": disk_free,
             "headroom": (disk_free - disk_needed) if disk_free is not None else None,
@@ -582,6 +625,8 @@ def profile_estimate(
     num_ctx: int,
     installed_models: Iterable[str] = (),
     asr_model_dir: Path | None = None,
+    sessions: int = 1,
+    recording_hours: float = 0.0,
 ) -> dict[str, Any]:
     """Convenience wrapper for a Profile-like object."""
     return estimate_stack(
@@ -595,4 +640,6 @@ def profile_estimate(
         system=system,
         installed_models=installed_models,
         asr_model_dir=asr_model_dir,
+        sessions=sessions,
+        recording_hours=recording_hours,
     )

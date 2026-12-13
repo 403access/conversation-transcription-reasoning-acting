@@ -462,8 +462,9 @@ Control messages:
 | `reasoning.failed` | `id`, `message` |
 | `action.proposed` | `action` |
 | `action.executed` | `action` (with `latency_ms`), `artifact` or `null` |
-| `speech.start` | `id`, `text`, `engine`, `model`, `voice`, `language`, `trigger`, `source`, `chars`, `words` |
-| `speech.final` | `id`, `text`, `engine`, `model`, `voice`, `language`, `mime`, `duration_ms`, `latency_ms`, `realtime_factor`, `chars`, `words`, `audio` (base64), `trigger`, `source` |
+| `speech.start` | `id`, `text`, `engine`, `model`, `voice`, `language`, `trigger`, `source`, `chars`, `words`, `chunk_count` |
+| `speech.chunk` | `id`, `index`, `chunk_count`, `text`, `engine`, `model`, `voice`, `language`, `mime`, `duration_ms`, `latency_ms`, `audio` (base64), `trigger`, `source` |
+| `speech.final` | `id`, `index`, `chunk_count`, `text`, `engine`, `model`, `voice`, `language`, `mime`, `duration_ms`, `latency_ms`, `realtime_factor`, `chars`, `words`, `audio` (base64), `trigger`, `source` |
 | `speech.failed` | `id`, `message` |
 | `speech.stopped` | `id`, `reason` |
 | `tts.status` | `engine`, `model`, `voices`, optional `degraded`, `reason` |

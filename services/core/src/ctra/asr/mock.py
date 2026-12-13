@@ -38,6 +38,8 @@ class MockTranscriber:
 
     engine = "mock"
     model = "mock-asr-1"
+    device = "none"
+    compute_type = "none"
 
     def __init__(self) -> None:
         self._calls = 0

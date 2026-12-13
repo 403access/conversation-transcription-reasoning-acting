@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { artifactTitle, formatDateTime } from "../lib/format";
 import { useI18n, type TranslationKey } from "../lib/i18n";
 import type { ActionRecord, Artifact } from "../lib/protocol";
@@ -18,7 +19,7 @@ const STATUS_KEYS: Record<string, TranslationKey> = {
   done: "action.status.done",
 };
 
-export function ActionsPanel({
+function ActionsPanelBase({
   actions,
   artifacts,
 }: {
@@ -101,3 +102,5 @@ export function ActionsPanel({
     </section>
   );
 }
+
+export const ActionsPanel = memo(ActionsPanelBase);

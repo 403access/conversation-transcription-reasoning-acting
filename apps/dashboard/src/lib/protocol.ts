@@ -59,6 +59,9 @@ export type ResourceComponent = {
   disk_bytes: number;
   download_bytes?: number;
   kv_bytes?: number;
+  first_load_bytes?: number;
+  session_ram_bytes?: number;
+  sessions?: number;
   installed: boolean;
 };
 
@@ -66,6 +69,8 @@ export type EstimateResource = {
   ok: boolean;
   verdict: "comfortable" | "tight" | "insufficient";
   warnings: string[];
+  sessions: number;
+  recording_hours: number;
   ram: {
     required: number;
     total: number | null;
@@ -73,10 +78,18 @@ export type EstimateResource = {
     headroom: number | null;
     ratio_total: number | null;
     ratio_available: number | null;
+    browser_bytes: number;
+    os_reserve_bytes: number;
+    machine_required: number;
+    machine_headroom: number | null;
+    machine_ratio: number | null;
+    machine_fits: boolean;
   };
   disk: {
     models_total: number;
     download_required: number;
+    recording_bytes: number;
+    recording_hours: number;
     needed_now: number;
     free: number | null;
     headroom: number | null;
@@ -468,10 +481,30 @@ export type ServerEvent =
       source: string;
       chars?: number;
       words?: number;
+      chunk_count?: number;
+    }
+  | {
+      type: "speech.chunk";
+      id: string;
+      index: number;
+      chunk_count: number;
+      text: string;
+      engine: string;
+      model: string;
+      voice: string | null;
+      language: string | null;
+      mime: string;
+      duration_ms: number;
+      latency_ms?: number;
+      audio: string;
+      trigger: string | null;
+      source: string;
     }
   | {
       type: "speech.final";
       id: string;
+      index?: number;
+      chunk_count?: number;
       text: string;
       engine: string;
       model: string;

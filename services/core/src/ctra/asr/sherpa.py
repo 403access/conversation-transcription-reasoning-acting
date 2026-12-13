@@ -26,6 +26,8 @@ class SherpaTranscriber:
 
     engine = SHERPA_ENGINE
     model = SHERPA_MODEL
+    device = "cpu"
+    compute_type = "int8"
 
     def __init__(
         self,

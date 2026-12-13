@@ -70,9 +70,11 @@ The dashboard exposes the same controls:
 ### 1. Automatic narration
 
 **Trigger:** `speak_replies` is on and a reasoning pass finishes.
-**Behaviour:** the runtime broadcasts `speech.start`, synthesizes the clean
-reasoning text, then broadcasts `speech.final` with base64 WAV audio. Every
-connected client plays its own copy.
+**Behaviour:** the runtime broadcasts `speech.start`, then synthesizes the
+reply sentence by sentence (target `CTRA_TTS_CHUNK_CHARS`). Every chunk except
+the last is sent as `speech.chunk`; the last carries the aggregate metrics in
+`speech.final`. Connected clients queue the chunks and start playing the first
+one immediately, instead of waiting for the whole reply.
 **You see:** a pulsing **speaking** indicator on the Reasoning panel while the
 reply is being prepared or played.
 **Covered by:** `test_auto_speech_speaks_reasoning_as_local_wav` (pytest) and
@@ -188,8 +190,9 @@ Server events:
 
 | Event | Payload |
 | --- | --- |
-| `speech.start` | `id`, `text`, `engine`, `model`, `voice`, `language`, `trigger`, `source` |
-| `speech.final` | `id`, `text`, `engine`, `model`, `voice`, `language`, `mime`, `duration_ms`, `audio` (base64), `trigger`, `source` |
+| `speech.start` | `id`, `text`, `engine`, `model`, `voice`, `language`, `trigger`, `source`, `chunk_count` |
+| `speech.chunk` | `id`, `index`, `chunk_count`, `text`, `mime`, `duration_ms`, `audio` (base64) |
+| `speech.final` | `id`, `text`, `index`, `chunk_count`, `engine`, `model`, `voice`, `language`, `mime`, `duration_ms`, `latency_ms`, `audio` (base64), `trigger`, `source` |
 | `speech.failed` | `id`, `message` |
 | `speech.stopped` | `id`, `reason` |
 | `tts.status` | `engine`, `model`, `voices`, optional `degraded`, `reason` |

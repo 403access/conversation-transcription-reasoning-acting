@@ -103,7 +103,7 @@ def test_sherpa_footprint_uses_parakeet_download() -> None:
     asr = next(item for item in result["components"] if item["id"] == "asr")
     assert asr["model"] == SHERPA_MODEL
     assert asr["download_bytes"] == SHERPA_MODEL_DISK_BYTES
-    assert asr["ram_bytes"] > 2 * 1024**3
+    assert asr["ram_bytes"] > 1 * 1024**3
 
 
 def test_installed_models_are_matched_by_full_tag() -> None:
@@ -192,3 +192,39 @@ def test_registry_rejects_reserved_and_duplicate_ids(tmp_path) -> None:
         assert "reserved" in str(exc)
     else:  # pragma: no cover - defensive
         raise AssertionError("reserved id was accepted")
+
+
+def test_session_count_scales_asr_memory() -> None:
+    one = estimate(sessions=1)
+    four = estimate(sessions=4)
+
+    asr_one = next(item for item in one["components"] if item["id"] == "asr")
+    asr_four = next(item for item in four["components"] if item["id"] == "asr")
+    assert asr_one["ram_bytes"] == asr_one["first_load_bytes"]
+    assert asr_four["ram_bytes"] - asr_one["ram_bytes"] == 3 * asr_one["session_ram_bytes"]
+    assert four["ram"]["required"] > one["ram"]["required"]
+
+
+def test_recording_hours_add_disk_and_trigger_low_disk() -> None:
+    result = estimate(
+        sessions=3,
+        recording_hours=8,
+        system=system(disk_gb=2),
+    )
+
+    assert result["disk"]["recording_bytes"] == 32_000 * 8 * 3600 * 3
+    assert result["disk"]["needed_now"] > 2 * 1024**3
+    assert "disk_low" in result["warnings"]
+    assert result["verdict"] == "insufficient"
+
+
+def test_machine_total_includes_os_and_browser_reserves() -> None:
+    result = estimate()
+
+    assert result["ram"]["machine_required"] == (
+        result["ram"]["required"]
+        + result["ram"]["browser_bytes"]
+        + result["ram"]["os_reserve_bytes"]
+    )
+    assert result["ram"]["machine_required"] > result["ram"]["required"]
+    assert result["ram"]["machine_fits"] is True
