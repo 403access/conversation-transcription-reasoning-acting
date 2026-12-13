@@ -137,6 +137,7 @@ class SessionRuntime:
         self._last_audio_info_at = 0.0
         self._last_activity = time.monotonic()
         self._recording_warned = False
+        self.dropped_segments = 0
         self.recorder: AudioRecorder | None = (
             AudioRecorder(
                 recording_path(core_settings.data_dir, self.session_id),
@@ -337,6 +338,23 @@ class SessionRuntime:
             return False
         return now - self._last_activity >= ttl
 
+    def diagnostics(self) -> dict[str, Any]:
+        """Small, JSON-safe snapshot used by ``/api/diagnostics``."""
+        now = time.monotonic()
+        return {
+            "session_id": self.session_id,
+            "status": self.status,
+            "connections": len(self.connections),
+            "audio_queue": self.audio_queue.qsize(),
+            "dropped_segments": self.dropped_segments,
+            "idle_s": round(now - self._last_activity, 3),
+            "asr": self.engine_info()["asr"],
+            "recording": self.audio_info(),
+            "asr_running": bool(self._asr_task and not self._asr_task.done()),
+            "reason_running": bool(self._reason_task and not self._reason_task.done()),
+            "speech_state": self._speech_state,
+        }
+
     async def connect(self, websocket: WebSocket) -> Connection:
         await websocket.accept()
         connection = Connection(websocket)
@@ -471,6 +489,7 @@ class SessionRuntime:
             self.audio_queue.put_nowait(segment)
         except asyncio.QueueFull:
             # Keep the freshest audio rather than stalling the socket.
+            self.dropped_segments += 1
             with _suppress():
                 self.audio_queue.get_nowait()
             with _suppress():
@@ -869,15 +888,20 @@ class SessionRuntime:
                 continue
             self._last_activity = time.monotonic()
             elapsed_ms = int((time.perf_counter() - started) * 1000)
+            queue_ms = (
+                int((started - segment.closed_at) * 1000) if segment.closed_at else None
+            )
             text = result.text.strip()
             if not text:
                 continue
             audio_ms = segment.duration_ms
             realtime = (audio_ms / elapsed_ms) if elapsed_ms else None
             log.info(
-                "asr session=%s engine=%s latency=%dms audio=%dms realtime=%s chars=%d",
+                "asr session=%s engine=%s queue=%sms latency=%dms audio=%dms "
+                "realtime=%s chars=%d",
                 self.session_id,
                 transcriber.engine,
+                queue_ms if queue_ms is not None else "n/a",
                 elapsed_ms,
                 audio_ms,
                 f"{realtime:.2f}x" if realtime else "n/a",
@@ -898,7 +922,17 @@ class SessionRuntime:
                     self.session_id,
                 )
                 return
-            await self.broadcast({"type": "utterance.final", "utterance": utterance})
+            await self.broadcast(
+                {
+                    "type": "utterance.final",
+                    "utterance": utterance,
+                    "timings": {
+                        "queue_ms": queue_ms,
+                        "asr_ms": elapsed_ms,
+                        "audio_ms": audio_ms,
+                    },
+                }
+            )
             if self.settings.reasoning_enabled and self.settings.auto_reason:
                 self._utterances_since_reason += 1
                 if self._utterances_since_reason >= self.settings.reason_every:
@@ -1205,6 +1239,12 @@ class RuntimeHub:
             "model_idle_s": self.settings.model_idle_s,
             "asr_concurrency": self.settings.asr_concurrency,
             "pool": self.pool.stats(),
+        }
+
+    def diagnostics(self) -> dict[str, Any]:
+        return {
+            **self.stats(),
+            "runtimes": [runtime.diagnostics() for runtime in self._runtimes.values()],
         }
 
 

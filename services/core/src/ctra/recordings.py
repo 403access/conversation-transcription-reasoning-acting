@@ -203,6 +203,23 @@ def remove_recording(data_dir: Path, session_id: str) -> None:
         return
 
 
+def recordings_usage(data_dir: Path) -> dict[str, int]:
+    """Number of files and bytes currently used by recorded audio."""
+    directory = recording_dir(data_dir)
+    files = 0
+    total = 0
+    if directory.is_dir():
+        for path in directory.iterdir():
+            if not path.is_file():
+                continue
+            try:
+                total += path.stat().st_size
+            except OSError:
+                continue
+            files += 1
+    return {"files": files, "bytes": total}
+
+
 def enforce_recording_retention(
     data_dir: Path,
     *,

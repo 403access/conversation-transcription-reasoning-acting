@@ -20,6 +20,8 @@ type FormState = {
   reasoningEnabled: boolean;
   numCtx: number;
   ttsEnabled: boolean;
+  sessions: number;
+  recordingHours: number;
 };
 
 const CONTEXT_CHOICES = [2048, 4096, 8192, 16384, 32768];
@@ -63,6 +65,8 @@ export function ResourcesPage() {
           reasoningEnabled: true,
           numCtx: system.defaults.num_ctx,
           ttsEnabled: system.defaults.tts_engine !== "mock",
+          sessions: 1,
+          recordingHours: 0,
         });
       })
       .catch((err: unknown) => {
@@ -94,6 +98,8 @@ export function ResourcesPage() {
         reasoning_enabled: form.reasoningEnabled,
         num_ctx: form.numCtx,
         tts_engine: form.mode === "mock" || !form.ttsEnabled ? "mock" : "auto",
+        sessions: form.sessions,
+        recording_hours: form.recordingHours,
       })
       .then((response) => {
         if (cancelled) return;
@@ -166,6 +172,8 @@ export function ResourcesPage() {
       reasoningEnabled: profile.pipeline_config.reasoning_enabled,
       numCtx: data.defaults.num_ctx,
       ttsEnabled: data.defaults.tts_engine !== "mock",
+      sessions: 1,
+      recordingHours: 0,
     });
   };
 
@@ -361,6 +369,40 @@ export function ResourcesPage() {
                 </label>
 
                 <label className="field">
+                  <span>{t("resources.calc.sessions")}</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="64"
+                    value={form.sessions}
+                    onChange={(event) =>
+                      update({
+                        sessions: Math.max(1, Math.min(64, Number(event.target.value) || 1)),
+                      })
+                    }
+                  />
+                </label>
+
+                <label className="field">
+                  <span>{t("resources.calc.recordingHours")}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="720"
+                    step="1"
+                    value={form.recordingHours}
+                    onChange={(event) =>
+                      update({
+                        recordingHours: Math.max(
+                          0,
+                          Math.min(720, Number(event.target.value) || 0),
+                        ),
+                      })
+                    }
+                  />
+                </label>
+
+                <label className="field">
                   <span>{t("resources.calc.llmModel")}</span>
                   <ModelSelect
                     value={form.llmModel}
@@ -449,7 +491,7 @@ export function ResourcesPage() {
                     <div className="meter-head">
                       <strong>{t("resources.diskNeed")}</strong>
                       <span>
-                        {formatBytes(estimate.disk.download_required, lang)} /{" "}
+                        {formatBytes(estimate.disk.needed_now, lang)} /{" "}
                         {formatBytes(estimate.disk.free, lang)}
                       </span>
                     </div>
@@ -461,7 +503,7 @@ export function ResourcesPage() {
                     </div>
                     <span className="muted small">
                       {t("resources.diskBar", {
-                        required: formatBytes(estimate.disk.download_required, lang),
+                        required: formatBytes(estimate.disk.needed_now, lang),
                         free: formatBytes(estimate.disk.free, lang),
                       })}
                     </span>
@@ -479,6 +521,16 @@ export function ResourcesPage() {
                     <span>{t("resources.memory")}</span>
                     <strong>{formatBytes(estimate.ram.required, lang)}</strong>
                   </div>
+                  <div>
+                    <span>{t("resources.machineTotal")}</span>
+                    <strong>{formatBytes(estimate.ram.machine_required, lang)}</strong>
+                  </div>
+                  {estimate.disk.recording_bytes > 0 ? (
+                    <div>
+                      <span>{t("resources.recordings")}</span>
+                      <strong>{formatBytes(estimate.disk.recording_bytes, lang)}</strong>
+                    </div>
+                  ) : null}
                   <div>
                     <span>{t("resources.gpu")}</span>
                     <strong>{estimate.gpu.name ?? t("resources.gpuNone")}</strong>

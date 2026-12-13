@@ -68,6 +68,7 @@ from ctra.recordings import (
     recording_info,
     recording_path,
     recording_size,
+    recordings_usage,
     remove_recording,
     wav_header,
 )
@@ -437,6 +438,21 @@ async def speak_preview(request: Request, payload: SpeakPreviewRequest) -> dict[
     }
 
 
+@router.get("/diagnostics")
+async def diagnostics(request: Request) -> dict[str, Any]:
+    """Live runtime, model-pool and disk state for operators."""
+    settings = request.app.state.settings
+    system = _system(request)
+    hub = _hub(request)
+    return {
+        "version": __version__,
+        "system": system.to_dict(),
+        "hub": hub.diagnostics(),
+        "recordings": recordings_usage(settings.data_dir),
+        "ollama": {"loaded": await loaded_models(settings.ollama_url)},
+    }
+
+
 @router.get("/system")
 async def system_resources(request: Request) -> dict[str, Any]:
     settings = request.app.state.settings
@@ -478,6 +494,8 @@ def estimate_resources(request: Request, payload: ResourceRequest) -> dict[str, 
         system=system,
         installed_models=engines.ollama_models,
         asr_model_dir=request.app.state.settings.sherpa_dir,
+        sessions=payload.sessions,
+        recording_hours=payload.recording_hours,
     )
     return {"system": system.to_dict(), "estimate": estimate}
 
