@@ -143,7 +143,35 @@ session 2: 1950.6 MB (+ 752.7 MB), ASR  932 ms
 
 A separate 3-session Parakeet run reached **2,684 MB** after the third session.
 
-### 3.2 Interpretation
+### 3.2 Post-PR #9 measurement
+
+The same probe on the merged PR #9 code (shared pool, MPS auto, conditional
+word timestamps) with four Whisper sessions:
+
+```text
+engine=faster-whisper model=base sessions=4
+baseline 66.0 MB -> retained 288.2 MB
+session 1: 282.2 MB (+216.2 MB), ASR 937 ms
+session 2: 288.1 MB (+  5.9 MB), ASR 367 ms
+session 3: 288.2 MB (+  0.1 MB), ASR 390 ms
+session 4: 288.2 MB (+  0.0 MB), ASR 366 ms
+```
+
+Two Parakeet sessions:
+
+```text
+engine=sherpa-onnx model=parakeet-tdt-0.6b-v3 sessions=2
+baseline 66.1 MB -> retained 1246.2 MB
+session 1: 1198.3 MB (+1132.2 MB), ASR 1630 ms
+session 2: 1246.2 MB (+  47.9 MB), ASR  143 ms
+```
+
+This is the intended pool behaviour: **one model, small per-session growth**.
+The retained RSS stays until the idle TTL (`CTRA_MODEL_IDLE_S=300` by default);
+after eviction it should return to roughly the baseline. The pre-PR tables below
+remain the “before” measurement and explain why the pool matters.
+
+### 3.3 Pre-PR interpretation
 
 | Engine | First session | Marginal per extra session | 4-session estimate | Retained after close |
 | --- | ---: | ---: | ---: | ---: |
@@ -162,7 +190,7 @@ Runtime copying weights and allocating its own arenas per recogniser. If the
 goal is several concurrent sessions, Whisper is the cheaper resident engine;
 Parakeet’s advantage is German accuracy, not memory.
 
-### 3.3 CPU behaviour
+### 3.4 CPU behaviour
 
 - Faster-whisper runs in a worker thread via `asyncio.to_thread`; CTranslate2 is
   left at its default thread count. There is no global CPU budget in CTRA.

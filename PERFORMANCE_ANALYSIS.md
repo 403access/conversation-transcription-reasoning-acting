@@ -36,7 +36,7 @@ the bottleneck at one to three sessions.
 | --- | --- | --- |
 | Speech end → transcript visible | −30 to −50% | MPS ASR, shorter VAD hangover, shorter forced segments, fewer word timestamps |
 | Speech end → first spoken word | −40 to −55% | Above + shorter debounce + chunked TTS + Ollama `keep_alive` |
-| Concurrent-session capacity | ~2× RAM, ~10× disk | Shared model pool; recording quota + Opus |
+| Concurrent-session capacity | 4 Whisper sessions 924 MB → **288 MB measured**; 2 Parakeet 1.95 GB → **1.25 GB**; ~10× disk with Opus | Shared model pool; recording quota + Opus |
 | Dashboard main-thread work | 5–20× less | Memoise panels, batch deltas, throttle level, virtualise transcript |
 | Accuracy at the same speed | +9 WER points | Parakeet as default once models are pooled |
 

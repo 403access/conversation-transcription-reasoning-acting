@@ -399,8 +399,8 @@ win.
 | Speech end → final transcript | 1.3–2.4 s | **0.9–1.5 s** | **0.4–0.9 s** |
 | Reasoning start | +1.2 s debounce | +1.2 s debounce | +0.2–0.5 s |
 | First spoken word | 5–10 s | **4–7 s** | **2.5–4 s** |
-| 4 Whisper sessions RSS | 924 MB | **~500 MB** (pool) | ~0.5–1 GB shared |
-| 3 Parakeet sessions RSS | ~2.7 GB | **~1.2 GB** (pool) | ~0.5–1 GB shared |
+| 4 Whisper sessions RSS | 924 MB | **288 MB measured** (pool) | ~0.5–1 GB shared |
+| 3 Parakeet sessions RSS | ~2.7 GB | **~1.25 GB measured for 2** (pool) | ~0.5–1 GB shared |
 | Dashboard renders/s | 15–50 full page | **2–5 isolated** | 2–5 isolated |
 | Word click → audio | 50–150 ms | 30–80 ms | **< 20 ms** (native buffer) |
 | Recording disk | 110 MiB/h | 110 MiB/h (2 GB quota) | ~11 MiB/h (Opus) |

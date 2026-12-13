@@ -178,8 +178,8 @@ Modelled from the measured stage costs above; ranges are deliberately wide.
 
 | Resource | Before PR #9 | After PR #9 |
 | --- | ---: | ---: |
-| 4 Whisper sessions RSS | 924 MB | ~500 MB (shared pool) |
-| 3 Parakeet sessions RSS | ~2.7 GB | ~1.2 GB (shared pool) |
+| 4 Whisper sessions RSS | 924 MB | **288 MB measured** (shared pool) |
+| 3 Parakeet sessions RSS | ~2.7 GB | **~1.25 GB measured for 2** (shared pool) |
 | Idle RSS | retained | ~66 MB after TTL |
 | 3 × 8 h recording | 2.57 GB | **2.57 GB** (quota only; Opus/FLAC deferred) |
 | TTS payload per reply/client | 2.4–3.3 MB | ~0.2–0.3 MB per chunk |

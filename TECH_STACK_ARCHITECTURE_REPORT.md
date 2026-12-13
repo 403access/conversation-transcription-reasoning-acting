@@ -332,6 +332,12 @@ weight pages; the Parakeet delta is larger than its 640 MB file, consistent with
 per-instance ONNX weights/workspace. Treat these as architecture evidence, not
 a model-size table.
 
+**Post-PR #9 (same probe, shared pool + MPS):** four Whisper `base` sessions
+retained **288 MB** (baseline 66 MB; first session +216 MB, later sessions
++0–6 MB) with ASR around 366–390 ms per 5 s probe. Two Parakeet sessions retained
+**1.25 GB** (first +1.13 GB, second +48 MB), with ASR 143 ms warm. This is the
+pool working as intended; the pre-PR table above remains the “before” evidence.
+
 **Ollama** (measured through `/api/chat`, `num_ctx=4096`, warm):
 
 | Model | Disk | Ollama `/api/ps` | Generation | Notes |
@@ -363,10 +369,11 @@ segment.
 
 ### 4.3 Three scaling laws
 
-1. **ASR RSS grows with open sessions, not with audio throughput.**
-   `RSS ≈ core + first_model_load + (sessions − 1) × workspace`.
-   For Whisper `base`: ~66 MB + 447 MB + (N−1) × 137 MB.
-   For Parakeet: ~66 MB + 1.13 GB + (N−1) × 753 MB.
+1. **ASR RSS grows with open sessions, not with audio throughput — unless models
+   are pooled.** Pre-PR: `RSS ≈ core + first_model_load + (sessions − 1) ×
+   workspace` (~66 MB + 447 MB + (N−1) × 137 MB for Whisper `base`; ~66 MB +
+   1.13 GB + (N−1) × 753 MB for Parakeet). Post-PR #9, the shared pool keeps one
+   model per engine/model/device and adds only small per-session growth.
 2. **LLM memory is shared per Ollama model, not per session — until the model
    changes.** Ollama holds the weights + KV cache once. Two sessions using
    `llama3.2:3b` do not double the 2.6 GB. Two sessions using *different* models
