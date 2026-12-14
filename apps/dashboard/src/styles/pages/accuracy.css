@@ -1,5 +1,18 @@
 /* ASR accuracy page: catalog, filters, clip cards and the detail sidebar. */
 
+.accuracy-page .page-head {
+  align-items: flex-start;
+}
+
+.accuracy-page .page-head > div:first-child {
+  width: 100%;
+}
+
+.accuracy-page .page-head .lede {
+  max-width: none;
+  width: 100%;
+}
+
 .accuracy-tabs {
   display: flex;
   align-self: flex-start;
