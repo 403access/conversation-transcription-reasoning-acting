@@ -46,6 +46,32 @@
   background: rgba(92, 242, 182, 0.08);
 }
 
+.accuracy-model-picker-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.accuracy-model-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 6px rgba(92, 242, 182, 0.55);
+}
+
+.accuracy-model-actions {
+  display: flex;
+  gap: 6px;
+}
+
+@media (max-width: 760px) {
+  .accuracy-model-picker-wrap {
+    align-items: flex-start;
+  }
+}
+
 .accuracy-model:has(input:disabled) {
   cursor: not-allowed;
   opacity: 0.6;

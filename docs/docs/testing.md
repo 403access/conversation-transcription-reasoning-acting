@@ -60,7 +60,10 @@ language slice. Either way WER compares the model with text no speech model
 produced.
 The dashboard's **Accuracy** page shows the same stored result, filters the
 catalog by decade, content, language and speaker count, and opens every clip's
-metadata, audio and transcripts in a pushed-in detail sidebar.
+metadata, audio and transcripts in a pushed-in detail sidebar. Every locally
+installed ASR model is selected by default and marked with a dot, including
+the native Apple Speech engine; models without stored scores appear as
+"not scored" until a run covers them.
 
 The bulk corpora keep the repository small: their manifest entries and
 references are committed, but the WAVs live under

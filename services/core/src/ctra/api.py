@@ -78,7 +78,13 @@ from ctra.recordings import (
     remove_recording,
     wav_header,
 )
-from ctra.resources import catalog_payload, detect_system, estimate_stack, profile_estimate
+from ctra.resources import (
+    asr_model_installed,
+    catalog_payload,
+    detect_system,
+    estimate_stack,
+    profile_estimate,
+)
 from ctra.runtime import RuntimeHub, SessionCapacityError, parse_control
 from ctra.schemas import (
     BenchmarkRequest,
@@ -211,11 +217,26 @@ def health(request: Request) -> HealthResponse:
 @router.get("/models")
 def models(request: Request) -> dict[str, Any]:
     engines = _engines(request)
+    asr_models = list(dict.fromkeys([*model_options()["auto"], *model_options()[SHERPA_ENGINE]]))
+    eval_models = [*asr_models, APPLE_SPEECH_MODEL]
+    installed: list[str] = []
+    for model in eval_models:
+        engine = engine_for_model(model)
+        if engine == APPLE_SPEECH_ENGINE:
+            available = APPLE_SPEECH_ENGINE in engines.asr_available
+        elif engine == WHISPER_ENGINE:
+            available = WHISPER_ENGINE in engines.asr_available and asr_model_installed(
+                engine, model
+            )
+        else:
+            available = asr_model_installed(engine, model, engines.asr_model_dir)
+        if available:
+            installed.append(model)
     return {
         **engines.to_dict(),
-        "asr_models": list(
-            dict.fromkeys([*model_options()["auto"], *model_options()[SHERPA_ENGINE]])
-        ),
+        "asr_models": asr_models,
+        "asr_eval_models": eval_models,
+        "asr_installed": installed,
         "asr_model_options": model_options(),
         "asr_engines": list(ASR_ENGINES),
         "llm_suggestions": [item["id"] for item in catalog_payload()["llm_models"]],
@@ -779,8 +800,7 @@ def _ensure_eval_models(engines: EngineStatus, models: list[str]) -> None:
             available = SHERPA_ENGINE in engines.asr_available and engines.asr_model_dir
         elif model == APPLE_SPEECH_MODEL:
             available = (
-                APPLE_SPEECH_ENGINE in engines.asr_available
-                and engines.asr_apple_bin is not None
+                APPLE_SPEECH_ENGINE in engines.asr_available and engines.asr_apple_bin is not None
             )
         else:
             available = WHISPER_ENGINE in engines.asr_available

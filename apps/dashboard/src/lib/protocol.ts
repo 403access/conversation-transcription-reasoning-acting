@@ -25,6 +25,8 @@ export type Engines = {
 
 export type ModelsResponse = Engines & {
   asr_models: string[];
+  asr_eval_models?: string[];
+  asr_installed?: string[];
   asr_model_options: Record<string, string[]>;
   asr_engines: string[];
   llm_suggestions: string[];

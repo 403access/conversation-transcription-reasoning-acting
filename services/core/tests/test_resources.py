@@ -8,6 +8,7 @@ from ctra.resources import (
     llm_footprint,
     profile_estimate,
     whisper_footprint,
+    whisper_model_installed,
 )
 
 
@@ -228,3 +229,9 @@ def test_machine_total_includes_os_and_browser_reserves() -> None:
     )
     assert result["ram"]["machine_required"] > result["ram"]["required"]
     assert result["ram"]["machine_fits"] is True
+
+
+def test_turbo_cache_is_recognised(tmp_path, monkeypatch) -> None:
+    (tmp_path / "hub" / "models--mobiuslabsgmbh--faster-whisper-large-v3-turbo").mkdir(parents=True)
+    monkeypatch.setenv("HF_HOME", str(tmp_path))
+    assert whisper_model_installed("large-v3-turbo")

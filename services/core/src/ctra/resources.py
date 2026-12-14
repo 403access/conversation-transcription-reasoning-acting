@@ -87,6 +87,7 @@ WHISPER_FOOTPRINTS: dict[str, Footprint] = {
 
 ASR_LANGUAGE_CHOICES: tuple[str | None, ...] = (None, "en", "de", "fr", "es", "it", "nl", "pl")
 
+
 @dataclass(frozen=True)
 class LlmFootprint:
     """One Ollama checkpoint. Memory is weights only; KV cache is added on top."""
@@ -380,6 +381,8 @@ def _hf_cache_paths(model: str) -> list[Path]:
         f"models--guillaumekln--faster-whisper-{model}",
         f"models--openai--whisper-{model}",
     ]
+    if model == "large-v3-turbo":
+        names.append("models--mobiuslabsgmbh--faster-whisper-large-v3-turbo")
     return [root / name for root in roots for name in names]
 
 
@@ -502,9 +505,7 @@ def estimate_stack(
         ram_required += 80 * MB
         components.append({"id": "tts", "ram_bytes": 80 * MB, "disk_bytes": 0, "installed": True})
 
-    recording_bytes = int(
-        RECORDING_BYTES_PER_SECOND * recording_hours * 3600 * sessions
-    )
+    recording_bytes = int(RECORDING_BYTES_PER_SECOND * recording_hours * 3600 * sessions)
 
     warnings: list[str] = []
     ram_total = system.ram_total

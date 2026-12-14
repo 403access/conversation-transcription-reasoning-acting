@@ -77,6 +77,12 @@ function profileKey(profile: EvalProfile): TranslationKey {
   return `accuracy.profile.${profile}` as TranslationKey;
 }
 
+function engineForModel(model: string): string {
+  if (model === "parakeet-tdt-0.6b-v3") return "sherpa-onnx";
+  if (model === "apple-speech") return "apple-speech";
+  return "faster-whisper";
+}
+
 function kindLabel(kind: string | undefined, t: (key: TranslationKey) => string): string {
   if (!kind) return "—";
   return t(`accuracy.kind.${kind}` as TranslationKey) || kind;
@@ -140,32 +146,63 @@ function speakerLabel(count: number | undefined, t: (key: TranslationKey, vars?:
 
 function ModelPicker({
   models,
+  installed,
   selected,
   onToggle,
+  onSelectInstalled,
+  onClear,
   disabled,
 }: {
   models: string[];
+  installed: string[];
   selected: string[];
   onToggle: (model: string) => void;
+  onSelectInstalled: () => void;
+  onClear: () => void;
   disabled: boolean;
 }) {
+  const { t } = useI18n();
   if (!models.length) return null;
   return (
-    <div className="accuracy-model-picker" role="group" aria-label="ASR models">
-      {models.map((model) => (
-        <label
-          key={model}
-          className={`accuracy-model${selected.includes(model) ? " is-selected" : ""}`}
+    <div className="accuracy-model-picker-wrap">
+      <div className="accuracy-model-picker" role="group" aria-label="ASR models">
+        {models.map((model) => (
+          <label
+            key={model}
+            className={`accuracy-model${selected.includes(model) ? " is-selected" : ""}`}
+            title={installed.includes(model) ? t("accuracy.models.installed") : undefined}
+          >
+            <input
+              type="checkbox"
+              checked={selected.includes(model)}
+              onChange={() => onToggle(model)}
+              disabled={disabled}
+            />
+            <span>{model}</span>
+            {installed.includes(model) ? (
+              <i className="accuracy-model-dot" aria-label={t("accuracy.models.installed")} />
+            ) : null}
+          </label>
+        ))}
+      </div>
+      <div className="accuracy-model-actions">
+        <button
+          type="button"
+          className="button ghost tiny"
+          onClick={onSelectInstalled}
+          disabled={disabled || !installed.length || installed.every((model) => selected.includes(model))}
         >
-          <input
-            type="checkbox"
-            checked={selected.includes(model)}
-            onChange={() => onToggle(model)}
-            disabled={disabled}
-          />
-          <span>{model}</span>
-        </label>
-      ))}
+          {t("accuracy.models.selectInstalled")}
+        </button>
+        <button
+          type="button"
+          className="button ghost tiny"
+          onClick={onClear}
+          disabled={disabled || !selected.length}
+        >
+          {t("accuracy.models.clear")}
+        </button>
+      </div>
     </div>
   );
 }
@@ -199,14 +236,19 @@ function SummaryTable({
                 {row.model === best ? (
                   <span className="badge badge-accent">{t("accuracy.table.best")}</span>
                 ) : null}
+                {row.fixtures === 0 ? (
+                  <span className="badge badge-muted">{t("accuracy.table.unscored")}</span>
+                ) : null}
               </td>
               <td className="muted">{row.engine}</td>
               <td className="num">{percent(row.wer)}</td>
-              <td className="num">{Math.round(row.p95_ms)} ms</td>
+              <td className="num">
+                {row.fixtures === 0 ? "—" : `${Math.round(row.p95_ms)} ms`}
+              </td>
               <td className="num">
                 {row.mean_realtime_factor ? `${row.mean_realtime_factor.toFixed(1)}×` : "—"}
               </td>
-              <td className="num">{row.fixtures}</td>
+              <td className="num">{row.fixtures === 0 ? "—" : row.fixtures}</td>
             </tr>
           ))}
         </tbody>
@@ -637,7 +679,8 @@ export function AccuracyPage() {
   const [fixtures, setFixtures] = useState<EvalFixture[]>([]);
   const [result, setResult] = useState<AsrEvalResult | null>(null);
   const [available, setAvailable] = useState<string[]>([]);
-  const [selected, setSelected] = useState<string[]>(DEFAULT_MODELS);
+  const [installed, setInstalled] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [logs, setLogs] = useState<EvalLogEntry[]>([]);
@@ -667,11 +710,16 @@ export function AccuracyPage() {
         if (cancelled) return;
         setFixtures(fixtureList);
         setResult(stored);
-        const choices = models.asr_models ?? [];
+        const choices = models.asr_eval_models ?? models.asr_models ?? [];
+        const installedChoices = (models.asr_installed ?? []).filter((model) =>
+          choices.includes(model),
+        );
         setAvailable(choices);
+        setInstalled(installedChoices);
         setSelected((current) => {
           const usable = current.filter((model) => choices.includes(model));
           if (usable.length) return usable;
+          if (installedChoices.length) return installedChoices;
           const fallback = DEFAULT_MODELS.filter((model) => choices.includes(model));
           return fallback.length ? fallback : choices.slice(0, 2);
         });
@@ -775,6 +823,24 @@ export function AccuracyPage() {
     if (!scored.length) return null;
     return scored.reduce((best, row) => (row.wer! < best.wer! ? row : best)).model;
   }, [result]);
+
+  const summaryRows = useMemo(() => {
+    const rows = [...(result?.summary ?? [])];
+    const known = new Set(rows.map((row) => row.model));
+    for (const model of installed) {
+      if (known.has(model)) continue;
+      rows.push({
+        model,
+        engine: engineForModel(model),
+        fixtures: 0,
+        wer: null,
+        p95_ms: 0,
+        mean_realtime_factor: null,
+        failures: 0,
+      });
+    }
+    return rows;
+  }, [installed, result]);
 
   const fixturesById = useMemo(() => {
     const map = new Map(fixtures.map((fixture) => [fixture.id, fixture]));
@@ -978,8 +1044,11 @@ export function AccuracyPage() {
         <div className="accuracy-run">
           <ModelPicker
             models={available}
+            installed={installed}
             selected={selected}
             onToggle={toggleModel}
+            onSelectInstalled={() => setSelected(installed)}
+            onClear={() => setSelected([])}
             disabled={running}
           />
           <button
@@ -1047,7 +1116,7 @@ export function AccuracyPage() {
                 <p>{t("accuracy.summary.subtitle")}</p>
               </div>
             </header>
-            <SummaryTable summary={result.summary} best={bestModel} />
+            <SummaryTable summary={summaryRows} best={bestModel} />
             {ordered.length > result.fixtures.length ? (
               <p className="accuracy-coverage muted small">
                 {t("accuracy.summary.coverage", {

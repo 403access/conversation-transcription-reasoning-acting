@@ -18,6 +18,9 @@ def test_health(client: TestClient) -> None:
 def test_models(client: TestClient) -> None:
     body = client.get("/api/models").json()
     assert "tiny.en" in body["asr_models"]
+    assert "apple-speech" in body["asr_eval_models"]
+    assert "apple-speech" not in body["asr_models"]
+    assert set(body["asr_installed"]).issubset(set(body["asr_eval_models"]))
     assert "gemma3:4b" in body["llm_suggestions"]
     assert "gemma3:12b" in body["llm_suggestions"]
     assert "gemma4:e4b-it-qat" in body["llm_suggestions"]
