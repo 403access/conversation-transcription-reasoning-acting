@@ -1062,39 +1062,6 @@ export function AccuracyPage() {
     <div
       className={`page accuracy-page accuracy-tab-${tab}${selectedFixture ? " has-detail" : ""}`}
     >
-      <header className="page-head">
-        <div>
-          <span className="eyebrow">{t("accuracy.eyebrow")}</span>
-          <h1>{t("accuracy.title")}</h1>
-          <p className="lede">
-            {t("accuracy.lede", {
-              count: stats.clips || 49,
-              languages: stats.languages || 5,
-            })}
-          </p>
-        </div>
-        <div className="accuracy-run">
-          <ModelPicker
-            models={available}
-            installed={installed}
-            selected={selected}
-            onToggle={toggleModel}
-            onSelectInstalled={() => setSelected(installed)}
-            onClear={() => setSelected([])}
-            disabled={running}
-          />
-          <button
-            type="button"
-            className="button primary"
-            onClick={() => void run()}
-            disabled={running || !selected.length}
-            data-testid="eval-run"
-          >
-            <Icon name={running ? "bolt" : "gauge"} size={16} />
-            {running ? t("accuracy.running") : t("accuracy.run")}
-          </button>
-        </div>
-      </header>
 
       {error ? (
         <div className="banner banner-error">
@@ -1152,6 +1119,39 @@ export function AccuracyPage() {
       >
         <div className="accuracy-main">
           <div className="accuracy-overview-only">
+      <header className="page-head">
+        <div>
+          <span className="eyebrow">{t("accuracy.eyebrow")}</span>
+          <h1>{t("accuracy.title")}</h1>
+          <p className="lede">
+            {t("accuracy.lede", {
+              count: stats.clips || 49,
+              languages: stats.languages || 5,
+            })}
+          </p>
+        </div>
+        <div className="accuracy-run">
+          <ModelPicker
+            models={available}
+            installed={installed}
+            selected={selected}
+            onToggle={toggleModel}
+            onSelectInstalled={() => setSelected(installed)}
+            onClear={() => setSelected([])}
+            disabled={running}
+          />
+          <button
+            type="button"
+            className="button primary"
+            onClick={() => void run()}
+            disabled={running || !selected.length}
+            data-testid="eval-run"
+          >
+            <Icon name={running ? "bolt" : "gauge"} size={16} />
+            {running ? t("accuracy.running") : t("accuracy.run")}
+          </button>
+        </div>
+      </header>
           {result ? (
         <>
           <p className="accuracy-meta muted small" data-testid="eval-meta">

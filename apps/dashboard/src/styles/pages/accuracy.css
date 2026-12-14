@@ -63,10 +63,6 @@
   display: none;
 }
 
-.accuracy-page:not(.accuracy-tab-overview) .page-head {
-  display: none;
-}
-
 .accuracy-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;
