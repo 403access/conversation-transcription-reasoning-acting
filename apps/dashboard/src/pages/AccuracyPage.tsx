@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { AccuracyInsights } from "../components/AccuracyInsights";
 import {
   EvalRunLog,
   type EvalLogEntry,
@@ -1136,6 +1137,12 @@ export function AccuracyPage() {
           </div>
         </section>
       )}
+
+      <AccuracyInsights
+        fixtures={fixtures}
+        rows={result?.rows ?? []}
+        summary={result?.summary ?? []}
+      />
 
       <section className="panel accuracy-catalog">
         <header className="panel-head accuracy-catalog-head">

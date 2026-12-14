@@ -1277,6 +1277,231 @@
   }
 }
 
+/* ------------------------------------------------------------------ insights */
+.accuracy-insights {
+  padding-bottom: 18px;
+}
+
+.accuracy-insights-head {
+  align-items: flex-start;
+}
+
+.accuracy-insight-control {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.accuracy-insight-control select {
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #0b1416;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.accuracy-composition {
+  padding: 0 18px 4px;
+}
+
+.accuracy-composition-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.accuracy-composition-list {
+  min-width: 0;
+}
+
+.accuracy-composition-list h4 {
+  margin: 0 0 7px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.accuracy-composition-row {
+  display: grid;
+  grid-template-columns: 98px minmax(0, 1fr) 32px;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.accuracy-composition-label {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accuracy-composition-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.accuracy-composition-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2c8f73, var(--accent));
+}
+
+.accuracy-composition-count {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  text-align: right;
+}
+
+.accuracy-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px 18px 4px;
+}
+
+.accuracy-chart-card {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.012);
+}
+
+.accuracy-chart-card header h3 {
+  margin: 0 0 2px;
+  font-size: 13px;
+}
+
+.accuracy-chart-card header p {
+  margin: 0 0 8px;
+  line-height: 1.45;
+}
+
+.accuracy-chart {
+  overflow-x: auto;
+}
+
+.accuracy-chart svg {
+  display: block;
+  width: 100%;
+  min-width: 520px;
+  height: auto;
+}
+
+.accuracy-chart-gridline {
+  stroke: rgba(255, 255, 255, 0.07);
+  stroke-width: 1;
+}
+
+.accuracy-chart-axis {
+  fill: var(--muted);
+  font-family: var(--mono);
+  font-size: 9.5px;
+}
+
+.accuracy-chart-axis-title {
+  fill: #819a95;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.accuracy-chart-label {
+  fill: var(--text);
+  font-family: var(--mono);
+  font-size: 9.5px;
+}
+
+.accuracy-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9.5px;
+}
+
+.accuracy-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.accuracy-chart-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.accuracy-heatmap-wrap {
+  overflow-x: auto;
+}
+
+.accuracy-heatmap {
+  display: grid;
+  gap: 2px;
+  min-width: 560px;
+}
+
+.accuracy-heatmap-row {
+  display: contents;
+}
+
+.accuracy-heatmap-corner,
+.accuracy-heatmap-head {
+  overflow: hidden;
+  padding: 4px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accuracy-heatmap-model {
+  padding: 6px 4px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accuracy-heatmap-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  border-radius: 5px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 9.5px;
+}
+
+.accuracy-insights-empty {
+  padding: 12px 18px 20px;
+  color: var(--muted);
+}
+
 @media (max-width: 1240px) {
   .accuracy-stage.is-open {
     grid-template-columns: minmax(0, 1fr) minmax(330px, 360px);
@@ -1359,5 +1584,16 @@
 
   .accuracy-detail {
     width: 100vw;
+  }
+}
+
+@media (max-width: 1080px) {
+  .accuracy-chart-grid,
+  .accuracy-composition-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .accuracy-insights-head {
+    flex-direction: column;
   }
 }

@@ -63,7 +63,11 @@ catalog by decade, content, language and speaker count, and opens every clip's
 metadata, audio and transcripts in a pushed-in detail sidebar. Every locally
 installed ASR model is selected by default and marked with a dot, including
 the native Apple Speech engine; models without stored scores appear as
-"not scored" until a run covers them.
+"not scored" until a run covers them. A **Result breakdowns** panel charts
+the stored run by language, speaker count, content kind, profile, decade or
+clip length: WER and p95 bars, a model × parameter heatmap, a WER-versus-length
+scatter and an accuracy-versus-latency bubble chart, plus catalog composition
+bars for all 500 clips.
 
 The bulk corpora keep the repository small: their manifest entries and
 references are committed, but the WAVs live under

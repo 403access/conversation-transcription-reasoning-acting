@@ -112,6 +112,10 @@ test("accuracy page shows the stored evaluation and audio clips", async ({ page,
     "src",
     /\/api\/eval\/asr\/fixtures\/clean-interrogation\/thumbnail$/,
   );
+  await expect(page.locator(".accuracy-insights")).toBeVisible();
+  await page.locator(".accuracy-insight-control select").selectOption("speakers");
+  await expect(page.getByText("WER by Speakers")).toBeVisible();
+
 
   await kansas.click();
   const detail = page.getByTestId("fixture-detail");
