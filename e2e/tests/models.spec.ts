@@ -106,7 +106,7 @@ test("models page shows rich reasoning and supporting model metadata", async ({ 
   await expect(page.getByText("granite4.2:3b").first()).toBeVisible();
   await page.getByRole("tab", { name: /Embeddings & support/ }).click();
   await expect(page).toHaveURL(/\/models\/support$/);
-  await expect(page.locator(".model-groups")).toHaveCount(0);
+  await expect(page.locator(".model-panel")).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Embeddings, speech support & voice candidates" }),
   ).toBeVisible();
@@ -134,6 +134,44 @@ test("models support tab filters, searches and groups models", async ({ page }) 
     page.locator(".model-supporting-group .model-subhead", { hasText: "Candidate" }),
   ).toBeVisible();
   await expect(page.getByText("Silero VAD")).toBeVisible();
+});
+
+test("models page rows open a detail sidebar with the first row selected", async ({
+  page,
+}) => {
+  await page.goto("/models/stt");
+  const detail = page.getByTestId("model-detail");
+  await expect(detail).toBeVisible();
+  await expect(page.locator(".model-row.is-selected")).toHaveCount(1);
+  await page
+    .locator(".model-row")
+    .filter({ has: page.locator("code", { hasText: /^base$/ }) })
+    .click();
+  await expect(detail).toContainText("base");
+  await expect(detail).toContainText("Whisper base");
+
+  await page.goto("/models/reasoning");
+  await expect(detail).toBeVisible();
+  await expect(page.locator(".model-row.is-selected")).toHaveCount(1);
+  await page
+    .locator(".model-row")
+    .filter({ has: page.locator("code", { hasText: /^qwen3.5:4b$/ }) })
+    .first()
+    .click();
+  await expect(detail).toContainText("qwen3.5:4b");
+  await expect(detail).toContainText("Apache 2.0");
+
+  await page.goto("/models/tts");
+  await expect(detail).toBeVisible();
+  await expect(page.locator(".model-row.is-selected")).toHaveCount(1);
+  await expect(detail).toContainText("mock");
+
+  await page.goto("/models/support");
+  await expect(detail).toBeVisible();
+  await expect(page.locator(".model-row.is-selected")).toHaveCount(1);
+  await page.locator(".model-row", { hasText: "Silero VAD" }).click();
+  await expect(detail).toContainText("Silero VAD");
+  await expect(detail).toContainText("MIT");
 });
 
 test("models page tab routes switch between model sections", async ({ page }) => {

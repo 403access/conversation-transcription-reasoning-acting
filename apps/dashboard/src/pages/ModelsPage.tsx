@@ -10,6 +10,7 @@ import { useI18n } from "../lib/i18n";
 import { getExpectedLanguage, storeExpectedLanguage } from "../lib/preferences";
 import type {
   AsrCatalogEntry,
+  LlmCatalogEntry,
   ModelsResponse,
   SupportingModel,
   VoiceInfo,
@@ -151,6 +152,237 @@ function ModelToolbar({
   );
 }
 
+type ModelDetailData =
+  | {
+      kind: "stt";
+      model: string;
+      engine: string;
+      meta?: AsrCatalogEntry;
+      active: boolean;
+    }
+  | {
+      kind: "llm";
+      model: string;
+      meta?: LlmCatalogEntry;
+      installed: boolean;
+      active: boolean;
+    }
+  | {
+      kind: "tts";
+      voice: VoiceInfo;
+      engine: string;
+      modelName: string;
+      mock: boolean;
+    }
+  | { kind: "support"; entry: SupportingModel };
+
+function DetailFact({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}
+
+function ModelDetailPanel({ detail }: { detail: ModelDetailData | null }) {
+  const { t, lang } = useI18n();
+  if (!detail) return null;
+
+  if (detail.kind === "stt") {
+    const meta = detail.meta;
+    return (
+      <aside className="model-detail" data-testid="model-detail">
+        <span className="eyebrow">{t("models.detail.eyebrow")}</span>
+        <h2>{detail.model}</h2>
+        <div className="model-detail-badges">
+          <span className="badge badge-muted">{detail.engine}</span>
+          {detail.active ? (
+            <span className="badge badge-live">{t("models.active")}</span>
+          ) : null}
+          {meta?.installed ? (
+            <span className="badge badge-muted">{t("models.installed")}</span>
+          ) : (
+            <span className="badge badge-warn">{t("accuracy.models.missing")}</span>
+          )}
+        </div>
+        <dl className="model-detail-facts">
+          <DetailFact label={t("accuracy.table.engine")} value={detail.engine} />
+          {meta ? (
+            <>
+              <DetailFact
+                label={t("accuracy.table.model")}
+                value={meta.label}
+              />
+              <DetailFact label={t("models.detail.license")} value={meta.license} />
+              <DetailFact label={t("models.languages")} value={meta.languages} />
+              <DetailFact
+                label={t("models.detail.disk")}
+                value={formatBytes(meta.disk_bytes, lang)}
+              />
+              <DetailFact
+                label={t("models.detail.memory")}
+                value={formatBytes(meta.ram_bytes, lang)}
+              />
+            </>
+          ) : null}
+        </dl>
+        {meta?.description ? (
+          <div className="model-detail-section">
+            <span className="eyebrow">{t("models.detail.description")}</span>
+            <p>{meta.description}</p>
+          </div>
+        ) : (
+          <p className="muted small">{t("models.detail.noMeta")}</p>
+        )}
+      </aside>
+    );
+  }
+
+  if (detail.kind === "llm") {
+    const meta = detail.meta;
+    return (
+      <aside className="model-detail" data-testid="model-detail">
+        <span className="eyebrow">{t("models.detail.eyebrow")}</span>
+        <h2>{detail.model}</h2>
+        <div className="model-detail-badges">
+          <span className="badge badge-muted">{t("common.llm")}</span>
+          {detail.active ? (
+            <span className="badge badge-live">{t("models.active")}</span>
+          ) : null}
+          {detail.installed ? (
+            <span className="badge badge-muted">{t("models.installed")}</span>
+          ) : (
+            <span className="badge badge-warn">{t("models.llm.notInstalled")}</span>
+          )}
+          {meta?.recommended ? (
+            <span className="badge badge-accent">{t("models.recommended")}</span>
+          ) : null}
+        </div>
+        {meta ? (
+          <>
+            <dl className="model-detail-facts">
+              <DetailFact
+                label={t("models.detail.family")}
+                value={`${meta.family} · ${meta.params_b}B`}
+              />
+              <DetailFact
+                label={t("models.detail.context")}
+                value={`${meta.context_k}K`}
+              />
+              <DetailFact label={t("models.detail.license")} value={meta.license} />
+              <DetailFact
+                label={t("models.detail.disk")}
+                value={formatBytes(meta.disk_bytes, lang)}
+              />
+              <DetailFact
+                label={t("models.detail.memory")}
+                value={formatBytes(meta.weights_bytes, lang)}
+              />
+              <DetailFact
+                label={t("models.detail.german")}
+                value={meta.german ? meta.german_note : t("models.filter.german")}
+              />
+            </dl>
+            {meta.capabilities.length ? (
+              <div className="model-detail-section">
+                <span className="eyebrow">{t("models.detail.capabilities")}</span>
+                <div className="model-capabilities">
+                  {meta.capabilities.map((capability) => (
+                    <span key={capability} className="model-chip">
+                      {capabilityLabel(capability)}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            <div className="model-detail-section">
+              <span className="eyebrow">{t("models.detail.description")}</span>
+              <p>{meta.description}</p>
+            </div>
+          </>
+        ) : (
+          <p className="muted small">{t("models.detail.noMeta")}</p>
+        )}
+      </aside>
+    );
+  }
+
+  if (detail.kind === "tts") {
+    const kind = voiceKind(detail.voice.name);
+    const kindLabel = t(
+      `models.voiceKind.${kind}` as "models.voiceKind.female",
+    );
+    return (
+      <aside className="model-detail" data-testid="model-detail">
+        <span className="eyebrow">{t("models.detail.eyebrow")}</span>
+        <h2>{detail.voice.name}</h2>
+        <div className="model-detail-badges">
+          <span className="badge badge-muted">{detail.engine}</span>
+          {detail.mock ? (
+            <span className="badge badge-muted">{t("common.mock")}</span>
+          ) : null}
+        </div>
+        <dl className="model-detail-facts">
+          <DetailFact label={t("accuracy.table.engine")} value={detail.engine} />
+          <DetailFact label={t("accuracy.table.model")} value={detail.modelName} />
+          <DetailFact
+            label={t("models.detail.locale")}
+            value={detail.voice.language ?? t("runtime.voiceDefault")}
+          />
+          <DetailFact label={t("models.detail.voiceType")} value={kindLabel} />
+        </dl>
+      </aside>
+    );
+  }
+
+  const entry = detail.entry;
+  const status = entry.installed
+    ? t("models.installed")
+    : entry.installable
+      ? t("models.supporting.filter.pullable")
+      : t("models.supporting.candidate");
+  return (
+    <aside className="model-detail" data-testid="model-detail">
+      <span className="eyebrow">{t("models.detail.eyebrow")}</span>
+      <h2>{entry.name}</h2>
+      <div className="model-detail-badges">
+        <span className="badge badge-muted">{entry.category_title}</span>
+        {entry.recommended ? (
+          <span className="badge badge-accent">{t("models.recommended")}</span>
+        ) : null}
+        {entry.german ? (
+          <span className="badge badge-muted">{t("models.german")}</span>
+        ) : null}
+      </div>
+      <dl className="model-detail-facts">
+        <DetailFact label={t("models.detail.provider")} value={entry.provider} />
+        <DetailFact label={t("models.detail.license")} value={entry.license} />
+        <DetailFact label={t("models.detail.status")} value={status} />
+        {entry.size ? (
+          <DetailFact label={t("models.detail.size")} value={entry.size} />
+        ) : null}
+        {entry.context ? (
+          <DetailFact label={t("models.detail.context")} value={entry.context} />
+        ) : null}
+        {entry.tag ? (
+          <DetailFact label={t("models.detail.tag")} value={entry.tag} />
+        ) : null}
+        {entry.german_note ? (
+          <DetailFact
+            label={t("models.detail.german")}
+            value={entry.german_note}
+          />
+        ) : null}
+      </dl>
+      <div className="model-detail-section">
+        <span className="eyebrow">{t("models.detail.description")}</span>
+        <p>{entry.description}</p>
+      </div>
+    </aside>
+  );
+}
+
 export function ModelsPage() {
   const { t, lang } = useI18n();
   const { pathname } = useLocation();
@@ -191,6 +423,10 @@ export function ModelsPage() {
   const [supportGroup, setSupportGroup] = useState<"category" | "status" | "none">(
     "category",
   );
+  const [selectedStt, setSelectedStt] = useState<string | null>(null);
+  const [selectedLlm, setSelectedLlm] = useState<string | null>(null);
+  const [selectedVoiceKey, setSelectedVoiceKey] = useState<string | null>(null);
+  const [selectedSupportId, setSelectedSupportId] = useState<string | null>(null);
   const [expectedLanguage, setExpectedLanguage] = useState<string | null>(
     () => getExpectedLanguage(lang),
   );
@@ -680,6 +916,74 @@ export function ModelsPage() {
   const sttFiltered = Boolean(sttQuery.trim()) || sttFilter !== "all";
   const ttsFiltered = Boolean(ttsQuery.trim()) || ttsFilter !== "all";
 
+  const selectedSttModel =
+    selectedStt && visibleAsrModels.includes(selectedStt)
+      ? selectedStt
+      : (visibleAsrModels[0] ?? null);
+  const selectedLlmEntry =
+    [
+      ...(showInstalled ? visibleInstalled : []).map((model) => ({
+        model,
+        installed: true,
+      })),
+      ...(showSuggested ? visibleSuggestions : []).map((model) => ({
+        model,
+        installed: false,
+      })),
+    ].find((item) => item.model === selectedLlm) ??
+    [
+      ...(showInstalled ? visibleInstalled : []).map((model) => ({
+        model,
+        installed: true,
+      })),
+      ...(showSuggested ? visibleSuggestions : []).map((model) => ({
+        model,
+        installed: false,
+      })),
+    ][0] ??
+    null;
+  const selectedVoice =
+    visibleVoices.find(
+      (voice) => `${voice.name}|${voice.language ?? ""}` === selectedVoiceKey,
+    ) ??
+    visibleVoices[0] ??
+    null;
+  const orderedSupportEntries = supportGroups.flatMap((group) => group.entries);
+  const selectedSupportEntry =
+    orderedSupportEntries.find((entry) => entry.id === selectedSupportId) ??
+    orderedSupportEntries[0] ??
+    null;
+  const modelDetail: ModelDetailData | null =
+    activeTab === "stt" && selectedSttModel
+      ? {
+          kind: "stt",
+          model: selectedSttModel,
+          engine:
+            asrMeta.get(selectedSttModel)?.engine ??
+            (selectedSttModel === SHERPA_MODEL ? "sherpa-onnx" : "faster-whisper"),
+          meta: asrMeta.get(selectedSttModel),
+          active: models?.asr.model === selectedSttModel,
+        }
+      : activeTab === "llm" && selectedLlmEntry
+        ? {
+            kind: "llm",
+            model: selectedLlmEntry.model,
+            meta: llmMeta.get(selectedLlmEntry.model),
+            installed: selectedLlmEntry.installed,
+            active: models?.llm.model === selectedLlmEntry.model,
+          }
+        : activeTab === "tts" && selectedVoice
+          ? {
+              kind: "tts",
+              voice: selectedVoice,
+              engine: models?.tts.engine ?? "mock",
+              modelName: models?.tts.model ?? "mock-tts-1",
+              mock: models?.tts.mock ?? true,
+            }
+          : activeTab === "support" && selectedSupportEntry
+            ? { kind: "support", entry: selectedSupportEntry }
+            : null;
+
   return (
     <div className="page models-page">
       <nav
@@ -792,7 +1096,7 @@ export function ModelsPage() {
           ) : null}
 
           {activeTab === "stt" || activeTab === "llm" || activeTab === "tts" ? (
-          <div className="model-groups">
+          <div className={`model-groups${modelDetail ? " has-detail" : ""}`}>
             {activeTab === "stt" ? (
             <section className="panel model-panel">
               <header className="panel-head">
@@ -855,7 +1159,18 @@ export function ModelsPage() {
                         return (
                           <li
                             key={model}
-                            className={`model-row${active ? " is-active" : ""}`}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => setSelectedStt(model)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                setSelectedStt(model);
+                              }
+                            }}
+                            className={`model-row${active ? " is-active" : ""}${
+                              selectedSttModel === model ? " is-selected" : ""
+                            }`}
                           >
                             <div className="model-row-main">
                               <code>{model}</code>
@@ -884,7 +1199,10 @@ export function ModelsPage() {
                                 type="button"
                                 className="button ghost tiny"
                                 data-testid={`preview-asr-${model}`}
-                                onClick={() => setPreview({ kind: "asr", model, engine })}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setPreview({ kind: "asr", model, engine });
+                                }}
                               >
                                 <Icon name="play" />
                                 {t("models.preview")}
@@ -980,7 +1298,18 @@ export function ModelsPage() {
                             return (
                               <li
                                 key={model}
-                                className={`model-row${active ? " is-active" : ""}`}
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => setSelectedLlm(model)}
+                                onKeyDown={(event) => {
+                                  if (event.key === "Enter" || event.key === " ") {
+                                    event.preventDefault();
+                                    setSelectedLlm(model);
+                                  }
+                                }}
+                                className={`model-row${active ? " is-active" : ""}${
+                                  selectedLlmEntry?.model === model ? " is-selected" : ""
+                                }`}
                               >
                                 <div className="model-row-main">
                                   <code>{model}</code>
@@ -1019,7 +1348,10 @@ export function ModelsPage() {
                                     type="button"
                                     className="button ghost tiny"
                                     data-testid={`preview-llm-${model}`}
-                                    onClick={() => setPreview({ kind: "llm", model })}
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      setPreview({ kind: "llm", model });
+                                    }}
                                   >
                                     <Icon name="sparkles" />
                                     {t("models.preview")}
@@ -1051,7 +1383,21 @@ export function ModelsPage() {
                             const info = llmMeta.get(model);
                             const capabilities = info?.capabilities ?? [];
                             return (
-                              <li key={model} className="model-row">
+                              <li
+                                key={model}
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => setSelectedLlm(model)}
+                                onKeyDown={(event) => {
+                                  if (event.key === "Enter" || event.key === " ") {
+                                    event.preventDefault();
+                                    setSelectedLlm(model);
+                                  }
+                                }}
+                                className={`model-row${
+                                  selectedLlmEntry?.model === model ? " is-selected" : ""
+                                }`}
+                              >
                                 <div className="model-row-main">
                                   <code>{model}</code>
                                   {info ? (
@@ -1095,7 +1441,10 @@ export function ModelsPage() {
                                   <button
                                     type="button"
                                     className="button ghost tiny"
-                                    onClick={() => void startPull(model)}
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      void startPull(model);
+                                    }}
                                     disabled={pulling}
                                   >
                                     <Icon name="download" />
@@ -1202,8 +1551,27 @@ export function ModelsPage() {
                               </span>
                             </li>
                           ) : null}
-                          {group.voices.map((voice) => (
-                            <li key={voice.name} className="model-row">
+                          {group.voices.map((voice) => {
+                            const voiceKey = `${voice.name}|${voice.language ?? ""}`;
+                            return (
+                            <li
+                              key={voice.name}
+                              role="button"
+                              tabIndex={0}
+                              onClick={() => setSelectedVoiceKey(voiceKey)}
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter" || event.key === " ") {
+                                  event.preventDefault();
+                                  setSelectedVoiceKey(voiceKey);
+                                }
+                              }}
+                              className={`model-row${
+                                selectedVoice?.name === voice.name &&
+                                (selectedVoice?.language ?? "") === (voice.language ?? "")
+                                  ? " is-selected"
+                                  : ""
+                              }`}
+                            >
                               <div className="model-row-main">
                                 <code>{voice.name}</code>
                               </div>
@@ -1225,21 +1593,23 @@ export function ModelsPage() {
                                   type="button"
                                   className="button ghost tiny"
                                   data-testid={`preview-tts-${voice.name}`}
-                                  onClick={() =>
+                                  onClick={(event) => {
+                                    event.stopPropagation();
                                     setPreview({
                                       kind: "tts",
                                       model: voice.name,
                                       voice: voice.name,
                                       language: voice.language,
-                                    })
-                                  }
+                                    });
+                                  }}
                                 >
                                   <Icon name="volume" />
                                   {t("models.preview")}
                                 </button>
                               </span>
                             </li>
-                          ))}
+                            );
+                          })}
                         </Fragment>
                       ))}
                     </ul>
@@ -1266,10 +1636,12 @@ export function ModelsPage() {
               </div>
             </section>
             ) : null}
+            <ModelDetailPanel detail={modelDetail} />
           </div>
           ) : null}
 
           {activeTab === "support" && supportingCategories.length ? (
+            <div className={`model-groups model-supporting-layout${modelDetail ? " has-detail" : ""}`}>
             <section className="panel model-supporting">
               <header className="panel-head">
                 <div>
@@ -1349,7 +1721,21 @@ export function ModelsPage() {
                         ) : null}
                         <ul className="model-list">
                           {group.entries.map((entry) => (
-                            <li className="model-row" key={entry.id}>
+                            <li
+                              role="button"
+                              tabIndex={0}
+                              className={`model-row${
+                                selectedSupportEntry?.id === entry.id ? " is-selected" : ""
+                              }`}
+                              key={entry.id}
+                              onClick={() => setSelectedSupportId(entry.id)}
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter" || event.key === " ") {
+                                  event.preventDefault();
+                                  setSelectedSupportId(entry.id);
+                                }
+                              }}
+                            >
                               <div className="model-row-main">
                                 <code>{entry.name}</code>
                                 <span className="model-row-hint">
@@ -1381,7 +1767,10 @@ export function ModelsPage() {
                                   <button
                                     type="button"
                                     className="button ghost tiny"
-                                    onClick={() => void startPull(entry.tag!)}
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      void startPull(entry.tag!);
+                                    }}
                                     disabled={pulling}
                                   >
                                     <Icon name="download" />
@@ -1404,6 +1793,8 @@ export function ModelsPage() {
                 )}
               </div>
             </section>
+            <ModelDetailPanel detail={modelDetail} />
+            </div>
           ) : null}
 
           {models.notes.length ? (
