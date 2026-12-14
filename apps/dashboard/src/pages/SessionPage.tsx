@@ -85,6 +85,8 @@ export function SessionPage() {
   const livePeaksRef = useRef<AudioPeaks | null>(null);
   const stackedRef = useRef<HTMLDivElement>(null);
   const [stackedHeight, setStackedHeight] = useState<number | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const detailsCloseRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     return () => {
@@ -94,10 +96,21 @@ export function SessionPage() {
 
   useEffect(() => {
     setFocus(null);
-    livePeaksRef.current = null;
     setLivePeaks(null);
     setLivePeaksLoading(false);
+    livePeaksRef.current = null;
+    setDetailsOpen(false);
   }, [sessionId]);
+
+  useEffect(() => {
+    if (!detailsOpen) return;
+    detailsCloseRef.current?.focus({ preventScroll: true });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDetailsOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [detailsOpen]);
 
   const audioAvailable = state.audio?.available ?? false;
   const audioSize = state.audio?.size_bytes ?? 0;
@@ -791,20 +804,18 @@ export function SessionPage() {
             <Icon name="back" size={14} /> {t("session.allSessions")}
           </Link>
           <h1>{state.session?.title ?? t("sessions.title")}</h1>
-          <div className="session-meta">
-            <StatusBadge status={state.status} />
-            <ConnectionDot connection={state.connection} />
-            <EngineBadge label={t("common.stt")} engine={state.engines?.asr} />
-            <EngineBadge label={t("common.llm")} engine={state.engines?.llm} />
-            <EngineBadge label={t("common.tts")} engine={state.engines?.tts} />
-            <span className="muted small">
-              {t("session.clients", { count: state.clients })}
-            </span>
-            <span className="badge badge-muted">
-              {t("session.profile")}: {state.session?.settings.profile ?? "custom"}
-            </span>
-            <code>{sessionId}</code>
-          </div>
+          <button
+            type="button"
+            className={`session-details-button${detailsOpen ? " is-open" : ""}`}
+            aria-label={t("session.details.open")}
+            aria-expanded={detailsOpen}
+            aria-controls="session-details-sidebar"
+            title={t("session.details.open")}
+            data-testid="session-details-button"
+            onClick={() => setDetailsOpen((open) => !open)}
+          >
+            <Icon name="info" size={17} />
+          </button>
         </div>
         <div className="session-controls">
           <div className="session-controls-left">
@@ -1084,6 +1095,80 @@ export function SessionPage() {
           ) : null}
         </div>
       )}
+      {detailsOpen ? (
+        <>
+          <button
+            type="button"
+            className="session-details-backdrop"
+            aria-hidden="true"
+            tabIndex={-1}
+            onClick={() => setDetailsOpen(false)}
+          />
+          <aside
+            id="session-details-sidebar"
+            className="session-details-sidebar"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="session-details-title"
+            data-testid="session-details-sidebar"
+          >
+            <header className="session-details-head">
+              <div>
+                <span className="eyebrow">{t("session.details.eyebrow")}</span>
+                <h2 id="session-details-title">{t("session.details.title")}</h2>
+              </div>
+              <button
+                ref={detailsCloseRef}
+                type="button"
+                className="icon-button"
+                onClick={() => setDetailsOpen(false)}
+                aria-label={t("session.details.close")}
+                title={t("session.details.close")}
+              >
+                <Icon name="close" size={15} />
+              </button>
+            </header>
+            <div className="session-details-body">
+              <div className="session-details-row">
+                <span className="session-details-label">
+                  {t("session.details.status")}
+                </span>
+                <StatusBadge status={state.status} />
+              </div>
+              <div className="session-details-row">
+                <span className="session-details-label">
+                  {t("session.details.connection")}
+                </span>
+                <ConnectionDot connection={state.connection} />
+              </div>
+              <section className="session-details-section">
+                <span className="eyebrow">{t("session.details.engines")}</span>
+                <div className="session-details-badges">
+                  <EngineBadge label={t("common.stt")} engine={state.engines?.asr} />
+                  <EngineBadge label={t("common.llm")} engine={state.engines?.llm} />
+                  <EngineBadge label={t("common.tts")} engine={state.engines?.tts} />
+                </div>
+              </section>
+              <dl className="session-details-facts">
+                <div>
+                  <dt>{t("session.details.clients")}</dt>
+                  <dd>{t("session.clients", { count: state.clients })}</dd>
+                </div>
+                <div>
+                  <dt>{t("session.details.profile")}</dt>
+                  <dd>{state.session?.settings.profile ?? "custom"}</dd>
+                </div>
+                <div>
+                  <dt>{t("session.details.sessionId")}</dt>
+                  <dd>
+                    <code>{sessionId}</code>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </aside>
+        </>
+      ) : null}
     </div>
   );
 }

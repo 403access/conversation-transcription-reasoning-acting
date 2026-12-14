@@ -229,12 +229,12 @@ test("live layout style removes gaps and uses rectangular borders", async ({
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
 
-test("session meta aligns right on the session title row on desktop", async ({
+test("session details button opens sidebar with session info", async ({
   page,
   request,
 }) => {
   const created = await request.post(`${CORE}/api/sessions`, {
-    data: { title: "session header alignment" },
+    data: { title: "session details e2e" },
   });
   expect(created.status()).toBe(201);
   const session = await created.json();
@@ -245,50 +245,57 @@ test("session meta aligns right on the session title row on desktop", async ({
 
   const titleBox = await page.locator(".session-title").boundingBox();
   const headingBox = await page.locator(".session-title h1").boundingBox();
-  const metaBox = await page.locator(".session-meta").boundingBox();
+  const detailsButton = page.getByTestId("session-details-button");
+  const buttonBox = await detailsButton.boundingBox();
   const tabsBox = await page.locator(".session-tabs").boundingBox();
   const voiceBox = await page.getByTestId("voice-toggle").boundingBox();
-  const layoutBox = await page
-    .getByRole("button", { name: "Live layout" })
-    .boundingBox();
   const exportBox = await page.getByRole("link", { name: "Export" }).boundingBox();
   const controlsBox = await page.locator(".session-controls").boundingBox();
+
   expect(titleBox).not.toBeNull();
+  expect(headingBox).not.toBeNull();
+  expect(buttonBox).not.toBeNull();
   expect(tabsBox).not.toBeNull();
-  if (titleBox && tabsBox) {
-    expect(Math.abs(tabsBox.x - titleBox.x)).toBeLessThan(2);
-  }
   expect(voiceBox).not.toBeNull();
-  expect(layoutBox).not.toBeNull();
   expect(exportBox).not.toBeNull();
   expect(controlsBox).not.toBeNull();
-  if (tabsBox && voiceBox && layoutBox && exportBox && controlsBox) {
+  if (titleBox && headingBox && buttonBox) {
+    expect(
+      Math.abs(titleBox.x + titleBox.width - (buttonBox.x + buttonBox.width)),
+    ).toBeLessThan(2);
+    expect(buttonBox.x).toBeGreaterThan(headingBox.x + 200);
+  }
+  if (tabsBox && voiceBox && exportBox && controlsBox) {
+    expect(Math.abs(tabsBox.x - 270)).toBeLessThan(2);
     expect(voiceBox.x).toBeGreaterThan(tabsBox.x + tabsBox.width);
-    expect(Math.abs(voiceBox.y - tabsBox.y)).toBeLessThan(30);
-    expect(layoutBox).not.toBeNull();
     expect(
       Math.abs(exportBox.x + exportBox.width - (controlsBox.x + controlsBox.width)),
     ).toBeLessThan(2);
   }
-  expect(headingBox).not.toBeNull();
-  expect(headingBox).not.toBeNull();
-  expect(metaBox).not.toBeNull();
-  if (titleBox && headingBox && metaBox) {
-    expect(Math.abs(titleBox.x + titleBox.width - (metaBox.x + metaBox.width))).toBeLessThan(2);
-    expect(metaBox.x).toBeGreaterThan(headingBox.x + 200);
-    expect(metaBox.y).toBeLessThan(headingBox.y + headingBox.height);
-    expect(metaBox.y + metaBox.height).toBeGreaterThan(headingBox.y);
-  }
+
+  await detailsButton.click();
+  await expect(detailsButton).toHaveAttribute("aria-expanded", "true");
+  const sidebar = page.getByTestId("session-details-sidebar");
+  await expect(sidebar).toBeVisible();
+  await expect(sidebar).toContainText(session.id);
+  await expect(sidebar).toContainText("connected");
+  await expect(sidebar).toContainText("STT");
+  await expect(sidebar).toContainText("balanced");
+
+  await sidebar.getByRole("button", { name: "Close session details" }).click();
+  await expect(sidebar).toHaveCount(0);
+  await expect(detailsButton).toHaveAttribute("aria-expanded", "false");
+
+  await detailsButton.click();
+  await expect(sidebar).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sidebar).toHaveCount(0);
 
   await page.setViewportSize({ width: 900, height: 900 });
-  const headingSmall = await page.locator(".session-title h1").boundingBox();
-  const metaSmall = await page.locator(".session-meta").boundingBox();
-  expect(headingSmall).not.toBeNull();
-  expect(metaSmall).not.toBeNull();
-  if (headingSmall && metaSmall) {
-    expect(metaSmall.y).toBeGreaterThan(headingSmall.y);
-    expect(metaSmall.x).toBeLessThan(100);
-  }
+  await expect(detailsButton).toBeVisible();
+  await detailsButton.click();
+  await expect(sidebar).toBeVisible();
+  await page.keyboard.press("Escape");
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
