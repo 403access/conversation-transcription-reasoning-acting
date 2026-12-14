@@ -163,3 +163,66 @@ test("live area dropdown toggles visible panels and persists", async ({
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
+
+test("live layout style removes gaps and uses rectangular borders", async ({
+  page,
+  request,
+}) => {
+  const created = await request.post(`${CORE}/api/sessions`, {
+    data: { title: "live style e2e" },
+  });
+  expect(created.status()).toBe(201);
+  const session = await created.json();
+
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
+  await page.goto(`/sessions/${session.id}`);
+
+  const panel = page.locator(".range-panel");
+  await expect(panel).toBeVisible();
+  expect(await panel.evaluate((element) => getComputedStyle(element).borderRadius)).not.toBe("0px");
+
+  await page.getByRole("button", { name: "Layout style" }).click();
+  await page.getByRole("option", { name: /Rectangular joined/ }).click();
+
+  await expect(page.locator(".live-tabpanel")).toHaveClass(/live-style-flat/);
+  expect(
+    await page.locator(".live-tabpanel").evaluate((element) => getComputedStyle(element).rowGap),
+  ).toBe("0px");
+  expect(
+    await panel.evaluate((element) => getComputedStyle(element).borderRadius),
+  ).toBe("0px");
+  expect(
+    await page.locator(".meter-canvas-wrap").evaluate((element) => getComputedStyle(element).borderRadius),
+  ).toBe("0px");
+
+  const verticalPanels = page.locator(".live-tabpanel > .panel");
+  const meterBox = await verticalPanels.nth(0).boundingBox();
+  const rangeBox = await verticalPanels.nth(1).boundingBox();
+  expect(meterBox).not.toBeNull();
+  expect(rangeBox).not.toBeNull();
+  if (meterBox && rangeBox) {
+    expect(meterBox.y + meterBox.height - rangeBox.y).toBeCloseTo(1, 0);
+  }
+
+  await page.getByRole("button", { name: "Live layout" }).click();
+  await page
+    .getByRole("option", { name: /All areas horizontally stacked/ })
+    .click();
+  expect(
+    await page.getByTestId("live-layout-stacked").evaluate((element) => getComputedStyle(element).columnGap),
+  ).toBe("0px");
+
+  const stackedPanels = page.getByTestId("live-layout-stacked").locator(":scope > *");
+  const firstBox = await stackedPanels.nth(0).boundingBox();
+  const secondBox = await stackedPanels.nth(1).boundingBox();
+  expect(firstBox).not.toBeNull();
+  expect(secondBox).not.toBeNull();
+  if (firstBox && secondBox) {
+    expect(firstBox.x + firstBox.width - secondBox.x).toBeCloseTo(1, 0);
+  }
+
+  await page.reload();
+  await expect(page.locator(".live-tabpanel")).toHaveClass(/live-style-flat/);
+
+  await request.delete(`${CORE}/api/sessions/${session.id}`);
+});

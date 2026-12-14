@@ -287,8 +287,14 @@
   max-width: 100%;
 }
 
+.live-style-dropdown {
+  width: 190px;
+  max-width: 100%;
+}
+
 .session-actions .live-layout-dropdown .dropdown-trigger,
-.session-actions .live-areas-dropdown .dropdown-trigger {
+.session-actions .live-areas-dropdown .dropdown-trigger,
+.session-actions .live-style-dropdown .dropdown-trigger {
   height: 41px;
   padding: 8px 12px;
   border-radius: 10px;
@@ -358,6 +364,36 @@
   min-height: 0;
   max-height: none;
   overflow-y: auto;
+}
+
+/* Flat Live style: no gaps between areas and rectangular borders. */
+.live-tabpanel.live-style-flat {
+  gap: 0;
+}
+
+.live-style-flat .session-grid,
+.live-style-flat .session-col,
+.live-style-flat .live-layout-stacked {
+  gap: 0;
+}
+
+/* Collapse touching borders so adjacent areas share one 1px line. */
+.live-style-flat > * + *,
+.live-style-flat .session-col > * + * {
+  margin-top: -1px;
+}
+
+.live-style-flat .session-grid > * + *,
+.live-style-flat .live-layout-stacked > * + * {
+  margin-left: -1px;
+}
+
+.live-style-flat .panel,
+.live-style-flat .meter-canvas-wrap,
+.live-style-flat .conversation-canvas-wrap,
+.live-style-flat .time-range-track,
+.live-style-flat .transcript-waveform {
+  border-radius: 0;
 }
 
 /* Rows become a vertical timeline inside the tall, narrow meter column. */
@@ -512,7 +548,8 @@
   }
 
   .session-actions .live-layout-dropdown,
-  .session-actions .live-areas-dropdown {
+  .session-actions .live-areas-dropdown,
+  .session-actions .live-style-dropdown {
     flex: 1 1 100%;
     width: 100%;
   }

@@ -30,10 +30,13 @@ import {
   LIVE_AREA_IDS,
   getLiveAreas,
   getLiveLayout,
+  getLiveStyle,
   storeLiveAreas,
   storeLiveLayout,
+  storeLiveStyle,
   type LiveArea,
   type LiveLayout,
+  type LiveStyle,
 } from "../lib/preferences";
 import { useSession } from "../lib/useSession";
 import type { AudioPeaks } from "../lib/protocol";
@@ -67,6 +70,7 @@ export function SessionPage() {
   const [micError, setMicError] = useState<string | null>(null);
   const [tab, setTab] = useState<"live" | "recording" | "settings">("live");
   const [liveLayout, setLiveLayout] = useState<LiveLayout>(() => getLiveLayout());
+  const [liveStyle, setLiveStyle] = useState<LiveStyle>(() => getLiveStyle());
   const [visibleAreas, setVisibleAreas] = useState<LiveArea[]>(() => getLiveAreas());
   const [focus, setFocus] = useState<TimeRangeValue | null>(null);
   const [livePeaks, setLivePeaks] = useState<AudioPeaks | null>(null);
@@ -449,6 +453,20 @@ export function SessionPage() {
       icon: "range",
     },
   ];
+  const liveStyleOptions: DropdownOption[] = [
+    {
+      value: "default",
+      label: t("session.style.default"),
+      description: t("session.style.defaultDesc"),
+      icon: "layers",
+    },
+    {
+      value: "flat",
+      label: t("session.style.flat"),
+      description: t("session.style.flatDesc"),
+      icon: "range",
+    },
+  ];
   const rangePanel = (
     <section className="panel range-panel">
       <header className="panel-head">
@@ -677,6 +695,24 @@ export function SessionPage() {
                 />
               </div>
             ) : null}
+            {tab === "live" ? (
+              <div className="live-style-dropdown">
+                <Dropdown
+                  label={t("session.style.label")}
+                  menuTitle={t("session.style.menuTitle")}
+                  prefix={t("session.style.prefix")}
+                  value={liveStyle}
+                  options={liveStyleOptions}
+                  onChange={(value) => {
+                    const next: LiveStyle = value === "flat" ? "flat" : "default";
+                    setLiveStyle(next);
+                    storeLiveStyle(next);
+                  }}
+                  triggerIcon="layers"
+                  align="end"
+                />
+              </div>
+            ) : null}
             <a className="button ghost" href={api.exportUrl(sessionId)} download>
               <Icon name="download" />
               {t("common.export")}
@@ -743,7 +779,9 @@ export function SessionPage() {
 
       {tab === "live" ? (
         <div
-          className={`session-tabpanel live-tabpanel live-tab-layout-${liveLayout}`}
+          className={`session-tabpanel live-tabpanel live-tab-layout-${liveLayout}${
+            liveStyle === "flat" ? " live-style-flat" : ""
+          }`}
           id="session-panel-live"
           role="tabpanel"
           aria-labelledby="session-tab-live"

@@ -2,8 +2,10 @@ const EXPECTED_LANGUAGE_KEY = "ctra.expectedLanguage";
 const SIDEBAR_COLLAPSED_KEY = "ctra.sidebarCollapsed";
 const LIVE_LAYOUT_KEY = "ctra.liveLayout";
 const LIVE_AREAS_KEY = "ctra.liveAreas";
+const LIVE_STYLE_KEY = "ctra.liveStyle";
 
 export type LiveLayout = "default" | "stacked";
+export type LiveStyle = "default" | "flat";
 
 export const LIVE_AREA_IDS = [
   "meter",
@@ -97,5 +99,24 @@ export function storeLiveAreas(areas: LiveArea[]): void {
     window.localStorage.setItem(LIVE_AREAS_KEY, JSON.stringify(areas));
   } catch {
     // Preference persistence is best-effort; the selection still works for this visit.
+  }
+}
+
+/** Visual style of the Live tab areas: rounded cards or joined rectangles. */
+export function getLiveStyle(): LiveStyle {
+  try {
+    return window.localStorage.getItem(LIVE_STYLE_KEY) === "flat"
+      ? "flat"
+      : "default";
+  } catch {
+    return "default";
+  }
+}
+
+export function storeLiveStyle(style: LiveStyle): void {
+  try {
+    window.localStorage.setItem(LIVE_STYLE_KEY, style);
+  } catch {
+    // Preference persistence is best-effort; the style still switches for this visit.
   }
 }
