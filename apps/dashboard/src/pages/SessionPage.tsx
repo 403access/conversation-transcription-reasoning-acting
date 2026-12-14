@@ -30,9 +30,11 @@ import {
   LIVE_AREA_IDS,
   getLiveAreas,
   getLiveLayout,
+  getLiveMerged,
   getLiveStyle,
   storeLiveAreas,
   storeLiveLayout,
+  storeLiveMerged,
   storeLiveStyle,
   type LiveArea,
   type LiveLayout,
@@ -71,6 +73,7 @@ export function SessionPage() {
   const [tab, setTab] = useState<"live" | "recording" | "settings">("live");
   const [liveLayout, setLiveLayout] = useState<LiveLayout>(() => getLiveLayout());
   const [liveStyle, setLiveStyle] = useState<LiveStyle>(() => getLiveStyle());
+  const [liveMerged, setLiveMerged] = useState<boolean>(() => getLiveMerged());
   const [visibleAreas, setVisibleAreas] = useState<LiveArea[]>(() => getLiveAreas());
   const [focus, setFocus] = useState<TimeRangeValue | null>(null);
   const [livePeaks, setLivePeaks] = useState<AudioPeaks | null>(null);
@@ -291,6 +294,13 @@ export function SessionPage() {
   const levelBars = 32;
   const meterLevel = Math.min(1, state.level * (micActive ? 6 : 1));
   const stackedLayout = liveLayout === "stacked";
+  const meterBarHeights = Array.from({ length: levelBars }, (_, index) => {
+    const baseline = 0.18 + 0.22 * Math.abs(Math.sin(index * 1.7));
+    return Math.max(
+      0.08,
+      Math.min(1, baseline + meterLevel * (0.4 + (index % 5) / 8)),
+    );
+  });
   const areaSet = new Set<LiveArea>(visibleAreas);
   const showMeter = areaSet.has("meter");
   const showRange = areaSet.has("range");
@@ -399,24 +409,17 @@ export function SessionPage() {
             className={`level-meter ${micActive ? "level-meter-live" : ""}`}
             aria-hidden="true"
           >
-            {Array.from({ length: levelBars }).map((_, index) => {
-              const baseline = 0.18 + 0.22 * Math.abs(Math.sin(index * 1.7));
-              const height = Math.max(
-                0.08,
-                Math.min(1, baseline + meterLevel * (0.4 + (index % 5) / 8)),
-              );
-              return (
-                <span
-                  key={index}
-                  className="level-meter-bar"
-                  style={{
-                    transform: stackedLayout
-                      ? `scaleX(${height.toFixed(3)})`
-                      : `scaleY(${height.toFixed(3)})`,
-                  }}
-                />
-              );
-            })}
+            {meterBarHeights.map((height, index) => (
+              <span
+                key={index}
+                className="level-meter-bar"
+                style={{
+                  transform: stackedLayout
+                    ? `scaleX(${height.toFixed(3)})`
+                    : `scaleY(${height.toFixed(3)})`,
+                }}
+              />
+            ))}
           </div>
         </div>
         <div className="level-meter-axis" aria-hidden="true">
@@ -467,6 +470,25 @@ export function SessionPage() {
       icon: "range",
     },
   ];
+  const timeRangeControl = (
+    <TimeRange
+      total={timelineTotal}
+      value={activeRange}
+      onChange={setFocus}
+      orientation={stackedLayout ? "vertical" : "horizontal"}
+      labels={rangeLabels}
+      waveform={{
+        peaks: livePeaks?.peaks ?? [],
+        durationMs: livePeaks?.duration_ms ?? state.audio?.duration_ms ?? 0,
+        currentMs: wordPlayback.playheadMs ?? 0,
+        loading: livePeaksLoading,
+        label: t("range.waveform.label"),
+        loadingLabel: t("recording.waveform.loading"),
+        emptyLabel: t("range.waveform.empty"),
+        testId: "live-waveform",
+      }}
+    />
+  );
   const rangePanel = (
     <section className="panel range-panel">
       <header className="panel-head">
@@ -492,23 +514,7 @@ export function SessionPage() {
         </div>
       </header>
       <div className="panel-body range-body">
-        <TimeRange
-          total={timelineTotal}
-          value={activeRange}
-          onChange={setFocus}
-          orientation={stackedLayout ? "vertical" : "horizontal"}
-          labels={rangeLabels}
-          waveform={{
-            peaks: livePeaks?.peaks ?? [],
-            durationMs: livePeaks?.duration_ms ?? state.audio?.duration_ms ?? 0,
-            currentMs: wordPlayback.playheadMs ?? 0,
-            loading: livePeaksLoading,
-            label: t("range.waveform.label"),
-            loadingLabel: t("recording.waveform.loading"),
-            emptyLabel: t("range.waveform.empty"),
-            testId: "live-waveform",
-          }}
-        />
+        {timeRangeControl}
         <p className="range-hint">
           <Icon name="range" size={12} />
           {t("range.hint")}
@@ -555,6 +561,65 @@ export function SessionPage() {
     <ActionsPanel actions={state.actions} artifacts={state.artifacts} />
   );
   const processingPanel = <ProcessingLog activity={state.activity} />;
+  const showMergedTimeline =
+    liveMerged && (showMeter || showRange || showConversation);
+  const mergedTimelinePanel = (
+    <section className="panel merged-timeline-panel">
+      <div
+        className={`panel-body merged-timeline-body is-${
+          stackedLayout ? "vertical" : "horizontal"
+        }`}
+      >
+        {showMeter ? (
+          <div className="merged-meter" aria-hidden="true">
+            <div className="merged-meter-plot">
+              <div className="level-meter-grid" aria-hidden="true">
+                {[0, 25, 50, 75, 100].map((tick) => (
+                  <span
+                    key={tick}
+                    style={
+                      stackedLayout
+                        ? { left: `${tick}%` }
+                        : { bottom: `${tick}%` }
+                    }
+                  />
+                ))}
+              </div>
+              <div
+                className={`level-meter ${micActive ? "level-meter-live" : ""}`}
+              >
+                {meterBarHeights.map((height, index) => (
+                  <span
+                    key={index}
+                    className="level-meter-bar"
+                    style={{
+                      transform: stackedLayout
+                        ? `scaleX(${height.toFixed(3)})`
+                        : `scaleY(${height.toFixed(3)})`,
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : null}
+        {showConversation ? (
+          <div className="merged-conversation">
+            <ConversationCanvas
+              utterances={state.utterances}
+              total={timelineTotal}
+              active={micActive}
+              orientation={stackedLayout ? "vertical" : "horizontal"}
+              embedded
+              exactTotal
+              showTimeLabels={false}
+            />
+          </div>
+        ) : null}
+        {showRange ? <div className="merged-range">{timeRangeControl}</div> : null}
+      </div>
+    </section>
+  );
 
   return (
     <div className="page session-page">
@@ -717,6 +782,23 @@ export function SessionPage() {
                   />
                 </div>
               ) : null}
+              {tab === "live" ? (
+                <button
+                  type="button"
+                  className={`button ghost merge-toggle${liveMerged ? " is-on" : ""}`}
+                  aria-pressed={liveMerged}
+                  title={t("session.merge.hint")}
+                  data-testid="merge-timeline-toggle"
+                  onClick={() => {
+                    const next = !liveMerged;
+                    setLiveMerged(next);
+                    storeLiveMerged(next);
+                  }}
+                >
+                  <Icon name="flow" />
+                  {t("session.merge.label")}
+                </button>
+              ) : null}
               <a className="button ghost" href={api.exportUrl(sessionId)} download>
                 <Icon name="download" />
                 {t("common.export")}
@@ -797,9 +879,15 @@ export function SessionPage() {
               style={stackedHeight ? { height: `${stackedHeight}px` } : undefined}
               data-testid="live-layout-stacked"
             >
-              {showMeter ? meterPanel : null}
-              {showRange ? rangePanel : null}
-              {showConversation ? conversationPanel : null}
+              {liveMerged ? (
+                showMergedTimeline ? mergedTimelinePanel : null
+              ) : (
+                <>
+                  {showMeter ? meterPanel : null}
+                  {showRange ? rangePanel : null}
+                  {showConversation ? conversationPanel : null}
+                </>
+              )}
               {showTranscript ? transcriptPanel : null}
               {showReasoning ? reasoningPanel : null}
               {showActions ? actionsPanel : null}
@@ -807,9 +895,15 @@ export function SessionPage() {
             </div>
           ) : (
             <>
-              {showMeter ? meterPanel : null}
-              {showRange ? rangePanel : null}
-              {showConversation ? conversationPanel : null}
+              {liveMerged ? (
+                showMergedTimeline ? mergedTimelinePanel : null
+              ) : (
+                <>
+                  {showMeter ? meterPanel : null}
+                  {showRange ? rangePanel : null}
+                  {showConversation ? conversationPanel : null}
+                </>
+              )}
               {showGrid ? (
                 <div
                   className={`session-grid${

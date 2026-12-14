@@ -166,11 +166,17 @@ function ConversationCanvasBase({
   total,
   active = false,
   orientation = "horizontal",
+  embedded = false,
+  exactTotal = false,
+  showTimeLabels = true,
 }: {
   utterances: Utterance[];
   total?: number;
   active?: boolean;
   orientation?: "horizontal" | "vertical";
+  embedded?: boolean;
+  exactTotal?: boolean;
+  showTimeLabels?: boolean;
 }) {
   const vertical = orientation === "vertical";
   const { t } = useI18n();
@@ -238,7 +244,9 @@ function ConversationCanvasBase({
         (max, utterance) => Math.max(max, utterance.end_ms),
         0,
       );
-      const spanMs = Math.max(10_000, total ?? 0, maxEnd + 1500);
+      const spanMs = exactTotal
+        ? Math.max(1000, total ?? maxEnd + 1500)
+        : Math.max(10_000, total ?? 0, maxEnd + 1500);
       const yFor = (ms: number) =>
         top + (clamp(ms, 0, spanMs) / spanMs) * plotHeight;
 
@@ -280,8 +288,10 @@ function ConversationCanvasBase({
         ctx.lineTo(cssWidth - right, y);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = withAlpha(mutedColor, 0.86);
-        ctx.fillText(formatClock(tick), left - 7, y);
+        if (showTimeLabels) {
+          ctx.fillStyle = withAlpha(mutedColor, 0.86);
+          ctx.fillText(formatClock(tick), left - 7, y);
+        }
       }
 
       for (const lane of graph.lanes) {
@@ -450,7 +460,9 @@ function ConversationCanvasBase({
     const plotWidth = Math.max(1, cssWidth - gutter - right);
     const plotHeight = Math.max(1, cssHeight - top - bottom);
     const maxEnd = utterances.reduce((max, utterance) => Math.max(max, utterance.end_ms), 0);
-    const spanMs = Math.max(10_000, total ?? 0, maxEnd + 1500);
+    const spanMs = exactTotal
+      ? Math.max(1000, total ?? maxEnd + 1500)
+      : Math.max(10_000, total ?? 0, maxEnd + 1500);
     const xFor = (ms: number) => gutter + (clamp(ms, 0, spanMs) / spanMs) * plotWidth;
 
     const laneY = new Map<string, number>();
@@ -487,8 +499,10 @@ function ConversationCanvasBase({
       ctx.lineTo(x, cssHeight - bottom);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = withAlpha(mutedColor, 0.86);
-      ctx.fillText(formatClock(tick), x, cssHeight - bottom / 2 + 2);
+      if (showTimeLabels) {
+        ctx.fillStyle = withAlpha(mutedColor, 0.86);
+        ctx.fillText(formatClock(tick), x, cssHeight - bottom / 2 + 2);
+      }
     }
 
     // Speaker lanes and their labels.
@@ -644,7 +658,19 @@ function ConversationCanvasBase({
         ctx.stroke();
       }
     }
-  }, [graph, utterances, total, active, width, height, canvasHeight, hover, vertical]);
+  }, [
+    graph,
+    utterances,
+    total,
+    active,
+    width,
+    height,
+    canvasHeight,
+    hover,
+    vertical,
+    exactTotal,
+    showTimeLabels,
+  ]);
 
   const hoveredUtterance = hover
     ? utterances.find((utterance) => utterance.id === hover.id) ?? null
@@ -694,6 +720,57 @@ function ConversationCanvasBase({
       } as CSSProperties)
     : undefined;
 
+  const canvasWrap = (
+    <div className="conversation-embedded">
+    <div
+      className="conversation-canvas-wrap"
+      ref={wrapRef}
+      style={vertical ? undefined : { height }}
+      data-testid="conversation-map"
+      data-orientation={orientation}
+    >
+      <canvas
+        ref={canvasRef}
+        className="conversation-canvas"
+        role="img"
+        aria-label={t("conversation.canvasLabel", {
+          count: utterances.length,
+          speakers: graph.lanes.length,
+          duration: formatClock(total ?? 0),
+        })}
+        onPointerMove={onPointerMove}
+        onPointerLeave={clearHover}
+      />
+      {utterances.length === 0 ? (
+        <div className="conversation-empty">
+          <Icon name="wave" size={16} />
+          <span>{t("conversation.empty")}</span>
+        </div>
+      ) : null}
+      {hover && hoveredUtterance ? (
+        <div
+          className={`conversation-tooltip${hover.below ? " is-below" : ""}`}
+          style={tooltipStyle}
+          role="tooltip"
+        >
+          <span className="conversation-tooltip-head">
+            <i style={{ background: hoveredLane?.color ?? "#5cf2b6" }} />
+            {hoveredLane?.inferred
+              ? t("conversation.speaker", { name: hoveredLane.label })
+              : hoveredLane?.label}
+            <em>
+              {formatClock(hoveredUtterance.start_ms)}–{formatClock(hoveredUtterance.end_ms)}
+            </em>
+          </span>
+          <p>{hoveredUtterance.text}</p>
+        </div>
+      ) : null}
+    </div>
+    </div>
+  );
+
+  if (embedded) return canvasWrap;
+
   return (
     <section className="panel conversation-panel">
       <header className="panel-head">
@@ -724,50 +801,7 @@ function ConversationCanvasBase({
         </div>
       </header>
       <div className="panel-body conversation-body">
-        <div
-          className="conversation-canvas-wrap"
-          ref={wrapRef}
-          style={vertical ? undefined : { height }}
-          data-testid="conversation-map"
-          data-orientation={orientation}
-        >
-          <canvas
-            ref={canvasRef}
-            className="conversation-canvas"
-            role="img"
-            aria-label={t("conversation.canvasLabel", {
-              count: utterances.length,
-              speakers: graph.lanes.length,
-              duration: formatClock(total ?? 0),
-            })}
-            onPointerMove={onPointerMove}
-            onPointerLeave={clearHover}
-          />
-          {utterances.length === 0 ? (
-            <div className="conversation-empty">
-              <Icon name="wave" size={16} />
-              <span>{t("conversation.empty")}</span>
-            </div>
-          ) : null}
-          {hover && hoveredUtterance ? (
-            <div
-              className={`conversation-tooltip${hover.below ? " is-below" : ""}`}
-              style={tooltipStyle}
-              role="tooltip"
-            >
-              <span className="conversation-tooltip-head">
-                <i style={{ background: hoveredLane?.color ?? "#5cf2b6" }} />
-                {hoveredLane?.inferred
-                  ? t("conversation.speaker", { name: hoveredLane.label })
-                  : hoveredLane?.label}
-                <em>
-                  {formatClock(hoveredUtterance.start_ms)}–{formatClock(hoveredUtterance.end_ms)}
-                </em>
-              </span>
-              <p>{hoveredUtterance.text}</p>
-            </div>
-          ) : null}
-        </div>
+        {canvasWrap}
         <p className="conversation-hint">
           <Icon name="flow" size={12} />
           <span>{t("conversation.hint")}</span>

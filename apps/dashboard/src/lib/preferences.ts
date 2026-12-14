@@ -3,6 +3,7 @@ const SIDEBAR_COLLAPSED_KEY = "ctra.sidebarCollapsed";
 const LIVE_LAYOUT_KEY = "ctra.liveLayout";
 const LIVE_AREAS_KEY = "ctra.liveAreas";
 const LIVE_STYLE_KEY = "ctra.liveStyle";
+const LIVE_MERGED_KEY = "ctra.liveMerged";
 
 export type LiveLayout = "default" | "stacked";
 export type LiveStyle = "default" | "flat";
@@ -118,5 +119,22 @@ export function storeLiveStyle(style: LiveStyle): void {
     window.localStorage.setItem(LIVE_STYLE_KEY, style);
   } catch {
     // Preference persistence is best-effort; the style still switches for this visit.
+  }
+}
+
+/** Whether the meter, time range and conversation map share one merged panel. */
+export function getLiveMerged(): boolean {
+  try {
+    return window.localStorage.getItem(LIVE_MERGED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function storeLiveMerged(merged: boolean): void {
+  try {
+    window.localStorage.setItem(LIVE_MERGED_KEY, merged ? "true" : "false");
+  } catch {
+    // Preference persistence is best-effort; the toggle still works for this visit.
   }
 }

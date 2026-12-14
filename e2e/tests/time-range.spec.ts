@@ -289,3 +289,72 @@ test("session meta aligns right on the session title row on desktop", async ({
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
+
+test("merge timeline toggle combines meter, time range and conversation map", async ({
+  page,
+  request,
+}) => {
+  const created = await request.post(`${CORE}/api/sessions`, {
+    data: { title: "merged timeline e2e" },
+  });
+  expect(created.status()).toBe(201);
+  const session = await created.json();
+
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
+  await page.goto(`/sessions/${session.id}`);
+
+  await expect(page.locator(".range-panel .panel-head p")).toBeHidden();
+  await expect(page.getByTestId("merge-timeline-toggle")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+
+  await page.getByTestId("merge-timeline-toggle").click();
+  await expect(page.getByTestId("merge-timeline-toggle")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const merged = page.locator(".merged-timeline-panel");
+  await expect(merged).toBeVisible();
+  await expect(merged.locator(".merged-meter")).toBeVisible();
+  await expect(merged.getByTestId("live-waveform")).toBeVisible();
+  await expect(merged.getByTestId("conversation-map")).toBeVisible();
+  await expect(merged.getByTestId("conversation-map")).toHaveAttribute(
+    "data-orientation",
+    "horizontal",
+  );
+  await expect(page.locator(".meter-panel")).toHaveCount(0);
+  await expect(page.locator(".range-panel")).toHaveCount(0);
+  await expect(page.locator(".conversation-panel")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Live layout" }).click();
+  await page
+    .getByRole("option", { name: /All areas horizontally stacked/ })
+    .click();
+  await expect(merged.getByTestId("conversation-map")).toHaveAttribute(
+    "data-orientation",
+    "vertical",
+  );
+  await expect(merged.getByTestId("live-waveform")).toHaveAttribute(
+    "data-orientation",
+    "vertical",
+  );
+  await expect(
+    page.getByTestId("live-layout-stacked").locator(":scope > *"),
+  ).toHaveCount(5);
+  const mergedBox = await merged.boundingBox();
+  const transcriptBox = await page.locator(".transcript-panel").boundingBox();
+  expect(mergedBox).not.toBeNull();
+  expect(transcriptBox).not.toBeNull();
+  if (mergedBox && transcriptBox) {
+    expect(mergedBox.width).toBeGreaterThan(transcriptBox.width * 1.5);
+  }
+
+  await page.getByTestId("merge-timeline-toggle").click();
+  await expect(page.locator(".merged-timeline-panel")).toHaveCount(0);
+  await expect(page.locator(".meter-panel")).toBeVisible();
+  await expect(page.locator(".range-panel")).toBeVisible();
+  await expect(page.locator(".conversation-panel")).toBeVisible();
+
+  await request.delete(`${CORE}/api/sessions/${session.id}`);
+});
