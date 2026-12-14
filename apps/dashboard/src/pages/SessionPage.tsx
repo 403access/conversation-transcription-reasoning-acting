@@ -12,6 +12,7 @@ import { ConnectionDot, EngineBadge, StatusBadge } from "../components/Badges";
 import { ConversationCanvas } from "../components/ConversationCanvas";
 import { Dropdown, type DropdownOption } from "../components/Dropdown";
 import { Icon } from "../components/Icon";
+import { LiveAreaPreview } from "../components/LiveAreaPreview";
 import {
   MultiDropdown,
   type MultiDropdownOption,
@@ -302,42 +303,49 @@ export function SessionPage() {
       label: t("session.meter.title"),
       description: t("session.areas.meterDesc"),
       icon: "mic",
+      preview: <LiveAreaPreview kind="meter" />,
     },
     {
       value: "range",
       label: t("range.title"),
       description: t("session.areas.rangeDesc"),
       icon: "range",
+      preview: <LiveAreaPreview kind="range" />,
     },
     {
       value: "conversation",
       label: t("conversation.title"),
       description: t("session.areas.conversationDesc"),
       icon: "flow",
+      preview: <LiveAreaPreview kind="conversation" />,
     },
     {
       value: "transcript",
       label: t("transcript.title"),
       description: t("session.areas.transcriptDesc"),
       icon: "note",
+      preview: <LiveAreaPreview kind="transcript" />,
     },
     {
       value: "reasoning",
       label: t("reasoning.title"),
       description: t("session.areas.reasoningDesc"),
       icon: "sparkles",
+      preview: <LiveAreaPreview kind="reasoning" />,
     },
     {
       value: "actions",
       label: t("actions.title"),
       description: t("session.areas.actionsDesc"),
       icon: "task",
+      preview: <LiveAreaPreview kind="actions" />,
     },
     {
       value: "processing",
       label: t("processing.title"),
       description: t("session.areas.processingDesc"),
       icon: "gauge",
+      preview: <LiveAreaPreview kind="processing" />,
     },
   ];
   const areaSummary =

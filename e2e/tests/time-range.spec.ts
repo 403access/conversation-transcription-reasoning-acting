@@ -110,7 +110,29 @@ test("live area dropdown toggles visible panels and persists", async ({
   await page.goto(`/sessions/${session.id}`);
 
   await page.getByRole("button", { name: "Visible areas" }).click();
+  const areaMenu = page.locator(".multi-dropdown-menu");
+  await expect(areaMenu).toHaveClass(/is-mega/);
+  await expect(areaMenu.locator(".multi-option-preview")).toHaveCount(7);
+  await expect(areaMenu.locator(".area-preview")).toHaveCount(7);
+  const wideColumns = await areaMenu
+    .locator(".dropdown-options")
+    .evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
+  expect(wideColumns).toBeGreaterThan(1);
   await expect(page.getByRole("option")).toHaveCount(7);
+  await page.keyboard.press("Escape");
+
+  await page.setViewportSize({ width: 700, height: 800 });
+  await page.getByRole("button", { name: "Visible areas" }).click();
+  const narrowMenu = page.locator(".multi-dropdown-menu");
+  await expect(narrowMenu).not.toHaveClass(/is-mega/);
+  const narrowColumns = await narrowMenu
+    .locator(".dropdown-options")
+    .evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
+  expect(narrowColumns).toBe(1);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  await page.getByRole("button", { name: "Visible areas" }).click();
   await page
     .getByRole("option", { name: /Conversation map/ })
     .click();

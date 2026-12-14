@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "./Icon";
@@ -15,6 +16,7 @@ export type MultiDropdownOption = {
   label: string;
   description?: string;
   icon?: IconName;
+  preview?: ReactNode;
   disabled?: boolean;
 };
 
@@ -27,6 +29,19 @@ type MenuPosition = {
 const VIEWPORT_PADDING = 10;
 const MENU_GAP = 8;
 const MIN_MENU_WIDTH = 280;
+const OPTION_COLUMN_WIDTH = 264;
+const COLUMN_GAP = 8;
+const MENU_PADDING = 12;
+
+function megaColumns(optionCount: number, viewportWidth: number): number {
+  if (optionCount <= 1) return 1;
+  const available = viewportWidth - VIEWPORT_PADDING * 2;
+  const threeWidth = OPTION_COLUMN_WIDTH * 3 + COLUMN_GAP * 2 + MENU_PADDING;
+  const twoWidth = OPTION_COLUMN_WIDTH * 2 + COLUMN_GAP + MENU_PADDING;
+  if (viewportWidth >= 1120 && available >= threeWidth) return 3;
+  if (viewportWidth >= 760 && available >= twoWidth) return 2;
+  return 1;
+}
 
 /**
  * Checkbox-style dropdown that keeps its menu open while several options are
@@ -66,6 +81,7 @@ export function MultiDropdown({
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [columns, setColumns] = useState(1);
   const [position, setPosition] = useState<MenuPosition | null>(null);
 
   const isDisabled = useCallback(
@@ -88,15 +104,25 @@ export function MultiDropdown({
     if (restoreFocus) triggerRef.current?.focus();
   }, []);
 
+  const menuWidthFor = useCallback(
+    (triggerWidth: number, cols: number) => {
+      const preferred =
+        cols > 1
+          ? cols * OPTION_COLUMN_WIDTH + (cols - 1) * COLUMN_GAP + MENU_PADDING
+          : Math.max(triggerWidth, MIN_MENU_WIDTH);
+      return Math.min(preferred, window.innerWidth - VIEWPORT_PADDING * 2);
+    },
+    [],
+  );
+
   const positionMenu = useCallback(() => {
     const trigger = triggerRef.current;
     const menu = menuRef.current;
     if (!trigger || !menu) return;
     const rect = trigger.getBoundingClientRect();
-    const width = Math.min(
-      Math.max(rect.width, MIN_MENU_WIDTH),
-      window.innerWidth - VIEWPORT_PADDING * 2,
-    );
+    const cols = megaColumns(options.length, window.innerWidth);
+    setColumns(cols);
+    const width = menuWidthFor(rect.width, cols);
     const menuRect = menu.getBoundingClientRect();
     const spaceBelow =
       window.innerHeight - rect.bottom - MENU_GAP - VIEWPORT_PADDING;
@@ -114,15 +140,14 @@ export function MultiDropdown({
       top: Math.max(VIEWPORT_PADDING, top),
       width,
     });
-  }, [align]);
+  }, [align, menuWidthFor, options.length]);
 
   const setInitialAnchor = useCallback(() => {
     const rect = triggerRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const width = Math.min(
-      Math.max(rect.width, MIN_MENU_WIDTH),
-      window.innerWidth - VIEWPORT_PADDING * 2,
-    );
+    const cols = megaColumns(options.length, window.innerWidth);
+    setColumns(cols);
+    const width = menuWidthFor(rect.width, cols);
     const preferredLeft = align === "end" ? rect.right - width : rect.left;
     setPosition({
       left: Math.min(
@@ -132,7 +157,7 @@ export function MultiDropdown({
       top: rect.bottom + MENU_GAP,
       width,
     });
-  }, [align]);
+  }, [align, menuWidthFor, options.length]);
 
   const focusEnabled = useCallback(
     (fromIndex: number, direction: 1 | -1 | "first" | "last") => {
@@ -185,7 +210,7 @@ export function MultiDropdown({
   useLayoutEffect(() => {
     if (!open) return;
     positionMenu();
-  }, [open, positionMenu]);
+  }, [open, positionMenu, columns]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -299,7 +324,9 @@ export function MultiDropdown({
             <div
               ref={menuRef}
               id={menuId}
-              className="dropdown-menu multi-dropdown-menu"
+              className={`dropdown-menu multi-dropdown-menu${
+                columns > 1 ? " is-mega" : ""
+              }`}
               style={{
                 left: position?.left ?? 0,
                 top: position?.top ?? 0,
@@ -315,7 +342,9 @@ export function MultiDropdown({
                 role="listbox"
                 aria-label={label}
                 aria-multiselectable="true"
-                style={{ gridTemplateColumns: "minmax(0, 1fr)" }}
+                style={{
+                  gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                }}
               >
                 {options.map((option, index) => {
                   const selected = values.includes(option.value);
@@ -331,27 +360,32 @@ export function MultiDropdown({
                       aria-selected={selected}
                       disabled={disabled}
                       tabIndex={-1}
-                      className={`dropdown-option${
+                      className={`dropdown-option multi-dropdown-option${
                         index === activeIndex ? " is-active" : ""
                       }${selected ? " is-selected" : ""}`}
                       onPointerMove={() => setActiveIndex(index)}
                       onClick={() => toggleOption(option)}
                     >
-                      {option.icon ? (
-                        <span className="dropdown-option-icon">
-                          <Icon name={option.icon} size={14} />
-                        </span>
+                      {option.preview ? (
+                        <span className="multi-option-preview">{option.preview}</span>
                       ) : null}
-                      <span className="dropdown-option-body">
-                        <span className="dropdown-option-label">{option.label}</span>
-                        {option.description ? (
-                          <span className="dropdown-option-description">
-                            {option.description}
+                      <span className="multi-option-content">
+                        {option.icon ? (
+                          <span className="dropdown-option-icon">
+                            <Icon name={option.icon} size={14} />
                           </span>
                         ) : null}
-                      </span>
-                      <span className="dropdown-check" aria-hidden="true">
-                        {selected ? <Icon name="check" size={12} /> : null}
+                        <span className="dropdown-option-body">
+                          <span className="dropdown-option-label">{option.label}</span>
+                          {option.description ? (
+                            <span className="dropdown-option-description">
+                              {option.description}
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="dropdown-check" aria-hidden="true">
+                          {selected ? <Icon name="check" size={12} /> : null}
+                        </span>
                       </span>
                     </button>
                   );
