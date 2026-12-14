@@ -22,7 +22,11 @@ createRoot(document.getElementById("root")!).render(
           <Route element={<App />}>
             <Route index element={<SessionsPage />} />
             <Route path="profiles" element={<ProfilesPage />} />
-            <Route path="models" element={<ModelsPage />} />
+            <Route path="models" element={<Navigate to="/models/overview" replace />} />
+            <Route path="models/overview" element={<ModelsPage />} />
+            <Route path="models/stt" element={<ModelsPage />} />
+            <Route path="models/reasoning" element={<ModelsPage />} />
+            <Route path="models/tts" element={<ModelsPage />} />
             <Route path="accuracy" element={<Navigate to="/accuracy/asr/overview" replace />} />
             <Route
               path="accuracy/asr"

@@ -9,8 +9,11 @@ test("models page reports a failed Ollama pull", async ({ page }) => {
     });
   });
 
-  await page.goto("/models");
-  await expect(page.getByRole("heading", { level: 1, name: "Models" })).toBeVisible();
+  await page.goto("/models/reasoning");
+  await expect(page.getByRole("tab", { name: "Reasoning" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
 
   await page.getByLabel("Pull model").fill("qwen2.5:7b");
   await page.getByRole("button", { name: "Pull model" }).click();
@@ -20,7 +23,8 @@ test("models page reports a failed Ollama pull", async ({ page }) => {
 });
 
 test("models page opens a recording preview for an STT size", async ({ page }) => {
-  await page.goto("/models");
+  await page.goto("/models/stt");
+  await expect(page).toHaveURL(/\/models\/stt$/);
   await page.getByTestId("preview-asr-base").click();
 
   const dialog = page.getByRole("dialog");
@@ -35,7 +39,7 @@ test("models page opens a recording preview for an STT size", async ({ page }) =
 });
 
 test("models page records and transcribes a sample", async ({ page }) => {
-  await page.goto("/models");
+  await page.goto("/models/stt");
   await page.getByTestId("preview-asr-base").click();
 
   const dialog = page.getByRole("dialog");
@@ -80,7 +84,7 @@ test("models page previews an installed LLM with streaming chat", async ({ page 
     });
   });
 
-  await page.goto("/models");
+  await page.goto("/models/reasoning");
   await page.getByTestId("preview-llm-llama3.2:3b").click();
 
   const dialog = page.getByRole("dialog");
@@ -95,10 +99,13 @@ test("models page previews an installed LLM with streaming chat", async ({ page 
 });
 
 test("models page shows rich reasoning and supporting model metadata", async ({ page }) => {
-  await page.goto("/models");
+  await page.goto("/models/reasoning");
+  await expect(page).toHaveURL(/\/models\/reasoning$/);
   await expect(page.getByText("qwen3.5:4b", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("granite4.2:3b", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("granite4.2:3b").first()).toBeVisible();
+  await page.getByRole("tab", { name: "Overview" }).click();
+  await expect(page).toHaveURL(/\/models\/overview$/);
   await expect(
     page.getByRole("heading", { name: "Embeddings, speech support & voice candidates" }),
   ).toBeVisible();
@@ -106,8 +113,32 @@ test("models page shows rich reasoning and supporting model metadata", async ({ 
   await expect(page.getByText("Silero VAD")).toBeVisible();
 });
 
-test("models page speaks a sample with a TTS voice", async ({ page }) => {
+test("models page tab routes switch between model sections", async ({ page }) => {
   await page.goto("/models");
+  await expect(page).toHaveURL(/\/models\/overview$/);
+  await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByRole("heading", { level: 1, name: "Models" })).toBeVisible();
+  await expect(page.locator(".model-stats")).toBeVisible();
+  await page.getByRole("tab", { name: /Speech-to-text/ }).click();
+  await expect(page).toHaveURL(/\/models\/stt$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Models" })).toHaveCount(0);
+  await expect(page.locator(".model-stats")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Reasoning" }).click();
+  await expect(page).toHaveURL(/\/models\/reasoning$/);
+  await expect(page.getByRole("heading", { name: "Reasoning", exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: /Voice output/ }).click();
+  await expect(page).toHaveURL(/\/models\/tts$/);
+  await expect(page.getByRole("heading", { name: "Voice output" })).toBeVisible();
+  await page.getByRole("tab", { name: "Overview" }).click();
+  await expect(page).toHaveURL(/\/models\/overview$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Models" })).toBeVisible();
+});
+
+test("models page speaks a sample with a TTS voice", async ({ page }) => {
+  await page.goto("/models/tts");
   await page.getByTestId("preview-tts-mock").click();
 
   const dialog = page.getByRole("dialog");

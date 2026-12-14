@@ -657,3 +657,15 @@
     max-height: 380px;
   }
 }
+
+.model-tabs {
+  align-self: flex-start;
+}
+
+.model-groups {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.model-panel {
+  width: 100%;
+}

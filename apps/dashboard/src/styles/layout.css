@@ -207,6 +207,12 @@
   margin: 0 auto;
 }
 
+.route-outlet-wide {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+
 /* ---------------------------------------------------------------- page head */
 
 .page {

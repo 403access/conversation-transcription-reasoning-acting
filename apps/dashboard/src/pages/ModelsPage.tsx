@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { EngineBadge } from "../components/Badges";
 import { Dropdown, type DropdownOption } from "../components/Dropdown";
 import { Icon } from "../components/Icon";
@@ -152,6 +153,14 @@ function ModelToolbar({
 
 export function ModelsPage() {
   const { t, lang } = useI18n();
+  const { pathname } = useLocation();
+  const activeTab: "overview" | "stt" | "llm" | "tts" = pathname.endsWith("/reasoning")
+    ? "llm"
+    : pathname.endsWith("/tts")
+      ? "tts"
+      : pathname.endsWith("/stt")
+        ? "stt"
+        : "overview";
   const [models, setModels] = useState<ModelsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -542,24 +551,70 @@ export function ModelsPage() {
 
   return (
     <div className="page models-page">
-      <header className="page-head">
-        <div>
-          <span className="eyebrow">{t("models.eyebrow")}</span>
-          <h1>{t("models.title")}</h1>
-          <p className="lede">{t("models.lede")}</p>
-        </div>
-        <div className="page-actions">
-          <button
-            type="button"
-            className="button ghost"
-            onClick={() => void load()}
-            disabled={loading}
-          >
-            <Icon name="sparkles" />
-            {t("models.refresh")}
-          </button>
-        </div>
-      </header>
+      <nav
+        className="accuracy-tabs model-tabs"
+        role="tablist"
+        aria-label={t("models.tabs.label")}
+      >
+        <Link
+          role="tab"
+          to="/models/overview"
+          aria-selected={activeTab === "overview"}
+          className={`accuracy-tab${activeTab === "overview" ? " is-active" : ""}`}
+        >
+          {t("models.tabs.overview")}
+        </Link>
+        <Link
+          role="tab"
+          to="/models/stt"
+          aria-selected={activeTab === "stt"}
+          className={`accuracy-tab${activeTab === "stt" ? " is-active" : ""}`}
+        >
+          {t("models.tabs.stt")}
+          <span className="accuracy-tab-count">{models ? asrChoices.length : 0}</span>
+        </Link>
+        <Link
+          role="tab"
+          to="/models/reasoning"
+          aria-selected={activeTab === "llm"}
+          className={`accuracy-tab${activeTab === "llm" ? " is-active" : ""}`}
+        >
+          {t("models.tabs.reasoning")}
+          <span className="accuracy-tab-count">
+            {models ? llmCatalog.length || installed.length + suggestions.length : 0}
+          </span>
+        </Link>
+        <Link
+          role="tab"
+          to="/models/tts"
+          aria-selected={activeTab === "tts"}
+          className={`accuracy-tab${activeTab === "tts" ? " is-active" : ""}`}
+        >
+          {t("models.tabs.tts")}
+          <span className="accuracy-tab-count">{models ? voices.length : 0}</span>
+        </Link>
+      </nav>
+
+      {activeTab === "overview" ? (
+        <header className="page-head">
+          <div>
+            <span className="eyebrow">{t("models.eyebrow")}</span>
+            <h1>{t("models.title")}</h1>
+            <p className="lede">{t("models.lede")}</p>
+          </div>
+          <div className="page-actions">
+            <button
+              type="button"
+              className="button ghost"
+              onClick={() => void load()}
+              disabled={loading}
+            >
+              <Icon name="sparkles" />
+              {t("models.refresh")}
+            </button>
+          </div>
+        </header>
+      ) : null}
 
       {error ? (
         <div className="banner banner-error">
@@ -579,22 +634,26 @@ export function ModelsPage() {
         )
       ) : (
         <>
-          <div className="model-stats">
-            <div className="model-stat">
-              <strong>{models.asr_models.length}</strong>
-              <span>{t("models.stat.stt")}</span>
+          {activeTab === "overview" ? (
+            <div className="model-stats">
+              <div className="model-stat">
+                <strong>{models.asr_models.length}</strong>
+                <span>{t("models.stat.stt")}</span>
+              </div>
+              <div className="model-stat">
+                <strong>{installed.length}</strong>
+                <span>{t("models.stat.llm")}</span>
+              </div>
+              <div className="model-stat">
+                <strong>{voices.length}</strong>
+                <span>{t("models.stat.voices")}</span>
+              </div>
             </div>
-            <div className="model-stat">
-              <strong>{installed.length}</strong>
-              <span>{t("models.stat.llm")}</span>
-            </div>
-            <div className="model-stat">
-              <strong>{voices.length}</strong>
-              <span>{t("models.stat.voices")}</span>
-            </div>
-          </div>
+          ) : null}
 
+          {activeTab !== "overview" ? (
           <div className="model-groups">
+            {activeTab === "stt" ? (
             <section className="panel model-panel">
               <header className="panel-head">
                 <div>
@@ -715,7 +774,9 @@ export function ModelsPage() {
                 </div>
               </div>
             </section>
+            ) : null}
 
+            {activeTab === "llm" ? (
             <section className="panel model-panel">
               <header className="panel-head">
                 <div>
@@ -944,7 +1005,9 @@ export function ModelsPage() {
                 </form>
               </div>
             </section>
+            ) : null}
 
+            {activeTab === "tts" ? (
             <section className="panel model-panel">
               <header className="panel-head">
                 <div>
@@ -1062,9 +1125,11 @@ export function ModelsPage() {
                 </div>
               </div>
             </section>
+            ) : null}
           </div>
+          ) : null}
 
-          {supportingCategories.length ? (
+          {activeTab === "overview" && supportingCategories.length ? (
             <section className="panel model-supporting">
               <header className="panel-head">
                 <div>
