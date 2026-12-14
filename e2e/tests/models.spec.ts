@@ -104,8 +104,8 @@ test("models page shows rich reasoning and supporting model metadata", async ({ 
   await expect(page.getByText("qwen3.5:4b", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("granite4.2:3b", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("granite4.2:3b").first()).toBeVisible();
-  await page.getByRole("tab", { name: "Overview" }).click();
-  await expect(page).toHaveURL(/\/models\/overview$/);
+  await page.getByRole("tab", { name: /Embeddings & support/ }).click();
+  await expect(page).toHaveURL(/\/models\/support$/);
   await expect(
     page.getByRole("heading", { name: "Embeddings, speech support & voice candidates" }),
   ).toBeVisible();
@@ -132,6 +132,11 @@ test("models page tab routes switch between model sections", async ({ page }) =>
   await page.getByRole("tab", { name: /Voice output/ }).click();
   await expect(page).toHaveURL(/\/models\/tts$/);
   await expect(page.getByRole("heading", { name: "Voice output" })).toBeVisible();
+  await page.getByRole("tab", { name: /Embeddings & support/ }).click();
+  await expect(page).toHaveURL(/\/models\/support$/);
+  await expect(
+    page.getByRole("heading", { name: "Embeddings, speech support & voice candidates" }),
+  ).toBeVisible();
   await page.getByRole("tab", { name: "Overview" }).click();
   await expect(page).toHaveURL(/\/models\/overview$/);
   await expect(page.getByRole("heading", { level: 1, name: "Models" })).toBeVisible();

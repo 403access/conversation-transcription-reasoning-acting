@@ -27,6 +27,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="models/stt" element={<ModelsPage />} />
             <Route path="models/reasoning" element={<ModelsPage />} />
             <Route path="models/tts" element={<ModelsPage />} />
+            <Route path="models/support" element={<ModelsPage />} />
             <Route path="accuracy" element={<Navigate to="/accuracy/asr/overview" replace />} />
             <Route
               path="accuracy/asr"

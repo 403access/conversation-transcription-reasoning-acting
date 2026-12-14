@@ -154,13 +154,16 @@ function ModelToolbar({
 export function ModelsPage() {
   const { t, lang } = useI18n();
   const { pathname } = useLocation();
-  const activeTab: "overview" | "stt" | "llm" | "tts" = pathname.endsWith("/reasoning")
-    ? "llm"
-    : pathname.endsWith("/tts")
-      ? "tts"
-      : pathname.endsWith("/stt")
-        ? "stt"
-        : "overview";
+  const activeTab: "overview" | "stt" | "llm" | "tts" | "support" =
+    pathname.endsWith("/reasoning")
+      ? "llm"
+      : pathname.endsWith("/tts")
+        ? "tts"
+        : pathname.endsWith("/stt")
+          ? "stt"
+          : pathname.endsWith("/support")
+            ? "support"
+            : "overview";
   const [models, setModels] = useState<ModelsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -592,6 +595,15 @@ export function ModelsPage() {
         >
           {t("models.tabs.tts")}
           <span className="accuracy-tab-count">{models ? voices.length : 0}</span>
+        </Link>
+        <Link
+          role="tab"
+          to="/models/support"
+          aria-selected={activeTab === "support"}
+          className={`accuracy-tab${activeTab === "support" ? " is-active" : ""}`}
+        >
+          {t("models.tabs.support")}
+          <span className="accuracy-tab-count">{models ? supporting.length : 0}</span>
         </Link>
       </nav>
 
@@ -1129,7 +1141,7 @@ export function ModelsPage() {
           </div>
           ) : null}
 
-          {activeTab === "overview" && supportingCategories.length ? (
+          {activeTab === "support" && supportingCategories.length ? (
             <section className="panel model-supporting">
               <header className="panel-head">
                 <div>
