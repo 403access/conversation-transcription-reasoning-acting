@@ -551,6 +551,9 @@ test("processing log items open their details sidebar", async ({
   await expect(sidebar).toContainText("Audio start");
   await expect(sidebar).toContainText("Words");
   await expect(sidebar).toContainText("Event ID");
+  const detailTable = sidebar.locator("table.processing-detail-table");
+  await expect(detailTable).toBeVisible();
+  await expect(detailTable.locator('th[scope="row"]').first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sidebar).toHaveCount(0);
 

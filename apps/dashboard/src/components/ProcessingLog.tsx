@@ -353,188 +353,190 @@ function ProcessingLogBase({
                 </section>
               ) : null}
 
-              <dl className="session-details-facts">
-                <div>
-                  <dt>{t("processing.details.kind")}</dt>
-                  <dd>{t(KIND_KEYS[selected.kind])}</dd>
-                </div>
-                <div>
-                  <dt>{t("processing.details.time")}</dt>
-                  <dd>{formatTimestamp(selected.at, lang)}</dd>
-                </div>
+              <table className="processing-detail-table">
+                <tbody>
+                <tr>
+                  <th scope="row">{t("processing.details.kind")}</th>
+                  <td>{t(KIND_KEYS[selected.kind])}</td>
+                </tr>
+                <tr>
+                  <th scope="row">{t("processing.details.time")}</th>
+                  <td>{formatTimestamp(selected.at, lang)}</td>
+                </tr>
                 {utterance ? (
                   <>
-                    <div>
-                      <dt>{t("processing.details.start")}</dt>
-                      <dd>{formatClock(utterance.start_ms)}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("processing.details.end")}</dt>
-                      <dd>{formatClock(utterance.end_ms)}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("processing.details.audioDuration")}</dt>
-                      <dd>
+                    <tr>
+                      <th scope="row">{t("processing.details.start")}</th>
+                      <td>{formatClock(utterance.start_ms)}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">{t("processing.details.end")}</th>
+                      <td>{formatClock(utterance.end_ms)}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">{t("processing.details.audioDuration")}</th>
+                      <td>
                         {((utterance.end_ms - utterance.start_ms) / 1000).toFixed(1)} s
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{t("processing.details.words")}</dt>
-                      <dd>
+                      </td>
+                    </tr>
+                    <tr>
+                      <th scope="row">{t("processing.details.words")}</th>
+                      <td>
                         {utterance.text.split(/\s+/).filter(Boolean).length}
-                      </dd>
-                    </div>
+                      </td>
+                    </tr>
                     {utterance.language ? (
-                      <div>
-                        <dt>{t("processing.details.language")}</dt>
-                        <dd>{utterance.language}</dd>
-                      </div>
+                      <tr>
+                        <th scope="row">{t("processing.details.language")}</th>
+                        <td>{utterance.language}</td>
+                      </tr>
                     ) : null}
                     {utterance.speaker ? (
-                      <div>
-                        <dt>{t("processing.details.speaker")}</dt>
-                        <dd>{utterance.speaker}</dd>
-                      </div>
+                      <tr>
+                        <th scope="row">{t("processing.details.speaker")}</th>
+                        <td>{utterance.speaker}</td>
+                      </tr>
                     ) : null}
                   </>
                 ) : null}
                 {reasoningEntry ? (
                   <>
-                    <div>
-                      <dt>{t("processing.details.engine")}</dt>
-                      <dd>{reasoningEntry.engine}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("processing.details.model")}</dt>
-                      <dd>{reasoningEntry.model}</dd>
-                    </div>
+                    <tr>
+                      <th scope="row">{t("processing.details.engine")}</th>
+                      <td>{reasoningEntry.engine}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">{t("processing.details.model")}</th>
+                      <td>{reasoningEntry.model}</td>
+                    </tr>
                     {reasoningEntry.trigger ? (
-                      <div>
-                        <dt>{t("processing.details.trigger")}</dt>
-                        <dd>{reasoningEntry.trigger}</dd>
-                      </div>
+                      <tr>
+                        <th scope="row">{t("processing.details.trigger")}</th>
+                        <td>{reasoningEntry.trigger}</td>
+                      </tr>
                     ) : null}
-                    <div>
-                      <dt>{t("processing.details.pendingActions")}</dt>
-                      <dd>{reasoningEntry.pendingActions}</dd>
-                    </div>
+                    <tr>
+                      <th scope="row">{t("processing.details.pendingActions")}</th>
+                      <td>{reasoningEntry.pendingActions}</td>
+                    </tr>
                   </>
                 ) : null}
                 {action ? (
                   <>
-                    <div>
-                      <dt>{t("processing.details.actionType")}</dt>
-                      <dd>{action.type}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("processing.details.actionStatus")}</dt>
-                      <dd>{action.status}</dd>
-                    </div>
+                    <tr>
+                      <th scope="row">{t("processing.details.actionType")}</th>
+                      <td>{action.type}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">{t("processing.details.actionStatus")}</th>
+                      <td>{action.status}</td>
+                    </tr>
                     {action.reasoning_id ? (
-                      <div>
-                        <dt>{t("processing.details.linkedReasoning")}</dt>
-                        <dd>
+                      <tr>
+                        <th scope="row">{t("processing.details.linkedReasoning")}</th>
+                        <td>
                           <code>{action.reasoning_id}</code>
-                        </dd>
-                      </div>
+                        </td>
+                      </tr>
                     ) : null}
                   </>
                 ) : null}
                 {selected.kind === "tts" ? (
                   <>
                     {selected.engine ? (
-                      <div>
-                        <dt>{t("processing.details.engine")}</dt>
-                        <dd>{selected.engine}</dd>
-                      </div>
+                      <tr>
+                        <th scope="row">{t("processing.details.engine")}</th>
+                        <td>{selected.engine}</td>
+                      </tr>
                     ) : null}
                     {selected.model ? (
-                      <div>
-                        <dt>{t("processing.details.model")}</dt>
-                        <dd>{selected.model}</dd>
-                      </div>
+                      <tr>
+                        <th scope="row">{t("processing.details.model")}</th>
+                        <td>{selected.model}</td>
+                      </tr>
                     ) : null}
                     {selected.voice ? (
-                      <div>
-                        <dt>{t("processing.details.voice")}</dt>
-                        <dd>{selected.voice}</dd>
-                      </div>
+                      <tr>
+                        <th scope="row">{t("processing.details.voice")}</th>
+                        <td>{selected.voice}</td>
+                      </tr>
                     ) : null}
                     {selected.language ? (
-                      <div>
-                        <dt>{t("processing.details.language")}</dt>
-                        <dd>{selected.language}</dd>
-                      </div>
+                      <tr>
+                        <th scope="row">{t("processing.details.language")}</th>
+                        <td>{selected.language}</td>
+                      </tr>
                     ) : null}
                     {selected.trigger ? (
-                      <div>
-                        <dt>{t("processing.details.trigger")}</dt>
-                        <dd>{selected.trigger}</dd>
-                      </div>
+                      <tr>
+                        <th scope="row">{t("processing.details.trigger")}</th>
+                        <td>{selected.trigger}</td>
+                      </tr>
                     ) : null}
                     {selected.source ? (
-                      <div>
-                        <dt>{t("processing.details.source")}</dt>
-                        <dd>{selected.source}</dd>
-                      </div>
+                      <tr>
+                        <th scope="row">{t("processing.details.source")}</th>
+                        <td>{selected.source}</td>
+                      </tr>
                     ) : null}
                     {selected.durationMs != null ? (
-                      <div>
-                        <dt>{t("processing.details.audioDuration")}</dt>
-                        <dd>{formatDuration(selected.durationMs)}</dd>
-                      </div>
+                      <tr>
+                        <th scope="row">{t("processing.details.audioDuration")}</th>
+                        <td>{formatDuration(selected.durationMs)}</td>
+                      </tr>
                     ) : null}
                     {selected.chars != null ? (
-                      <div>
-                        <dt>{t("processing.details.chars")}</dt>
-                        <dd>{selected.chars}</dd>
-                      </div>
+                      <tr>
+                        <th scope="row">{t("processing.details.chars")}</th>
+                        <td>{selected.chars}</td>
+                      </tr>
                     ) : null}
                     {selected.words != null ? (
-                      <div>
-                        <dt>{t("processing.details.words")}</dt>
-                        <dd>{selected.words}</dd>
-                      </div>
+                      <tr>
+                        <th scope="row">{t("processing.details.words")}</th>
+                        <td>{selected.words}</td>
+                      </tr>
                     ) : null}
                     {selected.realtimeFactor != null ? (
-                      <div>
-                        <dt>{t("processing.details.realtimeFactor")}</dt>
-                        <dd>{selected.realtimeFactor}×</dd>
-                      </div>
+                      <tr>
+                        <th scope="row">{t("processing.details.realtimeFactor")}</th>
+                        <td>{selected.realtimeFactor}×</td>
+                      </tr>
                     ) : null}
                   </>
                 ) : null}
                 {selected.latencyMs != null ? (
-                  <div>
-                    <dt>{t("processing.details.duration")}</dt>
-                    <dd>{formatDuration(selected.latencyMs)}</dd>
-                  </div>
+                  <tr>
+                    <th scope="row">{t("processing.details.duration")}</th>
+                    <td>{formatDuration(selected.latencyMs)}</td>
+                  </tr>
                 ) : null}
                 {selected.promptTokens != null ? (
-                  <div>
-                    <dt>{t("processing.details.promptTokens")}</dt>
-                    <dd>{selected.promptTokens}</dd>
-                  </div>
+                  <tr>
+                    <th scope="row">{t("processing.details.promptTokens")}</th>
+                    <td>{selected.promptTokens}</td>
+                  </tr>
                 ) : null}
                 {selected.completionTokens != null ? (
-                  <div>
-                    <dt>{t("processing.details.completionTokens")}</dt>
-                    <dd>{selected.completionTokens}</dd>
-                  </div>
+                  <tr>
+                    <th scope="row">{t("processing.details.completionTokens")}</th>
+                    <td>{selected.completionTokens}</td>
+                  </tr>
                 ) : null}
                 {selected.totalTokens != null ? (
-                  <div>
-                    <dt>{t("processing.details.totalTokens")}</dt>
-                    <dd>{selected.totalTokens}</dd>
-                  </div>
+                  <tr>
+                    <th scope="row">{t("processing.details.totalTokens")}</th>
+                    <td>{selected.totalTokens}</td>
+                  </tr>
                 ) : null}
-                <div>
-                  <dt>{t("processing.details.id")}</dt>
-                  <dd>
+                <tr>
+                  <th scope="row">{t("processing.details.id")}</th>
+                  <td>
                     <code>{selected.id}</code>
-                  </dd>
-                </div>
-              </dl>
+                  </td>
+                </tr>
+              </tbody>
+              </table>
             </div>
           </aside>
         </>
