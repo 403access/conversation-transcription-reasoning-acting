@@ -114,6 +114,28 @@ test("models page shows rich reasoning and supporting model metadata", async ({ 
   await expect(page.getByText("Silero VAD")).toBeVisible();
 });
 
+test("models support tab filters, searches and groups models", async ({ page }) => {
+  await page.goto("/models/support");
+  await expect(page).toHaveURL(/\/models\/support$/);
+  const search = page.getByLabel("Search supporting models");
+  await search.fill("Qwen3-Embedding-0.6B");
+  await expect(page.locator(".model-row", { hasText: "Qwen3-Embedding-0.6B" })).toHaveCount(1);
+  await expect(page.getByText("Silero VAD")).toHaveCount(0);
+  await search.fill("");
+  await page.getByRole("button", { name: "Filter models" }).click();
+  await page.getByRole("option", { name: /Installable via Ollama/ }).click();
+  await expect(page.getByText("Qwen3-Embedding-0.6B")).toBeVisible();
+  await expect(page.getByText("Silero VAD")).toHaveCount(0);
+  await page.getByRole("button", { name: "Filter models" }).click();
+  await page.getByRole("option", { name: /All/ }).click();
+  await page.getByRole("button", { name: "Group by" }).click();
+  await page.getByRole("option", { name: "Status" }).click();
+  await expect(
+    page.locator(".model-supporting-group .model-subhead", { hasText: "Candidate" }),
+  ).toBeVisible();
+  await expect(page.getByText("Silero VAD")).toBeVisible();
+});
+
 test("models page tab routes switch between model sections", async ({ page }) => {
   await page.goto("/models");
   await expect(page).toHaveURL(/\/models\/overview$/);

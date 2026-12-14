@@ -181,6 +181,16 @@ export function ModelsPage() {
   const [ttsSort, setTtsSort] = useState<SortMode>("name");
   const [ttsFilter, setTtsFilter] = useState("all");
   const [ttsGroup, setTtsGroup] = useState<GroupMode>("language");
+  const [supportQuery, setSupportQuery] = useState("");
+  const [supportSort, setSupportSort] = useState<
+    "category" | "name" | "name-desc" | "recommended"
+  >("category");
+  const [supportFilter, setSupportFilter] = useState<
+    "all" | "recommended" | "german" | "pullable" | "installed"
+  >("all");
+  const [supportGroup, setSupportGroup] = useState<"category" | "status" | "none">(
+    "category",
+  );
   const [expectedLanguage, setExpectedLanguage] = useState<string | null>(
     () => getExpectedLanguage(lang),
   );
@@ -273,6 +283,124 @@ export function ModelsPage() {
     "tts",
     "stt",
   ].filter((category) => supportingByCategory.has(category));
+  const supportStatusOf = (entry: SupportingModel): "installed" | "pullable" | "candidate" =>
+    entry.installed ? "installed" : entry.installable ? "pullable" : "candidate";
+  const supportFilterOptions: DropdownOption[] = [
+    {
+      value: "all",
+      label: t("models.filter.all"),
+      icon: "layers",
+      count: supporting.length,
+    },
+    {
+      value: "recommended",
+      label: t("models.filter.recommended"),
+      icon: "sparkles",
+      count: supporting.filter((entry) => entry.recommended).length,
+    },
+    {
+      value: "german",
+      label: t("models.filter.german"),
+      icon: "globe",
+      count: supporting.filter((entry) => entry.german).length,
+    },
+    {
+      value: "pullable",
+      label: t("models.supporting.filter.pullable"),
+      icon: "download",
+      count: supporting.filter((entry) => entry.installable).length,
+    },
+    {
+      value: "installed",
+      label: t("models.filter.installed"),
+      icon: "check",
+      count: supporting.filter((entry) => entry.installed).length,
+    },
+  ];
+  const supportSortOptions: DropdownOption[] = [
+    {
+      value: "category",
+      label: t("models.supporting.sort.category"),
+      icon: "layers",
+    },
+    { value: "name", label: t("models.sort.name"), icon: "sortAsc" },
+    { value: "name-desc", label: t("models.sort.nameDesc"), icon: "sortDesc" },
+    {
+      value: "recommended",
+      label: t("models.sort.recommended"),
+      icon: "sparkles",
+    },
+  ];
+  const supportGroupOptions: DropdownOption[] = [
+    {
+      value: "category",
+      label: t("models.supporting.group.category"),
+      icon: "layers",
+    },
+    { value: "status", label: t("models.supporting.group.status"), icon: "chip" },
+    { value: "none", label: t("models.group.none"), icon: "note" },
+  ];
+  const visibleSupporting = supporting.filter((entry) => {
+    if (!matchesQuery(
+      supportQuery,
+      entry.name,
+      entry.provider,
+      entry.license,
+      entry.description,
+      entry.german_note,
+      entry.category_title,
+      entry.size,
+      entry.context,
+    )) {
+      return false;
+    }
+    if (supportFilter === "recommended" && !entry.recommended) return false;
+    if (supportFilter === "german" && !entry.german) return false;
+    if (supportFilter === "pullable" && !entry.installable) return false;
+    if (supportFilter === "installed" && !entry.installed) return false;
+    return true;
+  });
+  const sortedSupporting = [...visibleSupporting].sort((a, b) => {
+    if (supportSort === "recommended") {
+      const delta = Number(b.recommended) - Number(a.recommended);
+      if (delta !== 0) return delta;
+    }
+    if (supportSort === "category") {
+      const delta =
+        supportingCategories.indexOf(a.category) - supportingCategories.indexOf(b.category);
+      if (delta !== 0) return delta;
+    }
+    const cmp = a.name.localeCompare(b.name, undefined, {
+      numeric: true,
+      sensitivity: "base",
+    });
+    return supportSort === "name-desc" ? -cmp : cmp;
+  });
+  const supportGroups =
+    supportGroup === "none"
+      ? [{ key: "all", label: "", entries: sortedSupporting }]
+      : supportGroup === "status"
+        ? (["installed", "pullable", "candidate"] as const)
+            .map((status) => ({
+              key: status,
+              label: t(`models.supporting.status.${status}` as "models.supporting.status.installed"),
+              entries: sortedSupporting.filter(
+                (entry) => supportStatusOf(entry) === status,
+              ),
+            }))
+            .filter((group) => group.entries.length > 0)
+        : supportingCategories
+            .map((category) => ({
+              key: category,
+              label: t(
+                `models.supporting.category.${category}` as "models.supporting.category.embedding",
+              ),
+              entries: sortedSupporting.filter((entry) => entry.category === category),
+            }))
+            .filter((group) => group.entries.length > 0);
+  const supportFiltered =
+    Boolean(supportQuery.trim()) || supportFilter !== "all" || supportGroup !== "category";
+
   const activeAsr = models?.asr.model;
   const previewAsrModel =
     activeAsr && asrChoices.includes(activeAsr)
@@ -1149,68 +1277,131 @@ export function ModelsPage() {
                   <p>{t("models.supporting.subtitle")}</p>
                 </div>
                 <span className="badge badge-muted">
-                  {supporting.length} {t("models.supporting.models")}
+                  {supportFiltered
+                    ? `${visibleSupporting.length} / ${supporting.length}`
+                    : supporting.length}{" "}
+                  {t("models.supporting.models")}
                 </span>
               </header>
-              <div className="panel-body model-supporting-grid">
-                {supportingCategories.map((category) => {
-                  const entries = supportingByCategory.get(category) ?? [];
-                  return (
-                    <div className="model-supporting-group" key={category}>
-                      <div className="model-subhead">
-                        <span className="subhead">
-                          {t(`models.supporting.category.${category}` as "models.supporting.category.embedding")}
-                        </span>
-                        <span className="model-count">{entries.length}</span>
-                      </div>
-                      <ul className="model-list">
-                        {entries.map((entry) => (
-                          <li className="model-row" key={entry.id}>
-                            <div className="model-row-main">
-                              <code>{entry.name}</code>
-                              <span className="model-row-hint">
-                                {entry.provider} · {entry.license}
-                                {entry.size ? ` · ${entry.size}` : ""}
-                                {entry.context ? ` · ${entry.context}` : ""}
+              <div className="panel-body model-supporting-body">
+                <div className="model-toolbar">
+                  <input
+                    type="search"
+                    value={supportQuery}
+                    onChange={(event) => setSupportQuery(event.target.value)}
+                    placeholder={t("models.supporting.searchPlaceholder")}
+                    aria-label={t("models.supporting.search")}
+                    spellCheck={false}
+                  />
+                  <Dropdown
+                    label={t("models.sort")}
+                    menuTitle={t("models.sort.by")}
+                    value={supportSort}
+                    options={supportSortOptions}
+                    onChange={(value) =>
+                      setSupportSort(
+                        value as "category" | "name" | "name-desc" | "recommended",
+                      )
+                    }
+                    triggerIcon="sort"
+                  />
+                  <Dropdown
+                    label={t("models.filter")}
+                    menuTitle={t("models.filter.by")}
+                    value={supportFilter}
+                    options={supportFilterOptions}
+                    onChange={(value) =>
+                      setSupportFilter(
+                        value as "all" | "recommended" | "german" | "pullable" | "installed",
+                      )
+                    }
+                    triggerIcon="filter"
+                    align="end"
+                    searchable
+                  />
+                  <div className="model-toolbar-group">
+                    <Dropdown
+                      label={t("models.groupBy")}
+                      menuTitle={t("models.groupBy")}
+                      prefix={t("models.groupBy")}
+                      value={supportGroup}
+                      options={supportGroupOptions}
+                      onChange={(value) =>
+                        setSupportGroup(value as "category" | "status" | "none")
+                      }
+                      triggerIcon="layers"
+                    />
+                  </div>
+                </div>
+                <div className="model-subhead">
+                  <span className="subhead">{t("models.supporting.models")}</span>
+                  <span className="model-count">{visibleSupporting.length}</span>
+                </div>
+                {visibleSupporting.length ? (
+                  <div className="model-supporting-grid">
+                    {supportGroups.map((group) => (
+                      <div className="model-supporting-group" key={group.key}>
+                        {supportGroup !== "none" ? (
+                          <div className="model-subhead">
+                            <span className="subhead">{group.label}</span>
+                            <span className="model-count">{group.entries.length}</span>
+                          </div>
+                        ) : null}
+                        <ul className="model-list">
+                          {group.entries.map((entry) => (
+                            <li className="model-row" key={entry.id}>
+                              <div className="model-row-main">
+                                <code>{entry.name}</code>
+                                <span className="model-row-hint">
+                                  {entry.provider} · {entry.license}
+                                  {entry.size ? ` · ${entry.size}` : ""}
+                                  {entry.context ? ` · ${entry.context}` : ""}
+                                </span>
+                                <span className="model-row-desc">{entry.description}</span>
+                                {entry.german_note ? (
+                                  <span className="model-row-hint">{entry.german_note}</span>
+                                ) : null}
+                              </div>
+                              <span className="model-tags">
+                                {entry.recommended ? (
+                                  <span className="badge badge-accent">
+                                    {t("models.recommended")}
+                                  </span>
+                                ) : null}
+                                {entry.german ? (
+                                  <span className="badge badge-muted">
+                                    {t("models.german")}
+                                  </span>
+                                ) : null}
+                                {entry.installed ? (
+                                  <span className="badge badge-live">
+                                    {t("models.installed")}
+                                  </span>
+                                ) : entry.installable && entry.tag ? (
+                                  <button
+                                    type="button"
+                                    className="button ghost tiny"
+                                    onClick={() => void startPull(entry.tag!)}
+                                    disabled={pulling}
+                                  >
+                                    <Icon name="download" />
+                                    {t("models.install")}
+                                  </button>
+                                ) : (
+                                  <span className="badge badge-muted">
+                                    {t("models.supporting.candidate")}
+                                  </span>
+                                )}
                               </span>
-                              <span className="model-row-desc">{entry.description}</span>
-                              {entry.german_note ? (
-                                <span className="model-row-hint">{entry.german_note}</span>
-                              ) : null}
-                            </div>
-                            <span className="model-tags">
-                              {entry.recommended ? (
-                                <span className="badge badge-accent">
-                                  {t("models.recommended")}
-                                </span>
-                              ) : null}
-                              {entry.german ? (
-                                <span className="badge badge-muted">{t("models.german")}</span>
-                              ) : null}
-                              {entry.installed ? (
-                                <span className="badge badge-live">{t("models.installed")}</span>
-                              ) : entry.installable && entry.tag ? (
-                                <button
-                                  type="button"
-                                  className="button ghost tiny"
-                                  onClick={() => void startPull(entry.tag!)}
-                                  disabled={pulling}
-                                >
-                                  <Icon name="download" />
-                                  {t("models.install")}
-                                </button>
-                              ) : (
-                                <span className="badge badge-muted">
-                                  {t("models.supporting.candidate")}
-                                </span>
-                              )}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  );
-                })}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="model-empty">{t("models.noMatches")}</p>
+                )}
               </div>
             </section>
           ) : null}

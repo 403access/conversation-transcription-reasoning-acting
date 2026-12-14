@@ -219,6 +219,12 @@
   flex: none;
 }
 
+.model-supporting-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .model-supporting-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
