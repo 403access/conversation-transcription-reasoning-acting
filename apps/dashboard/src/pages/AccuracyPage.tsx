@@ -700,6 +700,7 @@ export function AccuracyPage() {
   const [tab, setTab] = useState<AccuracyTab>("content");
   const abortRef = useRef<AbortController | null>(null);
   const logSeq = useRef(0);
+  const lastAutoKey = useRef("");
 
   const appendLog = useCallback((payload: EvalLogPayload) => {
     logSeq.current += 1;
@@ -977,6 +978,20 @@ export function AccuracyPage() {
     [currentPage, sorted],
   );
   const pages = useMemo(() => pageItems(currentPage, pageCount), [currentPage, pageCount]);
+
+  useEffect(() => {
+    if (tab !== "content") {
+      lastAutoKey.current = "";
+      return;
+    }
+    if (!paged.length) return;
+    const key = paged.map((fixture) => fixture.id).join("|");
+    if (lastAutoKey.current === key) return;
+    lastAutoKey.current = key;
+    if (!selectedId || !paged.some((fixture) => fixture.id === selectedId)) {
+      setSelectedId(paged[0].id);
+    }
+  }, [paged, selectedId, tab]);
 
   // A new query starts at the first page; data changes clamp a stale page.
   useEffect(() => {
@@ -1353,9 +1368,7 @@ export function AccuracyPage() {
                       fixture={fixturesById.get(fixture.id) ?? fixture}
                       rows={rowsByFixture.get(fixture.id) ?? []}
                       selected={selectedId === fixture.id}
-                      onSelect={() =>
-                        setSelectedId((current) => (current === fixture.id ? null : fixture.id))
-                      }
+                      onSelect={() => setSelectedId(fixture.id)}
                     />
                   ))}
                 </div>
