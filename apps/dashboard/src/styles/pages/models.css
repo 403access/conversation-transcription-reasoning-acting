@@ -64,15 +64,17 @@
 }
 
 .model-toolbar {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
+  width: 100%;
 }
 
 .model-toolbar input {
-  grid-column: 1 / -1;
-  width: 100%;
-  min-width: 0;
+  flex: 1 1 200px;
+  width: auto;
+  min-width: 140px;
   padding: 7px 9px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -86,8 +88,36 @@
   outline: none;
 }
 
+.model-toolbar > .dropdown-trigger {
+  flex: 0 0 auto;
+  width: auto;
+}
+
 .model-toolbar-group {
-  grid-column: 1 / -1;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.model-toolbar-group .dropdown-trigger {
+  width: auto;
+}
+
+@media (max-width: 640px) {
+  .model-toolbar input {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .model-toolbar > .dropdown-trigger,
+  .model-toolbar-group {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+
+  .model-toolbar-group .dropdown-trigger {
+    width: 100%;
+  }
 }
 
 .model-preference {
