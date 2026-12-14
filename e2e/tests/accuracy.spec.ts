@@ -246,6 +246,39 @@ test("accuracy page streams the run log while evaluating", async ({ page }) => {
   await expect(log).toContainText("Evaluation finished");
 });
 
+test("accuracy page filters and groups the ASR catalog", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
+  await page.goto("/accuracy");
+  await page.getByRole("tab", { name: /Content/ }).click();
+  await expect(page.locator("#accuracy-filter-source")).toBeVisible();
+  await page.locator("#accuracy-filter-group").selectOption("profile");
+  await expect(page.locator(".accuracy-group-head").first()).toContainText("clean");
+  await page.getByLabel("Search clips").fill("Kansas City Confidential");
+  await expect(page.locator(".accuracy-card")).toHaveCount(1);
+  await expect(page.locator(".accuracy-group-head").first()).toContainText("clean");
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.locator("#accuracy-filter-group").selectOption("language");
+  await expect(page.locator(".accuracy-group-head").first()).toBeVisible();
+});
+
+test("reasoning accuracy filters and groups scenarios", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
+  await page.goto("/accuracy");
+  await page.locator(".accuracy-mode-button", { hasText: "Reasoning accuracy" }).click();
+  await expect(page.locator(".reasoning-fixture-card")).toHaveCount(9);
+  await page.locator("#reasoning-filter-language").selectOption("de");
+  await expect(page.locator(".reasoning-fixture-card")).toHaveCount(5);
+  await page.locator("#reasoning-filter-action").selectOption("note");
+  await expect(page.locator(".reasoning-fixture-card")).toHaveCount(1);
+  await page.locator("#reasoning-search").fill("budget");
+  await expect(page.locator(".reasoning-fixture-card")).toHaveCount(1);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.locator("#reasoning-filter-group").selectOption("language");
+  await expect(page.locator(".reasoning-group-head")).toHaveCount(2);
+  await page.locator("#reasoning-filter-group").selectOption("action");
+  await expect(page.locator(".reasoning-group-head").first()).toBeVisible();
+});
+
 test("accuracy page runs the reasoning evaluation", async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
   await page.goto("/accuracy");

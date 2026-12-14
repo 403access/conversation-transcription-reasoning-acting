@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -32,6 +33,38 @@ const ALL = "all";
 const PAGE_SIZE = 12;
 
 type AccuracyTab = "overview" | "content" | "analysis";
+type CatalogGroup = "none" | "profile" | "language" | "kind" | "decade" | "source";
+const GROUP_ORDER: CatalogGroup[] = [
+  "none",
+  "profile",
+  "language",
+  "kind",
+  "decade",
+  "source",
+];
+
+function fixtureGroupKey(fixture: EvalFixture, groupBy: CatalogGroup): string {
+  switch (groupBy) {
+    case "profile":
+      return fixture.profile;
+    case "language":
+      return languageBase(fixture.language) ?? "auto";
+    case "kind":
+      return fixture.content?.kind ?? "unknown";
+    case "decade":
+      return decadeOf(fixtureYear(fixture)) ?? "unknown";
+    case "source":
+      return sourceLabel(fixture);
+    default:
+      return "";
+  }
+}
+
+function fixtureGroupSort(key: string, groupBy: CatalogGroup): number | string {
+  if (groupBy === "profile") return PROFILE_ORDER.indexOf(key as EvalProfile);
+  if (groupBy === "decade") return Number(key.slice(0, 4)) || 0;
+  return key;
+}
 
 function pageItems(current: number, total: number): Array<number | "gap"> {
   if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
@@ -588,6 +621,8 @@ export function AccuracyPage() {
   const [language, setLanguage] = useState<string>(ALL);
   const [speakers, setSpeakers] = useState<string>(ALL);
   const [decade, setDecade] = useState<string>(ALL);
+  const [source, setSource] = useState<string>(ALL);
+  const [groupBy, setGroupBy] = useState<CatalogGroup>("none");
   const [sort, setSort] = useState<SortMode>("yearDesc");
   const [page, setPage] = useState(1);
   const [tab, setTab] = useState<AccuracyTab>("overview");
@@ -824,6 +859,26 @@ export function AccuracyPage() {
     return [...counts.entries()].sort((a, b) => a[0] - b[0]);
   }, [ordered]);
 
+  const sourceOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const fixture of ordered) {
+      const label = sourceLabel(fixture);
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }, [ordered]);
+
+  const groupLabel = (key: string): string => {
+    if (groupBy === "profile") return t(profileKey(key as EvalProfile)) || key;
+    if (groupBy === "language") {
+      return key === "auto"
+        ? t("common.auto")
+        : `${languageFlag(key)} ${languageName(key, lang)}`;
+    }
+    if (groupBy === "kind") return kindLabel(key, t) || key;
+    return key;
+  };
+
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return ordered.filter((fixture) => {
@@ -832,6 +887,7 @@ export function AccuracyPage() {
       if (language !== ALL && languageBase(fixture.language) !== language) return false;
       if (decade !== ALL && decadeOf(fixtureYear(fixture)) !== decade) return false;
       if (speakers !== ALL && String(fixture.content?.speakers ?? "") !== speakers) return false;
+      if (source !== ALL && sourceLabel(fixture) !== source) return false;
       if (!needle) return true;
       const haystack = [
         fixtureTitle(fixture),
@@ -856,32 +912,58 @@ export function AccuracyPage() {
         .toLowerCase();
       return haystack.includes(needle);
     });
-  }, [decade, kind, lang, language, ordered, profile, query, speakers, t]);
+  }, [decade, kind, lang, language, ordered, profile, query, source, speakers, t]);
+
+  function sortFixtures(a: EvalFixture, b: EvalFixture): number {
+    const yearA = fixtureYear(a) ?? 0;
+    const yearB = fixtureYear(b) ?? 0;
+    const durationA = a.duration_s ?? 0;
+    const durationB = b.duration_s ?? 0;
+    const speakersA = a.content?.speakers ?? 0;
+    const speakersB = b.content?.speakers ?? 0;
+    if (sort === "yearDesc") return yearB - yearA || fixtureTitle(a).localeCompare(fixtureTitle(b));
+    if (sort === "yearAsc") return yearA - yearB || fixtureTitle(a).localeCompare(fixtureTitle(b));
+    if (sort === "longest") return durationB - durationA;
+    if (sort === "shortest") return durationA - durationB;
+    if (sort === "speakers") return speakersB - speakersA || yearA - yearB;
+    if (sort === "wer") {
+      const werA = bestWerByFixture.get(a.id) ?? Number.POSITIVE_INFINITY;
+      const werB = bestWerByFixture.get(b.id) ?? Number.POSITIVE_INFINITY;
+      if (werA !== werB) return werA - werB;
+      return fixtureTitle(a).localeCompare(fixtureTitle(b));
+    }
+    return fixtureTitle(a).localeCompare(fixtureTitle(b), undefined, { sensitivity: "base" });
+  }
+
+  const groupEntries = useMemo(() => {
+    if (groupBy === "none") return [];
+    const counts = new Map<string, number>();
+    for (const fixture of filtered) {
+      const key = fixtureGroupKey(fixture, groupBy);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .map(([key, count]) => ({ key, count, label: groupLabel(key) }))
+      .sort((a, b) => {
+        const sortA = fixtureGroupSort(a.key, groupBy);
+        const sortB = fixtureGroupSort(b.key, groupBy);
+        if (typeof sortA === "number" && typeof sortB === "number") return sortA - sortB;
+        return String(sortA).localeCompare(String(sortB), undefined, { sensitivity: "base" });
+      });
+  }, [filtered, groupBy, lang, t]);
 
   const sorted = useMemo(() => {
-    const list = [...filtered];
-    list.sort((a, b) => {
-      const yearA = fixtureYear(a) ?? 0;
-      const yearB = fixtureYear(b) ?? 0;
-      const durationA = a.duration_s ?? 0;
-      const durationB = b.duration_s ?? 0;
-      const speakersA = a.content?.speakers ?? 0;
-      const speakersB = b.content?.speakers ?? 0;
-      if (sort === "yearDesc") return yearB - yearA || fixtureTitle(a).localeCompare(fixtureTitle(b));
-      if (sort === "yearAsc") return yearA - yearB || fixtureTitle(a).localeCompare(fixtureTitle(b));
-      if (sort === "longest") return durationB - durationA;
-      if (sort === "shortest") return durationA - durationB;
-      if (sort === "speakers") return speakersB - speakersA || yearA - yearB;
-      if (sort === "wer") {
-        const werA = bestWerByFixture.get(a.id) ?? Number.POSITIVE_INFINITY;
-        const werB = bestWerByFixture.get(b.id) ?? Number.POSITIVE_INFINITY;
-        if (werA !== werB) return werA - werB;
-        return fixtureTitle(a).localeCompare(fixtureTitle(b));
-      }
-      return fixtureTitle(a).localeCompare(fixtureTitle(b), undefined, { sensitivity: "base" });
-    });
-    return list;
-  }, [bestWerByFixture, filtered, sort]);
+    const orderedList = [...filtered].sort(sortFixtures);
+    if (groupBy === "none") return orderedList;
+    const grouped = new Map<string, EvalFixture[]>();
+    for (const fixture of orderedList) {
+      const key = fixtureGroupKey(fixture, groupBy);
+      const bucket = grouped.get(key) ?? [];
+      bucket.push(fixture);
+      grouped.set(key, bucket);
+    }
+    return groupEntries.flatMap((entry) => grouped.get(entry.key) ?? []);
+  }, [bestWerByFixture, filtered, groupBy, groupEntries, sort]);
 
   const pageCount = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -908,7 +990,7 @@ export function AccuracyPage() {
   // A new query starts at the first page; data changes clamp a stale page.
   useEffect(() => {
     setPage(1);
-  }, [query, profile, kind, language, speakers, decade, sort]);
+  }, [query, profile, kind, language, speakers, decade, source, groupBy, sort]);
 
   useEffect(() => {
     if (page > pageCount) setPage(pageCount);
@@ -949,7 +1031,8 @@ export function AccuracyPage() {
     kind !== ALL ||
     language !== ALL ||
     speakers !== ALL ||
-    decade !== ALL;
+    decade !== ALL ||
+    source !== ALL;
 
   const clearFilters = () => {
     setQuery("");
@@ -958,6 +1041,7 @@ export function AccuracyPage() {
     setLanguage(ALL);
     setSpeakers(ALL);
     setDecade(ALL);
+    setSource(ALL);
   };
 
   return (
@@ -1269,6 +1353,20 @@ export function AccuracyPage() {
           </FilterSelect>
 
           <FilterSelect
+            id="accuracy-filter-source"
+            label={t("accuracy.filters.source")}
+            value={source}
+            onChange={setSource}
+          >
+            <option value={ALL}>{t("accuracy.filters.allSources")}</option>
+            {sourceOptions.map(([value, count]) => (
+              <option key={value} value={value}>
+                {value} ({count})
+              </option>
+            ))}
+          </FilterSelect>
+
+          <FilterSelect
             id="accuracy-filter-sort"
             label={t("accuracy.filters.sort")}
             value={sort}
@@ -1277,6 +1375,19 @@ export function AccuracyPage() {
             {SORT_ORDER.map((value) => (
               <option key={value} value={value}>
                 {t(`accuracy.sort.${value}` as TranslationKey)}
+              </option>
+            ))}
+          </FilterSelect>
+
+          <FilterSelect
+            id="accuracy-filter-group"
+            label={t("accuracy.filters.group")}
+            value={groupBy}
+            onChange={(value) => setGroupBy(value as CatalogGroup)}
+          >
+            {GROUP_ORDER.map((value) => (
+              <option key={value} value={value}>
+                {t(`accuracy.group.${value}` as TranslationKey)}
               </option>
             ))}
           </FilterSelect>
@@ -1305,15 +1416,34 @@ export function AccuracyPage() {
             {sorted.length ? (
               <>
                 <div className="accuracy-grid">
-                  {paged.map((fixture) => (
-                    <FixtureCard
-                      key={fixture.id}
-                      fixture={fixturesById.get(fixture.id) ?? fixture}
-                      rows={rowsByFixture.get(fixture.id) ?? []}
-                      selected={selectedId === fixture.id}
-                      onSelect={() => setSelectedId(fixture.id)}
-                    />
-                  ))}
+                  {paged.map((fixture, index) => {
+                    const groupKey =
+                      groupBy === "none" ? null : fixtureGroupKey(fixture, groupBy);
+                    const previousKey =
+                      index > 0 && groupBy !== "none"
+                        ? fixtureGroupKey(paged[index - 1], groupBy)
+                        : null;
+                    const showGroupHeader = Boolean(groupKey && groupKey !== previousKey);
+                    const groupEntry = groupKey
+                      ? groupEntries.find((entry) => entry.key === groupKey)
+                      : null;
+                    return (
+                      <Fragment key={fixture.id}>
+                        {showGroupHeader && groupEntry ? (
+                          <div className="accuracy-group-head">
+                            <span>{groupEntry.label}</span>
+                            <em>{groupEntry.count}</em>
+                          </div>
+                        ) : null}
+                        <FixtureCard
+                          fixture={fixturesById.get(fixture.id) ?? fixture}
+                          rows={rowsByFixture.get(fixture.id) ?? []}
+                          selected={selectedId === fixture.id}
+                          onSelect={() => setSelectedId(fixture.id)}
+                        />
+                      </Fragment>
+                    );
+                  })}
                 </div>
                 {pageCount > 1 ? (
                   <nav
