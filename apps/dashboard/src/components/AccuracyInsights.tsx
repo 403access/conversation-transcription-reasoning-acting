@@ -249,6 +249,9 @@ function GroupedBarChart({
           textAnchor="middle"
           className="accuracy-chart-axis-title"
         >
+          <title>
+            {metric === "wer" ? t("accuracy.glossary.wer") : t("accuracy.glossary.p95")}
+          </title>
           {metric === "wer" ? t("accuracy.insights.werAxis") : t("accuracy.insights.latencyAxis")}
         </text>
       </svg>
@@ -386,6 +389,7 @@ function ScatterChart({ points, models }: { points: ScoredPoint[]; models: strin
           textAnchor="middle"
           className="accuracy-chart-axis-title"
         >
+          <title>{t("accuracy.glossary.wer")}</title>
           {t("accuracy.insights.werAxis")}
         </text>
       </svg>
@@ -466,6 +470,7 @@ function AccuracyLatencyChart({ summary }: { summary: EvalModelSummary[] }) {
           textAnchor="middle"
           className="accuracy-chart-axis-title"
         >
+          <title>{t("accuracy.glossary.p95")}</title>
           {t("accuracy.insights.latencyAxis")}
         </text>
         <text
@@ -475,6 +480,7 @@ function AccuracyLatencyChart({ summary }: { summary: EvalModelSummary[] }) {
           textAnchor="middle"
           className="accuracy-chart-axis-title"
         >
+          <title>{t("accuracy.glossary.wer")}</title>
           {t("accuracy.insights.werAxis")}
         </text>
       </svg>

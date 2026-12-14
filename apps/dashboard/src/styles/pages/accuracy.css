@@ -1689,3 +1689,51 @@
     order: -1;
   }
 }
+
+/* ------------------------------------------------------------------ glossary */
+.accuracy-table th abbr,
+.accuracy-detail-score-meta abbr,
+.accuracy-glossary abbr {
+  text-decoration: underline dotted rgba(160, 190, 184, 0.55);
+  text-underline-offset: 2px;
+  cursor: help;
+}
+
+.accuracy-glossary {
+  margin: 0 18px 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.accuracy-glossary summary {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.accuracy-glossary dl {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+
+.accuracy-glossary dl div {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.accuracy-glossary dt {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.accuracy-glossary dd {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}

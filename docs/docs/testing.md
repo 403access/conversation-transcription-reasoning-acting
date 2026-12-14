@@ -70,7 +70,9 @@ scatter and an accuracy-versus-latency bubble chart, plus catalog composition
 bars for all 500 clips. The page has **Content** and **Analysis** tabs. Content is the filterable
 500-clip catalog; Analysis holds the model comparison, breakdown charts and
 live run log, with results on the left and the run log in a sticky right rail.
-Below 1180 px the rail moves above the results.
+Below 1180 px the rail moves above the results. WER, p95 and RTF are explained
+by tooltips on the table headers and chart axes, plus a collapsible glossary
+under the model comparison.
 
 The bulk corpora keep the repository small: their manifest entries and
 references are committed, but the WAVs live under

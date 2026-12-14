@@ -225,9 +225,15 @@ function SummaryTable({
           <tr>
             <th>{t("accuracy.table.model")}</th>
             <th>{t("accuracy.table.engine")}</th>
-            <th className="num">{t("accuracy.table.wer")}</th>
-            <th className="num">{t("accuracy.table.p95")}</th>
-            <th className="num">{t("accuracy.table.rtf")}</th>
+            <th className="num">
+              <abbr title={t("accuracy.glossary.wer")}>{t("accuracy.table.wer")}</abbr>
+            </th>
+            <th className="num">
+              <abbr title={t("accuracy.glossary.p95")}>{t("accuracy.table.p95")}</abbr>
+            </th>
+            <th className="num">
+              <abbr title={t("accuracy.glossary.rtf")}>{t("accuracy.table.rtf")}</abbr>
+            </th>
             <th className="num">{t("accuracy.table.fixtures")}</th>
           </tr>
         </thead>
@@ -584,10 +590,13 @@ function FixtureDetail({
                   <span className="muted">{row.engine}</span>
                 </div>
                 <div className="accuracy-detail-score-number">
-                  <strong className={row.error ? "is-error" : werTone(row.wer)}>
+                  <strong
+                    className={row.error ? "is-error" : werTone(row.wer)}
+                    title={t("accuracy.glossary.wer")}
+                  >
                     {percent(row.wer)}
                   </strong>
-                  <span className="muted">
+                  <span className="muted" title={t("accuracy.glossary.p95")}>
                     {Math.round(row.p95_ms)} ms ·{" "}
                     {row.realtime_factor ? `${row.realtime_factor.toFixed(1)}×` : "—"}
                   </span>
@@ -600,8 +609,10 @@ function FixtureDetail({
                     {t("accuracy.detail.metrics.segments")}: {row.segments}
                   </span>
                   <span>
-                    {t("accuracy.detail.metrics.rtf")}:{" "}
-                    {row.realtime_factor ? `${row.realtime_factor.toFixed(1)}×` : "—"}
+                    <abbr title={t("accuracy.glossary.rtf")}>
+                      {t("accuracy.detail.metrics.rtf")}
+                    </abbr>
+                    : {row.realtime_factor ? `${row.realtime_factor.toFixed(1)}×` : "—"}
                   </span>
                 </div>
                 {row.error ? (
@@ -1153,6 +1164,29 @@ export function AccuracyPage() {
                 })}
               </p>
             ) : null}
+            <details className="accuracy-glossary">
+              <summary>{t("accuracy.glossary.title")}</summary>
+              <dl>
+                <div>
+                  <dt>
+                    <abbr title={t("accuracy.glossary.wer")}>{t("accuracy.table.wer")}</abbr>
+                  </dt>
+                  <dd>{t("accuracy.glossary.wer")}</dd>
+                </div>
+                <div>
+                  <dt>
+                    <abbr title={t("accuracy.glossary.p95")}>{t("accuracy.table.p95")}</abbr>
+                  </dt>
+                  <dd>{t("accuracy.glossary.p95")}</dd>
+                </div>
+                <div>
+                  <dt>
+                    <abbr title={t("accuracy.glossary.rtf")}>{t("accuracy.table.rtf")}</abbr>
+                  </dt>
+                  <dd>{t("accuracy.glossary.rtf")}</dd>
+                </div>
+              </dl>
+            </details>
           </section>
         </>
       ) : (

@@ -92,6 +92,11 @@ test("accuracy page shows the stored evaluation and audio clips", async ({ page,
   await expect(table.getByText("large-v3-turbo")).toBeVisible();
   await expect(table.getByText("BEST")).toBeVisible();
 
+  await expect(page.locator(".accuracy-table abbr").first()).toHaveAttribute("title", /Word error rate/);
+  const glossary = page.locator(".accuracy-glossary");
+  await expect(glossary).toContainText("WER");
+  await glossary.locator("summary").click();
+  await expect(glossary).toContainText("Real-time factor");
   await expect(page.locator(".accuracy-insights")).toBeVisible();
   await page.locator(".accuracy-insight-control select").selectOption("speakers");
   await expect(page.getByText("WER by Speakers")).toBeVisible();
