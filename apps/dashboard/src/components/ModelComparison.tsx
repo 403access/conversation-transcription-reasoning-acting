@@ -171,10 +171,22 @@ function ModelDetail({
         </>
       ) : null}
       {!running && runState ? (
-        <span className={`accuracy-run-state state-${runState}`}>
-          <i aria-hidden="true" />
-          {t(`accuracy.models.state.${runState}` as "accuracy.models.state.running")}
-        </span>
+        <>
+          <span className={`accuracy-run-state state-${runState}`}>
+            <i aria-hidden="true" />
+            {t(`accuracy.models.state.${runState}` as "accuracy.models.state.running")}
+          </span>
+          {runState === "running" && progress ? (
+            <ProgressBar
+              progress={progress}
+              testId="model-detail-progress"
+              label={t("accuracy.models.progress", {
+                done: progress.done,
+                total: progress.total,
+              })}
+            />
+          ) : null}
+        </>
       ) : null}
       {!running && selectedForRun && !runState ? (
         <p className="accuracy-model-detail-hint muted small">
@@ -547,7 +559,7 @@ export function ModelComparison({
             selectedForRun={selected.includes(selectedRow.model)}
             rows={selectedDetailRows}
             fixturesById={fixturesById}
-            progress={modelProgress[selectedRow.model] ?? progress}
+            progress={modelProgress[selectedRow.model] ?? progress ?? externalProgress}
             running={running}
             runState={(() => {
               if (!externalStatus.running || running) return null;

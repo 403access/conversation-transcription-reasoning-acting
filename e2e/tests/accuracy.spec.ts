@@ -249,6 +249,37 @@ test("accuracy page streams the run log while evaluating", async ({ page }) => {
   await expect(log).toContainText("Evaluation finished");
 });
 
+test("accuracy page shows external run progress in the selected model sidebar", async ({
+  page,
+}) => {
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "de"));
+  await page.route("**/api/eval/asr/status", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        running: true,
+        models: ["small", "large-v3-turbo", "base"],
+        completed: ["small"],
+        current: "large-v3-turbo",
+        queued: ["base"],
+      }),
+    }),
+  );
+  await page.goto("/accuracy");
+  const row = page.locator(".accuracy-model-table tbody tr", { hasText: "large-v3-turbo" });
+  await expect(row.locator(".accuracy-run-state.state-running")).toBeVisible();
+  await row.click();
+
+  const detail = page.locator(".accuracy-model-detail");
+  await expect(detail).toContainText("large-v3-turbo");
+  await expect(detail.locator(".accuracy-run-state.state-running")).toBeVisible();
+  const progress = detail.getByTestId("model-detail-progress");
+  await expect(progress).toBeVisible();
+  await expect(progress).toContainText("Modell 1 von 3");
+  await expect(progress.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
+});
+
 test("accuracy page filters and groups the ASR catalog", async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
   await page.goto("/accuracy");
