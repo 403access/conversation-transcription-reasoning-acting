@@ -3,11 +3,12 @@ import { artifactTitle, formatDateTime } from "../lib/format";
 import { useI18n, type TranslationKey } from "../lib/i18n";
 import type { ActionRecord, Artifact } from "../lib/protocol";
 import { Icon } from "./Icon";
+import { actionPayloadSummary } from "./PayloadView";
 
 function actionSummary(action: ActionRecord): string {
   if (action.type === "note.add") return String(action.payload.text ?? "");
   if (action.type === "task.create") return String(action.payload.title ?? "");
-  return JSON.stringify(action.payload);
+  return actionPayloadSummary(action);
 }
 
 const STATUS_KEYS: Record<string, TranslationKey> = {

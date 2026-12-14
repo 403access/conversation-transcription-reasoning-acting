@@ -9,6 +9,7 @@
 @import "./styles/ui/badges.css";
 @import "./styles/ui/panels.css";
 @import "./styles/components/splitters.css";
+@import "./styles/components/payload.css";
 @import "./styles/ui/empty.css";
 @import "./styles/components/language-switch.css";
 @import "./styles/components/dropdown.css";

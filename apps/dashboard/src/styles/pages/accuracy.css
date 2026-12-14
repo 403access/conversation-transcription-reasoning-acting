@@ -2468,3 +2468,28 @@
   margin: 0 0 8px;
   font-size: 14px;
 }
+
+.reasoning-action-chip {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 100%;
+  border-radius: 7px;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.reasoning-action-chip code {
+  flex: none;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 9.5px;
+}
+
+.reasoning-action-chip span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

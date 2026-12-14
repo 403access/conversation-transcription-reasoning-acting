@@ -2,6 +2,7 @@ import { memo, useEffect, useRef } from "react";
 import { useI18n } from "../lib/i18n";
 import type { ReasoningEntry, SpeechView } from "../lib/useSession";
 import { Icon } from "./Icon";
+import { StructuredText } from "./PayloadView";
 
 function ReasoningPanelBase({
   entries,
@@ -157,10 +158,10 @@ function ReasoningPanelBase({
                       <Icon name="volume" size={13} />
                     </button>
                   </div>
-                  <p className="entry-text">
-                    {entry.text || "…"}
+                  <div className="entry-text">
+                    {entry.text ? <StructuredText text={entry.text} /> : "…"}
                     {entry.status === "streaming" ? <span className="caret" /> : null}
-                  </p>
+                  </div>
                 </li>
               );
             })}

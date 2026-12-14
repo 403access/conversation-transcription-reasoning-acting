@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "./Icon";
+import { actionPayloadSummary } from "./PayloadView";
 import { api } from "../lib/api";
 import { formatDateTime, languageFlag, languageName } from "../lib/format";
 import { useI18n } from "../lib/i18n";
@@ -21,11 +22,6 @@ function scoreTone(score: number | null | undefined): string {
   if (score >= 0.8) return "tone-ok";
   if (score >= 0.55) return "tone-warn";
   return "tone-bad";
-}
-
-function actionLabel(action: { type: string; payload?: Record<string, unknown> }): string {
-  const payload = action.payload ? JSON.stringify(action.payload) : "";
-  return payload ? `${action.type} ${payload}` : action.type;
 }
 
 function expectedLabel(action: { type: string; keywords: string[] }): string {
@@ -181,11 +177,18 @@ function FixtureResultRow({
                     </div>
                     {row.metrics.actions.length ? (
                       <div className="reasoning-tags">
-                        {row.metrics.actions.map((action, index) => (
-                          <span className="model-chip" key={index}>
-                            {actionLabel(action)}
-                          </span>
-                        ))}
+                        {row.metrics.actions.map((action, index) => {
+                          const summary = actionPayloadSummary(action);
+                          return (
+                            <span
+                              className="model-chip reasoning-action-chip"
+                              key={index}
+                            >
+                              <code>{action.type}</code>
+                              {summary ? <span>{summary}</span> : null}
+                            </span>
+                          );
+                        })}
                       </div>
                     ) : null}
                     {row.metrics.forbidden_hits.length ? (

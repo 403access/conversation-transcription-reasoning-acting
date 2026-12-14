@@ -8,6 +8,7 @@ import type {
   ReasoningEntry,
 } from "../lib/useSession";
 import { Icon } from "./Icon";
+import { PayloadBlock, StructuredText } from "./PayloadView";
 
 const KIND_KEYS: Record<ActivityKind, TranslationKey> = {
   asr: "processing.kind.asr",
@@ -51,15 +52,6 @@ function formatTimestamp(at: number, lang: string): string {
   });
 }
 
-function pretty(value: unknown): string {
-  if (value === null || value === undefined) return "—";
-  if (typeof value === "string") return value;
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return String(value);
-  }
-}
 
 function ProcessingLogBase({
   activity,
@@ -261,9 +253,15 @@ function ProcessingLogBase({
                     <span className="eyebrow">
                       {t("processing.details.reasoningResult")}
                     </span>
-                    <p className="processing-detail-text">
-                      {reasoningEntry?.text || t("processing.details.noResult")}
-                    </p>
+                    {reasoningEntry?.text ? (
+                      <div className="processing-detail-text">
+                        <StructuredText text={reasoningEntry.text} />
+                      </div>
+                    ) : (
+                      <p className="processing-detail-text">
+                        {t("processing.details.noResult")}
+                      </p>
+                    )}
                   </section>
                   {reasoningEntry?.prompt ? (
                     <section className="processing-detail-section">
@@ -299,17 +297,17 @@ function ProcessingLogBase({
                     <span className="eyebrow">
                       {t("processing.details.payload")}
                     </span>
-                    <pre className="processing-detail-text is-code">
-                      {pretty(action?.payload ?? null)}
-                    </pre>
+                    <div className="processing-detail-text">
+                      <PayloadBlock value={action?.payload ?? null} />
+                    </div>
                   </section>
                   <section className="processing-detail-section">
                     <span className="eyebrow">
                       {t("processing.details.result")}
                     </span>
-                    <pre className="processing-detail-text is-code">
-                      {pretty(action?.result ?? null)}
-                    </pre>
+                    <div className="processing-detail-text">
+                      <PayloadBlock value={action?.result ?? null} />
+                    </div>
                   </section>
                   {linkedArtifacts.length ? (
                     <section className="processing-detail-section">
@@ -318,9 +316,15 @@ function ProcessingLogBase({
                       </span>
                       <ul className="processing-related-list">
                         {linkedArtifacts.map((artifact) => (
-                          <li key={artifact.id} className="processing-related-item">
-                            <code>{artifact.kind}</code>
-                            <span className="muted small">{artifact.id}</span>
+                          <li
+                            key={artifact.id}
+                            className="processing-related-item is-artifact"
+                          >
+                            <div className="processing-related-head">
+                              <code>{artifact.kind}</code>
+                              <span className="muted small">{artifact.id}</span>
+                            </div>
+                            <PayloadBlock value={artifact.payload} />
                           </li>
                         ))}
                       </ul>

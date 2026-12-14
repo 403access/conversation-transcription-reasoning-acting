@@ -558,6 +558,7 @@ test("processing log items open their details sidebar", async ({
   await expect(sidebar).toContainText("Payload");
   await expect(sidebar).toContainText("Result");
   await expect(sidebar).toContainText("Action type");
+  await expect(sidebar.locator(".payload-fields").first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sidebar).toHaveCount(0);
 
