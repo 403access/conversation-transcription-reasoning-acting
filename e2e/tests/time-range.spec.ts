@@ -255,7 +255,6 @@ test("session details button opens sidebar with session info", async ({
   const buttonBox = await detailsButton.boundingBox();
   const tabsBox = await page.locator(".session-tabs").boundingBox();
   const voiceBox = await page.getByTestId("voice-toggle").boundingBox();
-  const exportBox = await page.getByRole("link", { name: "Export" }).boundingBox();
   const controlsBox = await page.locator(".session-controls").boundingBox();
 
   expect(titleBox).not.toBeNull();
@@ -263,7 +262,6 @@ test("session details button opens sidebar with session info", async ({
   expect(buttonBox).not.toBeNull();
   expect(tabsBox).not.toBeNull();
   expect(voiceBox).not.toBeNull();
-  expect(exportBox).not.toBeNull();
   expect(controlsBox).not.toBeNull();
   if (titleBox && headingBox && buttonBox) {
     expect(titleBox.x).toBeGreaterThan(236);
@@ -272,13 +270,13 @@ test("session details button opens sidebar with session info", async ({
     ).toBeLessThan(2);
     expect(buttonBox.x).toBeGreaterThan(headingBox.x + 200);
   }
-  if (tabsBox && titleBox && voiceBox && exportBox && controlsBox) {
+  if (tabsBox && titleBox && voiceBox && controlsBox) {
     expect(Math.abs(tabsBox.x - titleBox.x)).toBeLessThan(2);
     expect(voiceBox.x).toBeGreaterThan(tabsBox.x + tabsBox.width);
-    expect(
-      Math.abs(exportBox.x + exportBox.width - (controlsBox.x + controlsBox.width)),
-    ).toBeLessThan(2);
   }
+  await expect(
+    page.locator('.session-controls a[href*="/export"]'),
+  ).toHaveCount(0);
 
   await detailsButton.click();
   await expect(detailsButton).toHaveAttribute("aria-expanded", "true");
@@ -288,6 +286,10 @@ test("session details button opens sidebar with session info", async ({
   await expect(sidebar).toContainText("connected");
   await expect(sidebar).toContainText("STT");
   await expect(sidebar).toContainText("balanced");
+  const exportLink = sidebar.getByRole("link", { name: "Export" });
+  await expect(exportLink).toBeVisible();
+  await expect(exportLink).toHaveAttribute("href", /\/api\/sessions\/.*\/export$/);
+  await expect(exportLink).toHaveAttribute("download");
 
   await sidebar.getByRole("button", { name: "Close session details" }).click();
   await expect(sidebar).toHaveCount(0);

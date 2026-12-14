@@ -262,6 +262,15 @@
   font-size: 11px;
 }
 
+.session-details-actions {
+  display: flex;
+  padding-top: 2px;
+}
+
+.session-details-actions .button {
+  width: 100%;
+}
+
 .session-controls {
   display: flex;
   align-items: center;

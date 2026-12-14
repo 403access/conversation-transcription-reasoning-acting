@@ -972,10 +972,6 @@ export function SessionPage() {
                   {t("session.merge.label")}
                 </button>
               ) : null}
-              <a className="button ghost" href={api.exportUrl(sessionId)} download>
-                <Icon name="download" />
-                {t("common.export")}
-              </a>
           </div>
         </div>
       </header>
@@ -1165,6 +1161,16 @@ export function SessionPage() {
                   </dd>
                 </div>
               </dl>
+              <div className="session-details-actions">
+                <a
+                  className="button ghost"
+                  href={api.exportUrl(sessionId)}
+                  download
+                >
+                  <Icon name="download" />
+                  {t("common.export")}
+                </a>
+              </div>
             </div>
           </aside>
         </>
