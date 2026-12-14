@@ -57,12 +57,16 @@ export function PayloadFields({ payload }: { payload: unknown }) {
 
 export function PayloadValue({ value }: { value: unknown }) {
   if (isActionLikeList(value)) {
+    const showPosition = value.length > 1;
     return (
       <div className="payload-action-list">
         {value.map((action, index) => (
           <div className="payload-action-card" key={index}>
+            {showPosition ? (
+              <span className="payload-action-position">#{index + 1}</span>
+            ) : null}
             <div className="payload-action-head">
-              <span className="payload-action-index">#{index + 1}</span>
+              <span className="payload-action-key">type</span>
               <code>{action.type}</code>
             </div>
             <PayloadFields payload={action.payload} />
