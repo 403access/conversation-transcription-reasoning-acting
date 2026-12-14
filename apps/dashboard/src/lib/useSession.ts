@@ -18,6 +18,8 @@ export type ReasoningEntry = {
   status: "streaming" | "done";
   engine: string;
   model: string;
+  trigger: string | null;
+  prompt: string | null;
   latency_ms: number | null;
   promptTokens: number | null;
   completionTokens: number | null;
@@ -73,6 +75,17 @@ export type ActivityEntry = {
   promptTokens: number | null;
   completionTokens: number | null;
   totalTokens: number | null;
+  text?: string | null;
+  engine?: string | null;
+  model?: string | null;
+  voice?: string | null;
+  language?: string | null;
+  trigger?: string | null;
+  source?: string | null;
+  chars?: number | null;
+  words?: number | null;
+  durationMs?: number | null;
+  realtimeFactor?: number | null;
 };
 
 export type SessionState = {
@@ -137,6 +150,8 @@ function toEntry(record: ReasoningRecord): ReasoningEntry {
     status: "done",
     engine: record.engine,
     model: record.model,
+    trigger: record.trigger,
+    prompt: record.prompt,
     latency_ms: record.latency_ms,
     promptTokens: record.prompt_tokens ?? null,
     completionTokens: record.completion_tokens ?? null,
@@ -312,6 +327,8 @@ function reducer(state: SessionState, action: Action): SessionState {
             status: "streaming",
             engine: event.engine,
             model: event.model,
+            trigger: event.trigger,
+            prompt: null,
             latency_ms: null,
             promptTokens: null,
             completionTokens: null,
@@ -347,6 +364,8 @@ function reducer(state: SessionState, action: Action): SessionState {
                 ...entry,
                 text: event.reasoning.text,
                 status: "done",
+                trigger: event.reasoning.trigger,
+                prompt: event.reasoning.prompt,
                 latency_ms: event.reasoning.latency_ms,
                 promptTokens: event.reasoning.prompt_tokens ?? null,
                 completionTokens: event.reasoning.completion_tokens ?? null,
@@ -477,6 +496,19 @@ function reducer(state: SessionState, action: Action): SessionState {
           promptTokens: null,
           completionTokens: null,
           totalTokens: null,
+          text: event.text,
+          engine: event.engine,
+          model: event.model,
+          voice: event.voice,
+          language: event.language,
+          trigger: event.trigger,
+          source: event.source,
+          chars: event.chars ?? event.text.length,
+          words:
+            event.words ??
+            event.text.split(/\s+/).filter(Boolean).length,
+          durationMs: null,
+          realtimeFactor: null,
         }),
       };
     case "speech.final":
@@ -502,6 +534,17 @@ function reducer(state: SessionState, action: Action): SessionState {
           status: "done",
           latencyMs: event.latency_ms ?? null,
           detail: event.voice || event.engine,
+          text: event.text,
+          engine: event.engine,
+          model: event.model,
+          voice: event.voice,
+          language: event.language,
+          trigger: event.trigger,
+          source: event.source,
+          chars: event.chars ?? null,
+          words: event.words ?? null,
+          durationMs: event.duration_ms,
+          realtimeFactor: event.realtime_factor ?? null,
         }),
       };
     case "speech.chunk":

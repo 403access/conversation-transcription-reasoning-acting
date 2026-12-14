@@ -501,3 +501,65 @@ test("live area splitters resize panes in default and stacked layouts", async ({
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
+
+test("processing log items open their details sidebar", async ({
+  page,
+  request,
+}) => {
+  const created = await request.post(`${CORE}/api/sessions`, {
+    data: { title: "processing details e2e" },
+  });
+  expect(created.status()).toBe(201);
+  const session = await created.json();
+
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
+  await page.goto(`/sessions/${session.id}`);
+  await page.getByRole("button", { name: "Start listening" }).click();
+  await expect(page.getByTestId("transcript-item").first()).toBeVisible({
+    timeout: 25_000,
+  });
+  await expect(
+    page.locator('[data-testid="processing-item"][data-kind="reasoning"]').first(),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.locator('[data-testid="processing-item"][data-kind="action"]').first(),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Stop listening" }).click();
+
+  const sidebar = page.getByTestId("processing-detail-sidebar");
+  const asrItem = page
+    .locator('[data-testid="processing-item"][data-kind="asr"]')
+    .first();
+  await expect(asrItem).toHaveAttribute("aria-haspopup", "dialog");
+  await asrItem.click();
+  await expect(sidebar).toBeVisible();
+  await expect(sidebar).toContainText("Processing log");
+  await expect(sidebar).toContainText("Transcript result");
+  await expect(sidebar).toContainText("Audio start");
+  await expect(sidebar).toContainText("Words");
+  await expect(sidebar).toContainText("Event ID");
+  await page.keyboard.press("Escape");
+  await expect(sidebar).toHaveCount(0);
+
+  const reasoningItem = page
+    .locator('[data-testid="processing-item"][data-kind="reasoning"]')
+    .first();
+  await reasoningItem.click();
+  await expect(sidebar).toBeVisible();
+  await expect(sidebar).toContainText("Reasoning result");
+  await expect(sidebar).toContainText("Model");
+  await page.keyboard.press("Escape");
+
+  const actionItem = page
+    .locator('[data-testid="processing-item"][data-kind="action"]')
+    .first();
+  await actionItem.click();
+  await expect(sidebar).toBeVisible();
+  await expect(sidebar).toContainText("Payload");
+  await expect(sidebar).toContainText("Result");
+  await expect(sidebar).toContainText("Action type");
+  await page.keyboard.press("Escape");
+  await expect(sidebar).toHaveCount(0);
+
+  await request.delete(`${CORE}/api/sessions/${session.id}`);
+});

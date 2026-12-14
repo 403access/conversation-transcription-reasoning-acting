@@ -577,7 +577,15 @@ export function SessionPage() {
   const actionsPanel = (
     <ActionsPanel actions={state.actions} artifacts={state.artifacts} />
   );
-  const processingPanel = <ProcessingLog activity={state.activity} />;
+  const processingPanel = (
+    <ProcessingLog
+      activity={state.activity}
+      utterances={state.utterances}
+      reasoning={state.reasoning}
+      actions={state.actions}
+      artifacts={state.artifacts}
+    />
+  );
   const showMergedTimeline =
     liveMerged && (showMeter || showRange || showConversation);
 
