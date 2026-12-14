@@ -1,9 +1,12 @@
-import { Fragment, memo, useEffect, useMemo, useRef } from "react";
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
+import { api } from "../lib/api";
 import { formatClock } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import type { Utterance } from "../lib/protocol";
 import type { PlayingWord } from "../lib/useWordPlayback";
 import { transcriptWords } from "../lib/words";
+import { Icon } from "./Icon";
+import { CompactWaveform } from "./Waveform";
 
 const SPEAKER_PALETTE = ["#5cf2b6", "#67c7ff", "#ffd166", "#c7a6ff", "#ff9ecb", "#8ee6a8"];
 
@@ -25,13 +28,23 @@ function speakerColor(value: string): string {
 }
 
 const TranscriptLine = memo(function TranscriptLine({
+  sessionId,
   utterance,
   activeWordIndex,
   onPlayWord,
+  onPlayUtterance,
+  onStop,
+  playingUtterance,
+  playheadMs,
 }: {
+  sessionId?: string;
   utterance: Utterance;
   activeWordIndex: number | null;
   onPlayWord?: (utterance: Utterance, index: number) => void;
+  onPlayUtterance?: (utterance: Utterance) => void;
+  onStop?: () => void;
+  playingUtterance?: boolean;
+  playheadMs: number | null;
 }) {
   const { t } = useI18n();
   const audioMs = Math.max(0, utterance.end_ms - utterance.start_ms);
@@ -40,10 +53,65 @@ const TranscriptLine = memo(function TranscriptLine({
   const wordCount = utterance.text.split(/\s+/).filter(Boolean).length;
   const wordTimings = useMemo(() => transcriptWords(utterance), [utterance]);
   const speaker = utterance.speaker?.trim();
+  const [utterancePeaks, setUtterancePeaks] = useState<number[]>([]);
+
+  useEffect(() => {
+    if (!sessionId || utterance.end_ms <= utterance.start_ms) {
+      setUtterancePeaks([]);
+      return;
+    }
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      api
+        .audioPeaks(
+          sessionId,
+          200,
+          `${utterance.id}-${utterance.end_ms}`,
+          { startMs: utterance.start_ms, endMs: utterance.end_ms },
+        )
+        .then((data) => {
+          if (alive) setUtterancePeaks(data.peaks);
+        })
+        .catch(() => {
+          if (alive) setUtterancePeaks([]);
+          /* waveform is optional; playback still works without peaks */
+        });
+    }, 120);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [sessionId, utterance.id, utterance.start_ms, utterance.end_ms]);
+
+  const rowPlaying = Boolean(playingUtterance) || activeWordIndex !== null;
+  const playLabel = rowPlaying
+    ? t("transcript.stopUtterance")
+    : t("transcript.playUtterance", {
+        start: formatClock(utterance.start_ms),
+        end: formatClock(utterance.end_ms),
+      });
 
   return (
-    <li className="transcript-line" data-testid="transcript-item">
-      <span className="transcript-time">{formatClock(utterance.start_ms)}</span>
+    <li
+      className={`transcript-line${rowPlaying ? " is-playing" : ""}`}
+      data-testid="transcript-item"
+    >
+      <div className="transcript-lead">
+        <button
+          type="button"
+          className={`transcript-play${rowPlaying ? " is-playing" : ""}`}
+          onClick={() =>
+            rowPlaying ? onStop?.() : onPlayUtterance?.(utterance)
+          }
+          aria-label={playLabel}
+          aria-pressed={rowPlaying}
+          title={playLabel}
+          data-testid="transcript-play"
+        >
+          <Icon name={rowPlaying ? "stop" : "play"} size={12} />
+        </button>
+        <span className="transcript-time">{formatClock(utterance.start_ms)}</span>
+      </div>
       <div className="transcript-copy">
         {speaker ? (
           <span
@@ -84,6 +152,21 @@ const TranscriptLine = memo(function TranscriptLine({
             );
           })}
         </p>
+        <CompactWaveform
+          peaks={utterancePeaks}
+          durationMs={Math.max(1, utterance.end_ms - utterance.start_ms)}
+          currentMs={
+            rowPlaying && playheadMs !== null
+              ? Math.max(0, playheadMs - utterance.start_ms)
+              : 0
+          }
+          active={rowPlaying}
+          label={t("transcript.waveform", {
+            start: formatClock(utterance.start_ms),
+            end: formatClock(utterance.end_ms),
+          })}
+          testId="transcript-waveform"
+        />
         <div className="transcript-meta">
           <span>
             {t("transcript.audio", {
@@ -103,6 +186,7 @@ const TranscriptLine = memo(function TranscriptLine({
 });
 
 function TranscriptPanelBase({
+  sessionId,
   utterances,
   speaking,
   micActive,
@@ -110,10 +194,15 @@ function TranscriptPanelBase({
   range,
   totalCount,
   onPlayWord,
+  onPlayUtterance,
+  onStop,
   playingWord,
+  playingUtteranceId,
+  playheadMs,
   playbackError,
   partial,
 }: {
+  sessionId?: string;
   utterances: Utterance[];
   speaking: boolean;
   micActive: boolean;
@@ -121,7 +210,11 @@ function TranscriptPanelBase({
   range?: { start: number; end: number } | null;
   totalCount?: number;
   onPlayWord?: (utterance: Utterance, index: number) => void;
+  onPlayUtterance?: (utterance: Utterance) => void;
+  onStop?: () => void;
   playingWord?: PlayingWord | null;
+  playingUtteranceId?: string | null;
+  playheadMs?: number | null;
   playbackError?: string | null;
   partial?: {
     text: string;
@@ -197,16 +290,25 @@ function TranscriptPanelBase({
           )
         ) : (
           <ol className="transcript-list">
-            {utterances.map((utterance) => (
-              <TranscriptLine
-                key={utterance.id}
-                utterance={utterance}
-                activeWordIndex={
-                  playingWord?.utteranceId === utterance.id ? playingWord.index : null
-                }
-                onPlayWord={onPlayWord}
-              />
-            ))}
+            {utterances.map((utterance) => {
+              const wordHere = playingWord?.utteranceId === utterance.id;
+              const utteranceHere = playingUtteranceId === utterance.id;
+              return (
+                <TranscriptLine
+                  key={utterance.id}
+                  sessionId={sessionId}
+                  utterance={utterance}
+                  activeWordIndex={
+                    playingWord?.utteranceId === utterance.id ? playingWord.index : null
+                  }
+                  onPlayWord={onPlayWord}
+                  onPlayUtterance={onPlayUtterance}
+                  onStop={onStop}
+                  playingUtterance={utteranceHere}
+                  playheadMs={wordHere || utteranceHere ? (playheadMs ?? null) : null}
+                />
+              );
+            })}
             {partial ? (
               <li className="transcript-line is-partial" data-testid="transcript-partial">
                 <span className="transcript-time">{formatClock(partial.start_ms)}</span>

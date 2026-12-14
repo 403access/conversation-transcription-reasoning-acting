@@ -103,24 +103,44 @@ def recording_info(
     return payload
 
 
-def waveform_peaks(path: Path, buckets: int) -> list[float]:
+def waveform_peaks(
+    path: Path,
+    buckets: int,
+    *,
+    start_ms: int = 0,
+    end_ms: int | None = None,
+) -> list[float]:
     """Downsample the PCM recording into normalized peak amplitudes.
 
     Each bucket keeps the largest absolute sample of its slice, so pauses stay
     near zero while speech fills the wave. The result has one value per bucket
-    in ``0..1`` and can be drawn directly in the dashboard.
+    in ``0..1`` and can be drawn directly in the dashboard. Optional ``start_ms``
+    and ``end_ms`` restrict the analysis to one timeline window, which lets the
+    transcript draw a high-resolution waveform for each individual utterance.
     """
     count = max(PEAKS_MIN, min(PEAKS_MAX, buckets))
     samples = recording_size(path) // BYTES_PER_SAMPLE
     if samples <= 0:
         return []
+    start_sample = max(
+        0, min(samples, round(max(0, start_ms) * SAMPLE_RATE / 1000))
+    )
+    if end_ms is None:
+        end_sample = samples
+    else:
+        end_sample = max(
+            start_sample,
+            min(samples, round(max(0, end_ms) * SAMPLE_RATE / 1000)),
+        )
+    if end_sample <= start_sample:
+        return []
     try:
         pcm = np.memmap(path, dtype="<i2", mode="r", shape=(samples,))
     except (OSError, ValueError):
         return []
-    count = min(count, samples)
+    count = min(count, end_sample - start_sample)
     try:
-        edges = np.linspace(0, samples, count + 1, dtype=np.int64)
+        edges = np.linspace(start_sample, end_sample, count + 1, dtype=np.int64)
         peaks: list[float] = []
         for index in range(count):
             start = int(edges[index])

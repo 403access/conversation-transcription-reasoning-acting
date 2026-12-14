@@ -6,16 +6,22 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { formatClock } from "../lib/format";
+import { CompactWaveform } from "./Waveform";
 
 export type TimeRangeValue = {
   start: number;
   duration: number;
 };
 
-export type TimeRangeSegment = {
-  id: string;
-  start: number;
-  end: number;
+export type TimeRangeWaveform = {
+  peaks: number[];
+  durationMs: number;
+  currentMs: number;
+  loading?: boolean;
+  label: string;
+  loadingLabel: string;
+  emptyLabel: string;
+  testId?: string;
 };
 
 export type TimeRangeLabels = {
@@ -59,7 +65,7 @@ function TimeRangeBase({
   total,
   value,
   onChange,
-  segments = [],
+  waveform,
   minDuration = 1000,
   step = 250,
   labels,
@@ -67,7 +73,7 @@ function TimeRangeBase({
   total: number;
   value: TimeRangeValue;
   onChange: (value: TimeRangeValue) => void;
-  segments?: TimeRangeSegment[];
+  waveform: TimeRangeWaveform;
   minDuration?: number;
   step?: number;
   labels: TimeRangeLabels;
@@ -88,11 +94,6 @@ function TimeRangeBase({
 
   const startEdge = startPct < 9 ? " at-left" : startPct > 91 ? " at-right" : "";
   const endEdge = endPct > 91 ? " at-right" : endPct < 9 ? " at-left" : "";
-
-  const maxSegmentDuration = segments.reduce(
-    (max, segment) => Math.max(max, Math.max(0, segment.end - segment.start)),
-    1,
-  );
 
   const stepMs = tickStep(totalMs);
   const ticks: number[] = [];
@@ -240,29 +241,21 @@ function TimeRangeBase({
         className="time-range-track"
         onDoubleClick={() => onChange({ start: 0, duration: totalMs })}
       >
-        <div className="time-range-segments" aria-hidden="true">
-          {segments.map((segment) => {
-            const segmentStart = clamp(segment.start, 0, totalMs);
-            const segmentEnd = clamp(segment.end, segmentStart, totalMs);
-            const segmentDuration = segmentEnd - segmentStart;
-            const active = segmentEnd > start && segmentStart < end;
-            const height = 30 + Math.min(1, segmentDuration / maxSegmentDuration) * 55;
-            return (
-              <span
-                key={segment.id}
-                className={`time-range-segment${active ? " is-active" : ""}`}
-                style={{
-                  left: `${(segmentStart / totalMs) * 100}%`,
-                  width: `${Math.max(0.18, (segmentDuration / totalMs) * 100)}%`,
-                  height: `${height}%`,
-                }}
-              />
-            );
-          })}
-        </div>
+        <CompactWaveform
+          className="time-range-waveform"
+          peaks={waveform.peaks}
+          durationMs={Math.max(1, waveform.durationMs)}
+          spanMs={totalMs}
+          currentMs={waveform.currentMs}
+          active={waveform.currentMs > 0}
+          label={waveform.label}
+          testId={waveform.testId ?? "live-waveform"}
+        />
 
-        {segments.length === 0 ? (
-          <span className="time-range-empty">{labels.empty}</span>
+        {waveform.loading || waveform.peaks.length === 0 ? (
+          <span className="time-range-empty">
+            {waveform.loading ? waveform.loadingLabel : waveform.emptyLabel}
+          </span>
         ) : null}
 
         <div

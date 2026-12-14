@@ -66,3 +66,59 @@ test("clicking transcript words plays the matching recording clip", async ({
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
+
+test("each transcript row has a play button and waveform for its audio slice", async ({
+  page,
+  request,
+}) => {
+  await instrumentAudio(page);
+  const created = await request.post(`${CORE}/api/sessions`, {
+    data: { title: "row playback", settings: { auto_reason: false } },
+  });
+  expect(created.status()).toBe(201);
+  const session = await created.json();
+
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
+  await page.goto(`/sessions/${session.id}`);
+  await page.getByRole("button", { name: "Start listening" }).click();
+
+  const playButton = page.getByTestId("transcript-play").first();
+  await expect(playButton).toBeVisible({ timeout: 25_000 });
+  const waveform = page.getByTestId("transcript-waveform").first();
+  await expect(waveform).toBeVisible();
+  await expect
+    .poll(async () => waveform.getAttribute("data-peaks"))
+    .not.toBe("0");
+  await expect(waveform.locator("canvas")).toBeVisible();
+  await page.getByRole("button", { name: "Stop listening" }).click();
+
+  const rows = page.getByTestId("transcript-item");
+  const rowCount = await rows.count();
+  expect(rowCount).toBeGreaterThan(0);
+  await expect(page.getByTestId("transcript-play")).toHaveCount(rowCount);
+  await expect(page.getByTestId("transcript-waveform")).toHaveCount(rowCount);
+
+  const rowClip = page.waitForRequest(
+    (request) =>
+      request.url().includes(`/api/sessions/${session.id}/audio/clip`) &&
+      request.url().includes("start_ms=") &&
+      request.url().includes("end_ms="),
+  );
+  await playButton.click();
+  const clipRequest = await rowClip;
+  expect(clipRequest.url()).toContain(`/api/sessions/${session.id}/audio/clip`);
+  await expect(playButton).toHaveAttribute("aria-pressed", "true");
+  await expect
+    .poll(async () => {
+      const capture = await page.evaluate(
+        () => (window as unknown as { __ctraAudio?: { plays: number; srcs: string[] } }).__ctraAudio,
+      );
+      return capture?.srcs[0] ?? "";
+    })
+    .toMatch(/^blob:/);
+
+  await playButton.click();
+  await expect(playButton).toHaveAttribute("aria-pressed", "false");
+
+  await request.delete(`${CORE}/api/sessions/${session.id}`);
+});

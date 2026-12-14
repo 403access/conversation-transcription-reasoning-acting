@@ -14,6 +14,7 @@ import { api } from "../lib/api";
 import { MicStream } from "../lib/audio";
 import { useI18n } from "../lib/i18n";
 import { useSession } from "../lib/useSession";
+import type { AudioPeaks } from "../lib/protocol";
 import { useWordPlayback } from "../lib/useWordPlayback";
 
 const MIN_RANGE_MS = 1000;
@@ -44,6 +45,9 @@ export function SessionPage() {
   const [micError, setMicError] = useState<string | null>(null);
   const [tab, setTab] = useState<"live" | "recording" | "settings">("live");
   const [focus, setFocus] = useState<TimeRangeValue | null>(null);
+  const [livePeaks, setLivePeaks] = useState<AudioPeaks | null>(null);
+  const [livePeaksLoading, setLivePeaksLoading] = useState(false);
+  const livePeaksRef = useRef<AudioPeaks | null>(null);
 
   useEffect(() => {
     return () => {
@@ -53,7 +57,46 @@ export function SessionPage() {
 
   useEffect(() => {
     setFocus(null);
+    livePeaksRef.current = null;
+    setLivePeaks(null);
+    setLivePeaksLoading(false);
   }, [sessionId]);
+
+  const audioAvailable = state.audio?.available ?? false;
+  const audioSize = state.audio?.size_bytes ?? 0;
+  const utteranceCount = state.utterances.length;
+
+  useEffect(() => {
+    if (!sessionId || !audioAvailable) {
+      livePeaksRef.current = null;
+      setLivePeaks(null);
+      setLivePeaksLoading(false);
+      return;
+    }
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      setLivePeaksLoading((loading) => loading || livePeaksRef.current === null);
+      api
+        .audioPeaks(sessionId, 800, `${audioSize}-${utteranceCount}`)
+        .then((data) => {
+          if (!alive) return;
+          livePeaksRef.current = data;
+          setLivePeaks(data);
+        })
+        .catch(() => {
+          if (!alive) return;
+          livePeaksRef.current = null;
+          setLivePeaks(null);
+        })
+        .finally(() => {
+          if (alive) setLivePeaksLoading(false);
+        });
+    }, 350);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [sessionId, audioAvailable, audioSize, utteranceCount]);
 
   const audioChunkMs = state.session?.settings.audio_chunk_ms ?? 100;
 
@@ -110,10 +153,11 @@ export function SessionPage() {
       ),
     [state.utterances],
   );
-  const timelineTotal = useMemo(
-    () => Math.max(60_000, timelineEnd + 5_000),
-    [timelineEnd],
-  );
+  const audioDuration = state.audio?.duration_ms ?? 0;
+  const timelineTotal = useMemo(() => {
+    const extent = Math.max(timelineEnd, audioDuration);
+    return extent > 0 ? Math.max(extent, MIN_RANGE_MS) : 60_000;
+  }, [timelineEnd, audioDuration]);
   const activeRange = useMemo(
     () =>
       focus
@@ -131,15 +175,6 @@ export function SessionPage() {
           )
         : state.utterances,
     [state.utterances, focus, activeRange.start, rangeEnd],
-  );
-  const rangeSegments = useMemo(
-    () =>
-      state.utterances.map((utterance) => ({
-        id: utterance.id,
-        start: utterance.start_ms,
-        end: utterance.end_ms,
-      })),
-    [state.utterances],
   );
   const rangeLabels = useMemo(
     () => ({
@@ -412,8 +447,17 @@ export function SessionPage() {
                 total={timelineTotal}
                 value={activeRange}
                 onChange={setFocus}
-                segments={rangeSegments}
                 labels={rangeLabels}
+                waveform={{
+                  peaks: livePeaks?.peaks ?? [],
+                  durationMs: livePeaks?.duration_ms ?? state.audio?.duration_ms ?? 0,
+                  currentMs: wordPlayback.playheadMs ?? 0,
+                  loading: livePeaksLoading,
+                  label: t("range.waveform.label"),
+                  loadingLabel: t("recording.waveform.loading"),
+                  emptyLabel: t("range.waveform.empty"),
+                  testId: "live-waveform",
+                }}
               />
               <p className="range-hint">
                 <Icon name="range" size={12} />
@@ -431,6 +475,7 @@ export function SessionPage() {
           <div className="session-grid">
             <div className="session-col">
               <TranscriptPanel
+                sessionId={sessionId}
                 utterances={visibleUtterances}
                 totalCount={state.utterances.length}
                 range={transcriptRange}
@@ -438,7 +483,11 @@ export function SessionPage() {
                 micActive={micActive}
                 connection={state.connection}
                 onPlayWord={wordPlayback.play}
+                onPlayUtterance={wordPlayback.playUtterance}
+                onStop={wordPlayback.stop}
                 playingWord={wordPlayback.playing}
+                playingUtteranceId={wordPlayback.playingUtteranceId}
+                playheadMs={wordPlayback.playheadMs}
                 playbackError={wordPlayback.error}
                 partial={state.partial}
               />

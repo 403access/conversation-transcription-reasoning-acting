@@ -19,6 +19,11 @@ test("replays the recording and benchmarks it with different models", async ({
   await expect(page.getByTestId("transcript-item").first()).toBeVisible({
     timeout: 25_000,
   });
+  const liveWaveform = page.getByTestId("live-waveform");
+  await expect(liveWaveform).toBeVisible();
+  await expect(liveWaveform).toHaveAttribute("data-peaks", /^[1-9][0-9]*$/, {
+    timeout: 15_000,
+  });
   await page.getByRole("button", { name: "Stop listening" }).click();
 
   await page.getByRole("tab", { name: "Recording" }).click();

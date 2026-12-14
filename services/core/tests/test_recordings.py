@@ -153,6 +153,36 @@ def test_recorded_audio_waveform_peaks(client: TestClient) -> None:
     assert max(payload["peaks"][-16:]) == 0.0
 
 
+def test_waveform_peaks_can_target_one_timeline_range(client: TestClient) -> None:
+    session = client.post("/api/sessions", json={"title": "waveform range"}).json()
+    stream_one_utterance(client, session["id"])
+
+    tone = client.get(
+        f"/api/sessions/{session['id']}/audio/peaks",
+        params={"buckets": 40, "start_ms": 100, "end_ms": 900},
+    )
+    assert tone.status_code == 200
+    tone_payload = tone.json()
+    assert len(tone_payload["peaks"]) == 40
+    assert max(tone_payload["peaks"]) > 0.1
+    assert tone_payload["duration_ms"] == 1900
+
+    silence = client.get(
+        f"/api/sessions/{session['id']}/audio/peaks",
+        params={"buckets": 40, "start_ms": 1100, "end_ms": 1800},
+    )
+    assert silence.status_code == 200
+    assert max(silence.json()["peaks"]) == 0.0
+
+    assert (
+        client.get(
+            f"/api/sessions/{session['id']}/audio/peaks",
+            params={"start_ms": 900, "end_ms": 900},
+        ).status_code
+        == 400
+    )
+
+
 def test_waveform_peaks_short_and_missing_recordings(client: TestClient) -> None:
     session = client.post("/api/sessions", json={"title": "short"}).json()
     assert (

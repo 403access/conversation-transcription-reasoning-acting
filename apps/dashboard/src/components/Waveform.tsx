@@ -49,16 +49,18 @@ export function Waveform({
   loadingLabel,
   emptyLabel,
   loading = false,
+  testId = "recording-waveform",
 }: {
   peaks: number[];
   durationMs: number;
   currentMs: number;
-  onSeek: (ms: number) => void;
+  onSeek?: (ms: number) => void;
   label: string;
-  hint: string;
+  hint?: string;
   loadingLabel: string;
   emptyLabel: string;
   loading?: boolean;
+  testId?: string;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -186,18 +188,18 @@ export function Waveform({
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (!peaks.length) return;
+    if (!peaks.length || !onSeek) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = true;
     const ms = timeAt(event.clientX);
-    onSeek(ms);
+    onSeek?.(ms);
     setHover({ x: xAt(ms), ms });
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (!peaks.length) return;
+    if (!peaks.length || !onSeek) return;
     updateHover(event.clientX);
-    if (dragRef.current) onSeek(timeAt(event.clientX));
+    if (dragRef.current) onSeek?.(timeAt(event.clientX));
   };
 
   const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -213,7 +215,7 @@ export function Waveform({
   };
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLCanvasElement>) => {
-    if (!peaks.length) return;
+    if (!peaks.length || !onSeek) return;
     const duration = Math.max(1, durationMs);
     let target: number | null = null;
     if (event.key === "ArrowLeft") target = currentMs - SEEK_STEP_MS;
@@ -222,7 +224,7 @@ export function Waveform({
     else if (event.key === "End") target = duration;
     if (target === null) return;
     event.preventDefault();
-    onSeek(clamp(target, 0, duration));
+    onSeek?.(clamp(target, 0, duration));
   };
 
   const showState = loading || !peaks.length;
@@ -230,36 +232,177 @@ export function Waveform({
 
   return (
     <div className="recording-waveform-block">
-      <div className="recording-waveform" ref={wrapRef} data-testid="recording-waveform" data-peaks={peaks.length}>
+      <div
+        className={`recording-waveform${onSeek ? "" : " is-static"}`}
+        ref={wrapRef}
+        data-testid={testId}
+        data-peaks={peaks.length}
+      >
         <canvas
           ref={canvasRef}
           className="recording-waveform-canvas"
-          role="slider"
-          tabIndex={0}
+          role={onSeek ? "slider" : "img"}
+          tabIndex={onSeek ? 0 : undefined}
           aria-label={label}
-          aria-valuemin={0}
-          aria-valuemax={Math.round(durationMs)}
-          aria-valuenow={Math.round(currentMs)}
-          aria-valuetext={`${formatClock(currentMs)} / ${formatClock(durationMs)}`}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
-          onPointerLeave={onPointerLeave}
-          onKeyDown={onKeyDown}
+          aria-valuemin={onSeek ? 0 : undefined}
+          aria-valuemax={onSeek ? Math.round(durationMs) : undefined}
+          aria-valuenow={onSeek ? Math.round(currentMs) : undefined}
+          aria-valuetext={
+            onSeek ? `${formatClock(currentMs)} / ${formatClock(durationMs)}` : undefined
+          }
+          onPointerDown={onSeek ? onPointerDown : undefined}
+          onPointerMove={onSeek ? onPointerMove : undefined}
+          onPointerUp={onSeek ? onPointerUp : undefined}
+          onPointerCancel={onSeek ? onPointerUp : undefined}
+          onPointerLeave={onSeek ? onPointerLeave : undefined}
+          onKeyDown={onSeek ? onKeyDown : undefined}
         />
         {showState ? (
           <span className="recording-waveform-state">
             {loading ? loadingLabel : emptyLabel}
           </span>
         ) : null}
-        {hover && !showState ? (
+        {hover && !showState && onSeek ? (
           <span className="recording-waveform-tooltip" style={{ left: tooltipLeft }}>
             {formatClock(hover.ms)}
           </span>
         ) : null}
       </div>
-      <p className="recording-waveform-hint">{hint}</p>
+      {hint ? <p className="recording-waveform-hint">{hint}</p> : null}
     </div>
   );
 }
+
+/** Non-interactive waveform used inside transcript rows.
+ *
+ * It shares the recording waveform's canvas renderer (center line, mirrored
+ * pixel bars, played highlight and playhead) but renders just one utterance.
+ */
+export function CompactWaveform({
+  peaks,
+  durationMs,
+  spanMs,
+  currentMs,
+  active = false,
+  label,
+  testId,
+  className,
+}: {
+  peaks: number[];
+  durationMs: number;
+  spanMs?: number;
+  currentMs: number;
+  active?: boolean;
+  label: string;
+  testId?: string;
+  className?: string;
+}) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [width, setWidth] = useState(0);
+  const [height, setHeight] = useState(0);
+
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const observer = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
+      if (!rect) return;
+      setWidth((current) => (Math.abs(current - rect.width) < 1 ? current : rect.width));
+      setHeight((current) => (Math.abs(current - rect.height) < 1 ? current : rect.height));
+    });
+    observer.observe(wrap);
+    setWidth(wrap.clientWidth);
+    setHeight(wrap.clientHeight);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const wrap = wrapRef.current;
+    if (!canvas || !wrap) return;
+    const cssWidth = wrap.clientWidth;
+    const cssHeight = wrap.clientHeight;
+    if (cssWidth <= 0 || cssHeight <= 0) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(cssWidth * dpr);
+    canvas.height = Math.round(cssHeight * dpr);
+    canvas.style.width = `${cssWidth}px`;
+    canvas.style.height = `${cssHeight}px`;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssWidth, cssHeight);
+
+    const styles = getComputedStyle(wrap);
+    const accent = styles.getPropertyValue("--accent").trim() || "#5cf2b6";
+    const cyan = styles.getPropertyValue("--cyan").trim() || "#67c7ff";
+    const line = styles.getPropertyValue("--line").trim() || "#1c2b30";
+
+    const mid = cssHeight / 2;
+    const plotWidth = Math.max(1, cssWidth - PAD * 2);
+    const maxBarHeight = Math.max(2, mid - 4);
+    const timeline = Math.max(1, spanMs ?? durationMs);
+    const waveformFraction = clamp(durationMs / timeline, 0, 1);
+    const waveformWidth = Math.max(1, plotWidth * waveformFraction);
+    const fraction = clamp(currentMs / timeline, 0, 1);
+    const playedX = PAD + plotWidth * fraction;
+
+    ctx.strokeStyle = withAlpha(line, 0.9);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(PAD, mid + 0.5);
+    ctx.lineTo(cssWidth - PAD, mid + 0.5);
+    ctx.stroke();
+
+    if (peaks.length) {
+      const columns = Math.max(1, Math.min(peaks.length, Math.floor(waveformWidth)));
+      const values = toColumns(peaks, columns);
+      const columnWidth = waveformWidth / columns;
+      const barWidth = Math.max(1, columnWidth - (columns > 220 ? 0 : 1));
+      for (let index = 0; index < columns; index += 1) {
+        const x = PAD + index * columnWidth;
+        const amplitude = Math.pow(clamp(values[index], 0, 1), 0.65);
+        const barHeight = Math.max(0.75, amplitude * maxBarHeight);
+        ctx.fillStyle = x < playedX ? accent : withAlpha(accent, 0.24);
+        ctx.fillRect(x, mid - barHeight, barWidth, barHeight * 2);
+      }
+    }
+
+    if (peaks.length && active) {
+      ctx.strokeStyle = withAlpha(accent, 0.9);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(playedX, 2);
+      ctx.lineTo(playedX, cssHeight - 2);
+      ctx.stroke();
+
+      ctx.fillStyle = cyan;
+      ctx.shadowColor = withAlpha(accent, 0.8);
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(playedX, mid, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }, [peaks, durationMs, spanMs, currentMs, width, height, active]);
+
+  const showEmpty = !peaks.length;
+  return (
+    <div
+      className={`transcript-waveform${showEmpty ? " is-empty" : ""}${
+        className ? ` ${className}` : ""
+      }`}
+      ref={wrapRef}
+      role="img"
+      aria-label={label}
+      title={label}
+      data-testid={testId}
+      data-peaks={peaks.length}
+    >
+      <canvas ref={canvasRef} className="transcript-waveform-canvas" aria-hidden="true" />
+    </div>
+  );
+}
+

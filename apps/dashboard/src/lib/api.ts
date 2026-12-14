@@ -388,9 +388,18 @@ export const api = {
     return response.blob();
   },
   audioInfo: (id: string) => request<AudioInfo>(`/api/sessions/${id}/audio/info`),
-  audioPeaks: (id: string, buckets = 800, version?: number | string) => {
+  audioPeaks: (
+    id: string,
+    buckets = 800,
+    version?: number | string,
+    range?: { startMs: number; endMs: number },
+  ) => {
     const params = new URLSearchParams({ buckets: String(buckets) });
     if (version !== undefined) params.set("v", String(version));
+    if (range) {
+      params.set("start_ms", String(Math.max(0, Math.round(range.startMs))));
+      params.set("end_ms", String(Math.max(1, Math.round(range.endMs))));
+    }
     return request<AudioPeaks>(`/api/sessions/${id}/audio/peaks?${params.toString()}`);
   },
   listBenchmarks: (id: string) =>

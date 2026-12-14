@@ -41,6 +41,10 @@
   outline-offset: -2px;
 }
 
+.recording-waveform.is-static .recording-waveform-canvas {
+  cursor: default;
+}
+
 .recording-waveform-state {
   position: absolute;
   inset: 0;

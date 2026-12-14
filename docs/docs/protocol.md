@@ -320,21 +320,25 @@ empty or invalid range returns `400`; a session without recorded audio returns
 
 Returns a compact waveform overview of the recording. `buckets` controls the
 resolution (32–2048, default 800) and each value is the loudest absolute sample
-in its slice, normalized to `0…1`. A session without recorded audio returns
-`404`; the response is not cached because the file grows while recording.
+in its slice, normalized to `0…1`. Optional `start_ms` and `end_ms` query
+parameters restrict the peaks to one timeline window, which the transcript uses
+for per-utterance waveforms. A session without recorded audio returns `404`; the
+response is not cached because the file grows while recording.
 
 ```json
 {
   "available": true,
   "buckets": 800,
   "duration_ms": 112000,
+  "start_ms": 0,
+  "end_ms": 112000,
   "sample_rate": 16000,
   "peaks": [0.0, 0.12, 0.83, 0.0]
 }
 ```
 
 The dashboard draws these peaks above the audio player and uses them for
-click-and-drag seeking.
+click-and-drag seeking, and renders the same waveform style per transcript row.
 
 ### `POST /api/sessions/{id}/benchmark`
 

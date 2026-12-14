@@ -84,6 +84,7 @@ from ctra.recordings import (
     recording_size,
     recordings_usage,
     remove_recording,
+    waveform_peaks,
     wav_header,
 )
 from ctra.resources import (
@@ -768,19 +769,40 @@ def session_audio_peaks(
     request: Request,
     session_id: str,
     buckets: int = Query(default=PEAKS_DEFAULT, ge=PEAKS_MIN, le=PEAKS_MAX),
+    start_ms: int | None = Query(default=None, ge=0),
+    end_ms: int | None = Query(default=None, gt=0),
 ) -> JSONResponse:
-    """Return a compact waveform overview for the recorded PCM."""
+    """Return a compact waveform overview for the recorded PCM.
+
+    Optional ``start_ms``/``end_ms`` restrict the peaks to one timeline window
+    while ``duration_ms`` still reports the full recording length.
+    """
     _get_session_or_404(request, session_id)
     path = recording_path(request.app.state.settings.data_dir, session_id)
     pcm_size = recording_size(path)
     if pcm_size <= 0:
         raise HTTPException(status_code=404, detail="No audio recorded for this session")
-    peaks = incremental_peaks(path, buckets)
+    full_duration = duration_ms(pcm_size)
+    if start_ms is None and end_ms is None:
+        range_start, range_end = 0, full_duration
+        peaks = incremental_peaks(path, buckets)
+    else:
+        range_start = max(0, start_ms or 0)
+        range_end = full_duration if end_ms is None else end_ms
+        if range_end <= range_start:
+            raise HTTPException(
+                status_code=400, detail="end_ms must be greater than start_ms"
+            )
+        peaks = waveform_peaks(
+            path, buckets, start_ms=range_start, end_ms=range_end
+        )
     return JSONResponse(
         {
             "available": bool(peaks),
             "buckets": len(peaks),
-            "duration_ms": duration_ms(pcm_size),
+            "duration_ms": full_duration,
+            "start_ms": range_start,
+            "end_ms": range_end,
             "sample_rate": SAMPLE_RATE,
             "peaks": peaks,
         },
