@@ -203,7 +203,9 @@
 }
 
 .main.main-session {
+  padding-right: 0;
   padding-bottom: 0;
+  padding-left: 0;
 }
 
 .route-outlet {

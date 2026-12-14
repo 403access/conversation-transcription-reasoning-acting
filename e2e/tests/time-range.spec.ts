@@ -242,6 +242,12 @@ test("session details button opens sidebar with session info", async ({
   await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/sessions/${session.id}`);
+  expect(
+    await page.locator(".main").evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.paddingLeft, style.paddingRight].join("|");
+    }),
+  ).toBe("0px|0px");
 
   const titleBox = await page.locator(".session-title").boundingBox();
   const headingBox = await page.locator(".session-title h1").boundingBox();
@@ -265,8 +271,8 @@ test("session details button opens sidebar with session info", async ({
     ).toBeLessThan(2);
     expect(buttonBox.x).toBeGreaterThan(headingBox.x + 200);
   }
-  if (tabsBox && voiceBox && exportBox && controlsBox) {
-    expect(Math.abs(tabsBox.x - 270)).toBeLessThan(2);
+  if (tabsBox && titleBox && voiceBox && exportBox && controlsBox) {
+    expect(Math.abs(tabsBox.x - titleBox.x)).toBeLessThan(2);
     expect(voiceBox.x).toBeGreaterThan(tabsBox.x + tabsBox.width);
     expect(
       Math.abs(exportBox.x + exportBox.width - (controlsBox.x + controlsBox.width)),
