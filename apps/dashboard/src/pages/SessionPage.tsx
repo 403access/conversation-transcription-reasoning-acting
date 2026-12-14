@@ -170,7 +170,7 @@ export function SessionPage() {
           </div>
           <h2>{t("session.connectingTitle")}</h2>
           <p>{t("session.connectingBody")}</p>
-          <Link className="button ghost" to="/">
+          <Link className="button ghost" to="/sessions">
             <Icon name="back" /> {t("session.back")}
           </Link>
         </div>
@@ -198,7 +198,7 @@ export function SessionPage() {
     <div className="page session-page">
       <header className="session-head">
         <div className="session-title">
-          <Link to="/" className="back-link">
+          <Link to="/sessions" className="back-link">
             <Icon name="back" size={14} /> {t("session.allSessions")}
           </Link>
           <h1>{state.session?.title ?? t("sessions.title")}</h1>

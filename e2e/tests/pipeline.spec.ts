@@ -42,7 +42,7 @@ test("session REST contract: create, read, export, delete", async ({ request }) 
 test("websocket streams audio into transcript, reasoning and action artifacts", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/sessions");
   await expect(page.getByRole("heading", { level: 1, name: "Sessions" })).toBeVisible();
 
   await page.getByRole("button", { name: "New session" }).click();

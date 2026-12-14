@@ -45,7 +45,11 @@ function Shell({ children }: { children: ReactNode }) {
         </div>
 
         <nav className="nav">
-          <NavLink to="/" end title={t("nav.sessions")}>
+          <NavLink to="/" end title={t("nav.home")}>
+            <Icon name="sparkles" />
+            <span className="nav-label">{t("nav.home")}</span>
+          </NavLink>
+          <NavLink to="/sessions" title={t("nav.sessions")}>
             <Icon name="wave" />
             <span className="nav-label">{t("nav.sessions")}</span>
           </NavLink>

@@ -8,7 +8,7 @@ export function NotFoundPage() {
       <div className="panel empty-board">
         <h2>{t("notFound.title")}</h2>
         <p>{t("notFound.body")}</p>
-        <Link className="button primary" to="/">
+        <Link className="button primary" to="/sessions">
           {t("notFound.back")}
         </Link>
       </div>

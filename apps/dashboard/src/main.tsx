@@ -12,6 +12,7 @@ import { ResourcesPage } from "./pages/ResourcesPage";
 import { SessionPage } from "./pages/SessionPage";
 import { SessionsPage } from "./pages/SessionsPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { HomePage } from "./pages/HomePage";
 import "./styles.css";
 
 createRoot(document.getElementById("root")!).render(
@@ -20,7 +21,8 @@ createRoot(document.getElementById("root")!).render(
       <BrowserRouter>
         <Routes>
           <Route element={<App />}>
-            <Route index element={<SessionsPage />} />
+            <Route index element={<HomePage />} />
+            <Route path="sessions" element={<SessionsPage />} />
             <Route path="profiles" element={<ProfilesPage />} />
             <Route path="models" element={<Navigate to="/models/overview" replace />} />
             <Route path="models/overview" element={<ModelsPage />} />
