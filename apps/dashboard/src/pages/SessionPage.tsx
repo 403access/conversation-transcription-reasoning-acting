@@ -20,6 +20,10 @@ import {
 import { ProcessingLog } from "../components/ProcessingLog";
 import { ReasoningPanel } from "../components/ReasoningPanel";
 import { RecordingPanel } from "../components/RecordingPanel";
+import {
+  ResizableGroup,
+  type ResizablePaneItem,
+} from "../components/ResizableGroup";
 import { SettingsPanel } from "../components/SettingsPanel";
 import { TimeRange, type TimeRangeValue } from "../components/TimeRange";
 import { TranscriptPanel } from "../components/TranscriptPanel";
@@ -563,6 +567,76 @@ export function SessionPage() {
   const processingPanel = <ProcessingLog activity={state.activity} />;
   const showMergedTimeline =
     liveMerged && (showMeter || showRange || showConversation);
+
+  const mergedPanes: ResizablePaneItem[] = [];
+  if (showMeter) {
+    mergedPanes.push({
+      id: "merged-meter",
+      minSize: stackedLayout ? 80 : 72,
+      style: stackedLayout ? { flex: "0 0 110px" } : { flex: "0 0 auto" },
+      node: (
+        <div className="merged-meter" aria-hidden="true">
+          <div className="merged-meter-plot">
+            <div className="level-meter-grid" aria-hidden="true">
+              {[0, 25, 50, 75, 100].map((tick) => (
+                <span
+                  key={tick}
+                  style={
+                    stackedLayout
+                      ? { left: `${tick}%` }
+                      : { bottom: `${tick}%` }
+                  }
+                />
+              ))}
+            </div>
+            <div
+              className={`level-meter ${micActive ? "level-meter-live" : ""}`}
+            >
+              {meterBarHeights.map((height, index) => (
+                <span
+                  key={index}
+                  className="level-meter-bar"
+                  style={{
+                    transform: stackedLayout
+                      ? `scaleX(${height.toFixed(3)})`
+                      : `scaleY(${height.toFixed(3)})`,
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      ),
+    });
+  }
+  if (showConversation) {
+    mergedPanes.push({
+      id: "merged-conversation",
+      minSize: stackedLayout ? 140 : 120,
+      style: stackedLayout ? { flex: "1.15 1 0%" } : { flex: "0 0 auto" },
+      node: (
+        <div className="merged-conversation">
+          <ConversationCanvas
+            utterances={state.utterances}
+            total={timelineTotal}
+            active={micActive}
+            orientation={stackedLayout ? "vertical" : "horizontal"}
+            embedded
+            exactTotal
+            showTimeLabels={false}
+          />
+        </div>
+      ),
+    });
+  }
+  if (showRange) {
+    mergedPanes.push({
+      id: "merged-range",
+      minSize: stackedLayout ? 140 : 150,
+      style: stackedLayout ? { flex: "1.25 1 0%" } : { flex: "0 0 auto" },
+      node: <div className="merged-range">{timeRangeControl}</div>,
+    });
+  }
   const mergedTimelinePanel = (
     <section className="panel merged-timeline-panel">
       <div
@@ -570,56 +644,144 @@ export function SessionPage() {
           stackedLayout ? "vertical" : "horizontal"
         }`}
       >
-        {showMeter ? (
-          <div className="merged-meter" aria-hidden="true">
-            <div className="merged-meter-plot">
-              <div className="level-meter-grid" aria-hidden="true">
-                {[0, 25, 50, 75, 100].map((tick) => (
-                  <span
-                    key={tick}
-                    style={
-                      stackedLayout
-                        ? { left: `${tick}%` }
-                        : { bottom: `${tick}%` }
-                    }
-                  />
-                ))}
-              </div>
-              <div
-                className={`level-meter ${micActive ? "level-meter-live" : ""}`}
-              >
-                {meterBarHeights.map((height, index) => (
-                  <span
-                    key={index}
-                    className="level-meter-bar"
-                    style={{
-                      transform: stackedLayout
-                        ? `scaleX(${height.toFixed(3)})`
-                        : `scaleY(${height.toFixed(3)})`,
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-        ) : null}
-        {showConversation ? (
-          <div className="merged-conversation">
-            <ConversationCanvas
-              utterances={state.utterances}
-              total={timelineTotal}
-              active={micActive}
-              orientation={stackedLayout ? "vertical" : "horizontal"}
-              embedded
-              exactTotal
-              showTimeLabels={false}
-            />
-          </div>
-        ) : null}
-        {showRange ? <div className="merged-range">{timeRangeControl}</div> : null}
+        <ResizableGroup
+          className="merged-timeline-panes"
+          orientation={stackedLayout ? "horizontal" : "vertical"}
+          minSize={80}
+          panes={mergedPanes}
+        />
       </div>
     </section>
   );
+
+  const rightColumnPanes: ResizablePaneItem[] = [];
+  if (showReasoning) {
+    rightColumnPanes.push({ id: "reasoning", node: reasoningPanel, minSize: 90 });
+  }
+  if (showActions) {
+    rightColumnPanes.push({ id: "actions", node: actionsPanel, minSize: 90 });
+  }
+  if (showProcessing) {
+    rightColumnPanes.push({ id: "processing", node: processingPanel, minSize: 90 });
+  }
+  const rightColumn = (
+    <ResizableGroup
+      className="session-col"
+      orientation="vertical"
+      minSize={90}
+      panes={rightColumnPanes}
+    />
+  );
+
+  const gridPanes: ResizablePaneItem[] = [];
+  if (showTranscript) {
+    gridPanes.push({
+      id: "transcript",
+      node: transcriptPanel,
+      style: { flex: "1.12 1 0%" },
+      minSize: 240,
+    });
+  }
+  if (showRightColumn) {
+    gridPanes.push({
+      id: "right",
+      node: rightColumn,
+      style: { flex: "0.88 1 0%" },
+      minSize: 240,
+    });
+  }
+  const gridPanel = showGrid ? (
+    <ResizableGroup
+      className={`session-grid${showTranscript && showRightColumn ? "" : " is-single"}`}
+      orientation="horizontal"
+      minSize={240}
+      panes={gridPanes}
+    />
+  ) : null;
+
+  const rootPanes: ResizablePaneItem[] = [];
+  if (liveMerged) {
+    if (showMergedTimeline) {
+      rootPanes.push({ id: "merged", node: mergedTimelinePanel, minSize: 180 });
+    }
+  } else {
+    if (showMeter) rootPanes.push({ id: "meter", node: meterPanel, minSize: 120 });
+    if (showRange) rootPanes.push({ id: "range", node: rangePanel, minSize: 140 });
+    if (showConversation) {
+      rootPanes.push({ id: "conversation", node: conversationPanel, minSize: 130 });
+    }
+  }
+  if (gridPanel) rootPanes.push({ id: "grid", node: gridPanel, minSize: 180 });
+
+  const stackedPanes: ResizablePaneItem[] = [];
+  const stackedPaneStyle = { flex: "1 0 340px" };
+  if (liveMerged) {
+    if (showMergedTimeline) {
+      stackedPanes.push({
+        id: "merged",
+        node: mergedTimelinePanel,
+        style: { flex: "1 0 696px" },
+        minSize: 460,
+      });
+    }
+  } else {
+    if (showMeter) {
+      stackedPanes.push({
+        id: "meter",
+        node: meterPanel,
+        style: stackedPaneStyle,
+        minSize: 240,
+      });
+    }
+    if (showRange) {
+      stackedPanes.push({
+        id: "range",
+        node: rangePanel,
+        style: stackedPaneStyle,
+        minSize: 240,
+      });
+    }
+    if (showConversation) {
+      stackedPanes.push({
+        id: "conversation",
+        node: conversationPanel,
+        style: stackedPaneStyle,
+        minSize: 240,
+      });
+    }
+  }
+  if (showTranscript) {
+    stackedPanes.push({
+      id: "transcript",
+      node: transcriptPanel,
+      style: stackedPaneStyle,
+      minSize: 240,
+    });
+  }
+  if (showReasoning) {
+    stackedPanes.push({
+      id: "reasoning",
+      node: reasoningPanel,
+      style: stackedPaneStyle,
+      minSize: 240,
+    });
+  }
+  if (showActions) {
+    stackedPanes.push({
+      id: "actions",
+      node: actionsPanel,
+      style: stackedPaneStyle,
+      minSize: 240,
+    });
+  }
+  if (showProcessing) {
+    stackedPanes.push({
+      id: "processing",
+      node: processingPanel,
+      style: stackedPaneStyle,
+      minSize: 240,
+    });
+  }
 
   return (
     <div className="page session-page">
@@ -873,56 +1035,22 @@ export function SessionPage() {
           aria-labelledby="session-tab-live"
         >
           {liveLayout === "stacked" ? (
-            <div
+            <ResizableGroup
               className="live-layout-stacked"
-              ref={stackedRef}
+              orientation="horizontal"
+              minSize={240}
+              panes={stackedPanes}
+              rootRef={stackedRef}
               style={stackedHeight ? { height: `${stackedHeight}px` } : undefined}
-              data-testid="live-layout-stacked"
-            >
-              {liveMerged ? (
-                showMergedTimeline ? mergedTimelinePanel : null
-              ) : (
-                <>
-                  {showMeter ? meterPanel : null}
-                  {showRange ? rangePanel : null}
-                  {showConversation ? conversationPanel : null}
-                </>
-              )}
-              {showTranscript ? transcriptPanel : null}
-              {showReasoning ? reasoningPanel : null}
-              {showActions ? actionsPanel : null}
-              {showProcessing ? processingPanel : null}
-            </div>
+              testId="live-layout-stacked"
+            />
           ) : (
-            <>
-              {liveMerged ? (
-                showMergedTimeline ? mergedTimelinePanel : null
-              ) : (
-                <>
-                  {showMeter ? meterPanel : null}
-                  {showRange ? rangePanel : null}
-                  {showConversation ? conversationPanel : null}
-                </>
-              )}
-              {showGrid ? (
-                <div
-                  className={`session-grid${
-                    showTranscript && showRightColumn ? "" : " is-single"
-                  }`}
-                >
-                  {showTranscript ? (
-                    <div className="session-col">{transcriptPanel}</div>
-                  ) : null}
-                  {showRightColumn ? (
-                    <div className="session-col">
-                      {showReasoning ? reasoningPanel : null}
-                      {showActions ? actionsPanel : null}
-                      {showProcessing ? processingPanel : null}
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-            </>
+            <ResizableGroup
+              className="live-layout-default"
+              orientation="vertical"
+              minSize={100}
+              panes={rootPanes}
+            />
           )}
         </div>
       ) : tab === "recording" ? (

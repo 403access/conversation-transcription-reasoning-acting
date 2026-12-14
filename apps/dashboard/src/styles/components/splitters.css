@@ -1,0 +1,149 @@
+/* Resizable pane groups and draggable splitters between Live areas. */
+
+.resizable-group {
+  min-width: 0;
+  min-height: 0;
+}
+
+.resizable-group.is-horizontal {
+  display: flex;
+  flex-direction: row;
+}
+
+.resizable-group.is-vertical {
+  display: flex;
+  flex-direction: column;
+}
+
+.resizable-group.is-resizing {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.resizable-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.resizable-pane > * {
+  min-width: 0;
+}
+
+.resizable-pane.has-size {
+  overflow: hidden;
+}
+
+.resizable-pane.has-size > .panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.resizable-pane.has-size > .panel > .panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.pane-splitter {
+  position: absolute;
+  z-index: 8;
+  touch-action: none;
+  outline: none;
+  -webkit-appearance: none;
+}
+
+.pane-splitter.is-vertical {
+  top: 0;
+  bottom: 0;
+  right: -14px;
+  width: 28px;
+  cursor: col-resize;
+}
+
+.pane-splitter.is-horizontal {
+  left: 0;
+  right: 0;
+  bottom: -14px;
+  height: 28px;
+  cursor: row-resize;
+}
+
+.pane-splitter::before {
+  content: "";
+  position: absolute;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(92, 242, 182, 0.55);
+  opacity: 0;
+  transition: opacity 130ms ease, transform 130ms ease;
+}
+
+.pane-splitter.is-vertical::before {
+  top: 10px;
+  bottom: 10px;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%) scaleY(0.5);
+}
+
+.pane-splitter.is-horizontal::before {
+  top: 50%;
+  left: 10px;
+  right: 10px;
+  height: 2px;
+  transform: translateY(-50%) scaleX(0.5);
+}
+
+.pane-splitter:hover::before,
+.pane-splitter:focus-visible::before,
+.resizable-group.is-resizing .pane-splitter:active::before {
+  opacity: 0.85;
+}
+
+.pane-splitter:hover::before,
+.pane-splitter:focus-visible::before {
+  transform: translateX(-50%) scaleY(1);
+}
+
+.pane-splitter.is-horizontal:hover::before,
+.pane-splitter.is-horizontal:focus-visible::before {
+  transform: translateY(-50%) scaleX(1);
+}
+
+.pane-splitter.is-vertical::after,
+.pane-splitter.is-horizontal::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  border: 1px solid rgba(92, 242, 182, 0.42);
+  background: rgba(6, 12, 14, 0.9);
+  box-shadow: 0 0 10px rgba(92, 242, 182, 0.18);
+  opacity: 0;
+  transition: opacity 130ms ease;
+}
+
+.pane-splitter.is-vertical::after {
+  width: 5px;
+  height: 26px;
+}
+
+.pane-splitter.is-horizontal::after {
+  width: 26px;
+  height: 5px;
+}
+
+.pane-splitter:hover::after,
+.pane-splitter:focus-visible::after {
+  opacity: 1;
+}
+
+.resizable-group.is-resizing .pane-splitter {
+  pointer-events: none;
+}

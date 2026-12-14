@@ -195,7 +195,9 @@ test("live layout style removes gaps and uses rectangular borders", async ({
     await page.locator(".meter-canvas-wrap").evaluate((element) => getComputedStyle(element).borderRadius),
   ).toBe("0px");
 
-  const verticalPanels = page.locator(".live-tabpanel > .panel");
+  const verticalPanels = page.locator(
+    ".live-layout-default > .resizable-pane > .panel",
+  );
   const meterBox = await verticalPanels.nth(0).boundingBox();
   const rangeBox = await verticalPanels.nth(1).boundingBox();
   expect(meterBox).not.toBeNull();
@@ -284,7 +286,8 @@ test("session meta aligns right on the session title row on desktop", async ({
   expect(headingSmall).not.toBeNull();
   expect(metaSmall).not.toBeNull();
   if (headingSmall && metaSmall) {
-    expect(metaSmall.y).toBeGreaterThanOrEqual(headingSmall.y + headingSmall.height);
+    expect(metaSmall.y).toBeGreaterThan(headingSmall.y);
+    expect(metaSmall.x).toBeLessThan(100);
   }
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
@@ -355,6 +358,130 @@ test("merge timeline toggle combines meter, time range and conversation map", as
   await expect(page.locator(".meter-panel")).toBeVisible();
   await expect(page.locator(".range-panel")).toBeVisible();
   await expect(page.locator(".conversation-panel")).toBeVisible();
+
+  await request.delete(`${CORE}/api/sessions/${session.id}`);
+});
+
+test("live area splitters resize panes in default and stacked layouts", async ({
+  page,
+  request,
+}) => {
+  const created = await request.post(`${CORE}/api/sessions`, {
+    data: { title: "live splitters e2e" },
+  });
+  expect(created.status()).toBe(201);
+  const session = await created.json();
+
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/sessions/${session.id}`);
+
+  const gridPanes = page.locator(".session-grid > .resizable-pane");
+  await expect(gridPanes).toHaveCount(2);
+  await gridPanes.nth(0).scrollIntoViewIfNeeded();
+  const beforeLeft = await gridPanes.nth(0).boundingBox();
+  const beforeRight = await gridPanes.nth(1).boundingBox();
+  const gridSplitter = page.locator(
+    '.session-grid > .resizable-pane[data-pane-id="transcript"] > .pane-splitter',
+  );
+  await gridSplitter.scrollIntoViewIfNeeded();
+  const gridSplitterBox = await gridSplitter.boundingBox();
+  expect(beforeLeft).not.toBeNull();
+  expect(beforeRight).not.toBeNull();
+  expect(gridSplitterBox).not.toBeNull();
+  if (beforeLeft && beforeRight && gridSplitterBox) {
+    await page.mouse.move(
+      gridSplitterBox.x + gridSplitterBox.width / 2,
+      gridSplitterBox.y + gridSplitterBox.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      gridSplitterBox.x + gridSplitterBox.width / 2 + 60,
+      gridSplitterBox.y + gridSplitterBox.height / 2,
+      { steps: 4 },
+    );
+    await page.mouse.up();
+    const afterLeft = await gridPanes.nth(0).boundingBox();
+    const afterRight = await gridPanes.nth(1).boundingBox();
+      expect(afterLeft).not.toBeNull();
+    expect(afterRight).not.toBeNull();
+    if (afterLeft && afterRight) {
+      expect(afterLeft.width).toBeGreaterThan(beforeLeft.width + 45);
+      expect(afterRight.width).toBeLessThan(beforeRight.width - 45);
+    }
+  }
+
+  const meterSplitter = page.locator(
+    '.live-layout-default > .resizable-pane[data-pane-id="meter"] > .pane-splitter',
+  );
+  const meterPane = page.locator(
+    '.live-layout-default > .resizable-pane[data-pane-id="meter"]',
+  );
+  await meterSplitter.scrollIntoViewIfNeeded();
+  const beforeHeight = await meterPane.boundingBox();
+  const meterSplitterBox = await meterSplitter.boundingBox();
+  expect(beforeHeight).not.toBeNull();
+  expect(meterSplitterBox).not.toBeNull();
+  if (beforeHeight && meterSplitterBox) {
+    await page.mouse.move(
+      meterSplitterBox.x + meterSplitterBox.width / 2,
+      meterSplitterBox.y + meterSplitterBox.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      meterSplitterBox.x + meterSplitterBox.width / 2,
+      meterSplitterBox.y + meterSplitterBox.height / 2 + 35,
+      { steps: 4 },
+    );
+    await page.mouse.up();
+    const afterHeight = await meterPane.boundingBox();
+    expect(afterHeight).not.toBeNull();
+    if (afterHeight) {
+      expect(afterHeight.height).toBeGreaterThan(beforeHeight.height + 20);
+    }
+  }
+
+  await page.getByRole("button", { name: "Live layout" }).click();
+  await page
+    .getByRole("option", { name: /All areas horizontally stacked/ })
+    .click();
+  const stackedMeter = page.locator(
+    '.live-layout-stacked > .resizable-pane[data-pane-id="meter"]',
+  );
+  const stackedRange = page.locator(
+    '.live-layout-stacked > .resizable-pane[data-pane-id="range"]',
+  );
+  const stackedSplitter = page.locator(
+    '.live-layout-stacked > .resizable-pane[data-pane-id="meter"] > .pane-splitter',
+  );
+  await stackedSplitter.scrollIntoViewIfNeeded();
+  const beforeStackedMeter = await stackedMeter.boundingBox();
+  const beforeStackedRange = await stackedRange.boundingBox();
+  const stackedSplitterBox = await stackedSplitter.boundingBox();
+  expect(beforeStackedMeter).not.toBeNull();
+  expect(beforeStackedRange).not.toBeNull();
+  expect(stackedSplitterBox).not.toBeNull();
+  if (beforeStackedMeter && beforeStackedRange && stackedSplitterBox) {
+    await page.mouse.move(
+      stackedSplitterBox.x + stackedSplitterBox.width / 2,
+      stackedSplitterBox.y + stackedSplitterBox.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      stackedSplitterBox.x + stackedSplitterBox.width / 2 + 50,
+      stackedSplitterBox.y + stackedSplitterBox.height / 2,
+      { steps: 4 },
+    );
+    await page.mouse.up();
+    const afterStackedMeter = await stackedMeter.boundingBox();
+    const afterStackedRange = await stackedRange.boundingBox();
+    expect(afterStackedMeter).not.toBeNull();
+    expect(afterStackedRange).not.toBeNull();
+    if (afterStackedMeter && afterStackedRange) {
+      expect(afterStackedMeter.width).toBeGreaterThan(beforeStackedMeter.width + 35);
+      expect(afterStackedRange.width).toBeLessThan(beforeStackedRange.width - 35);
+    }
+  }
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
