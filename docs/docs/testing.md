@@ -68,11 +68,13 @@ the stored run by language, speaker count, content kind, profile, decade or
 clip length: WER and p95 bars, a model × parameter heatmap, a WER-versus-length
 scatter and an accuracy-versus-latency bubble chart, plus catalog composition
 bars for all 500 clips. The page has **Overview**, **Content** and **Analysis** tabs. Overview carries
-the title, introduction, model picker, run control and model comparison so the
-other tabs can use the full canvas; Content is the filterable 500-clip catalog;
-Analysis holds the breakdown charts and live run log, with the charts on the
-left and the run log in a sticky right rail. Below 1180 px the rail moves above
-the charts. WER, p95 and RTF are explained
+the title, introduction and model list. Model rows have a benchmark checkbox,
+installed status and stored scores; the first model is always selected and
+opens a sidebar with its engine, licence-relevant status, metrics and
+per-profile/per-language WER. Running from the list shows a progress bar and
+per-row counts. Content is the filterable 500-clip catalog; Analysis holds the
+breakdown charts and live run log, with the charts on the left and the run log
+in a sticky right rail. Below 1180 px the rail moves above the charts. WER, p95 and RTF are explained
 by tooltips on the table headers and chart axes, plus a collapsible glossary
 under the model comparison.
 

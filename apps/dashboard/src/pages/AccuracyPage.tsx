@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { AccuracyInsights } from "../components/AccuracyInsights";
+import { ModelComparison } from "../components/ModelComparison";
 import {
   EvalRunLog,
   type EvalLogEntry,
@@ -19,7 +20,6 @@ import { useI18n, type TranslationKey } from "../lib/i18n";
 import type {
   AsrEvalResult,
   EvalFixture,
-  EvalModelSummary,
   EvalProfile,
   EvalRow,
 } from "../lib/protocol";
@@ -78,12 +78,6 @@ function werTone(value: number | null | undefined): string {
 
 function profileKey(profile: EvalProfile): TranslationKey {
   return `accuracy.profile.${profile}` as TranslationKey;
-}
-
-function engineForModel(model: string): string {
-  if (model === "parakeet-tdt-0.6b-v3") return "sherpa-onnx";
-  if (model === "apple-speech") return "apple-speech";
-  return "faster-whisper";
 }
 
 function kindLabel(kind: string | undefined, t: (key: TranslationKey) => string): string {
@@ -145,125 +139,6 @@ function speakerLabel(count: number | undefined, t: (key: TranslationKey, vars?:
   if (!count) return "—";
   if (count === 1) return t("accuracy.card.speaker");
   return t("accuracy.card.speakers", { count });
-}
-
-function ModelPicker({
-  models,
-  installed,
-  selected,
-  onToggle,
-  onSelectInstalled,
-  onClear,
-  disabled,
-}: {
-  models: string[];
-  installed: string[];
-  selected: string[];
-  onToggle: (model: string) => void;
-  onSelectInstalled: () => void;
-  onClear: () => void;
-  disabled: boolean;
-}) {
-  const { t } = useI18n();
-  if (!models.length) return null;
-  return (
-    <div className="accuracy-model-picker-wrap">
-      <div className="accuracy-model-picker" role="group" aria-label="ASR models">
-        {models.map((model) => (
-          <label
-            key={model}
-            className={`accuracy-model${selected.includes(model) ? " is-selected" : ""}`}
-            title={installed.includes(model) ? t("accuracy.models.installed") : undefined}
-          >
-            <input
-              type="checkbox"
-              checked={selected.includes(model)}
-              onChange={() => onToggle(model)}
-              disabled={disabled}
-            />
-            <span>{model}</span>
-            {installed.includes(model) ? (
-              <i className="accuracy-model-dot" aria-label={t("accuracy.models.installed")} />
-            ) : null}
-          </label>
-        ))}
-      </div>
-      <div className="accuracy-model-actions">
-        <button
-          type="button"
-          className="button ghost tiny"
-          onClick={onSelectInstalled}
-          disabled={disabled || !installed.length || installed.every((model) => selected.includes(model))}
-        >
-          {t("accuracy.models.selectInstalled")}
-        </button>
-        <button
-          type="button"
-          className="button ghost tiny"
-          onClick={onClear}
-          disabled={disabled || !selected.length}
-        >
-          {t("accuracy.models.clear")}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function SummaryTable({
-  summary,
-  best,
-}: {
-  summary: EvalModelSummary[];
-  best: string | null;
-}) {
-  const { t } = useI18n();
-  return (
-    <div className="accuracy-table-wrap">
-      <table className="accuracy-table">
-        <thead>
-          <tr>
-            <th>{t("accuracy.table.model")}</th>
-            <th>{t("accuracy.table.engine")}</th>
-            <th className="num">
-              <abbr title={t("accuracy.glossary.wer")}>{t("accuracy.table.wer")}</abbr>
-            </th>
-            <th className="num">
-              <abbr title={t("accuracy.glossary.p95")}>{t("accuracy.table.p95")}</abbr>
-            </th>
-            <th className="num">
-              <abbr title={t("accuracy.glossary.rtf")}>{t("accuracy.table.rtf")}</abbr>
-            </th>
-            <th className="num">{t("accuracy.table.fixtures")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {summary.map((row) => (
-            <tr key={row.model} className={row.model === best ? "is-best" : undefined}>
-              <td>
-                <strong>{row.model}</strong>
-                {row.model === best ? (
-                  <span className="badge badge-accent">{t("accuracy.table.best")}</span>
-                ) : null}
-                {row.fixtures === 0 ? (
-                  <span className="badge badge-muted">{t("accuracy.table.unscored")}</span>
-                ) : null}
-              </td>
-              <td className="muted">{row.engine}</td>
-              <td className="num">{percent(row.wer)}</td>
-              <td className="num">
-                {row.fixtures === 0 ? "—" : `${Math.round(row.p95_ms)} ms`}
-              </td>
-              <td className="num">
-                {row.mean_realtime_factor ? `${row.mean_realtime_factor.toFixed(1)}×` : "—"}
-              </td>
-              <td className="num">{row.fixtures === 0 ? "—" : row.fixtures}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
 }
 
 function FixtureCard({
@@ -697,6 +572,9 @@ export function AccuracyPage() {
   const [selected, setSelected] = useState<string[]>([]);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [modelProgress, setModelProgress] = useState<
+    Record<string, { done: number; total: number }>
+  >({});
   const [logs, setLogs] = useState<EvalLogEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -772,12 +650,20 @@ export function AccuracyPage() {
     setError(null);
     setLogs([]);
     setProgress({ done: 0, total: fixtures.length });
+    setModelProgress(
+      Object.fromEntries(selected.map((model) => [model, { done: 0, total: fixtures.length }])),
+    );
     try {
       await api.runAsrEval(
         selected,
         (event) => {
           if (event.type === "start") {
             setProgress({ done: 0, total: event.fixtures.length });
+            setModelProgress(
+              Object.fromEntries(
+                event.models.map((model) => [model, { done: 0, total: event.fixtures.length }]),
+              ),
+            );
             appendLog({
               kind: "start",
               models: event.models,
@@ -785,6 +671,13 @@ export function AccuracyPage() {
             });
           } else if (event.type === "fixture") {
             setProgress({ done: event.index, total: event.total });
+            setModelProgress((current) => {
+              const next = { ...current };
+              for (const row of event.rows) {
+                next[row.model] = { done: event.index, total: event.total };
+              }
+              return next;
+            });
             for (const row of event.rows) {
               appendLog({
                 kind: "fixture",
@@ -839,24 +732,6 @@ export function AccuracyPage() {
     if (!scored.length) return null;
     return scored.reduce((best, row) => (row.wer! < best.wer! ? row : best)).model;
   }, [result]);
-
-  const summaryRows = useMemo(() => {
-    const rows = [...(result?.summary ?? [])];
-    const known = new Set(rows.map((row) => row.model));
-    for (const model of installed) {
-      if (known.has(model)) continue;
-      rows.push({
-        model,
-        engine: engineForModel(model),
-        fixtures: 0,
-        wer: null,
-        p95_ms: 0,
-        mean_realtime_factor: null,
-        failures: 0,
-      });
-    }
-    return rows;
-  }, [installed, result]);
 
   const fixturesById = useMemo(() => {
     const map = new Map(fixtures.map((fixture) => [fixture.id, fixture]));
@@ -1013,6 +888,7 @@ export function AccuracyPage() {
     if (page > pageCount) setPage(pageCount);
   }, [page, pageCount]);
 
+
   const selectedFixture = selectedId ? fixturesById.get(selectedId) ?? null : null;
   const selectedRows = selectedFixture ? rowsByFixture.get(selectedFixture.id) ?? [] : [];
 
@@ -1130,27 +1006,6 @@ export function AccuracyPage() {
             })}
           </p>
         </div>
-        <div className="accuracy-run">
-          <ModelPicker
-            models={available}
-            installed={installed}
-            selected={selected}
-            onToggle={toggleModel}
-            onSelectInstalled={() => setSelected(installed)}
-            onClear={() => setSelected([])}
-            disabled={running}
-          />
-          <button
-            type="button"
-            className="button primary"
-            onClick={() => void run()}
-            disabled={running || !selected.length}
-            data-testid="eval-run"
-          >
-            <Icon name={running ? "bolt" : "gauge"} size={16} />
-            {running ? t("accuracy.running") : t("accuracy.run")}
-          </button>
-        </div>
       </header>
           {result ? (
         <>
@@ -1161,46 +1016,24 @@ export function AccuracyPage() {
             })}
           </p>
 
-          <section className="panel">
-            <header className="panel-head">
-              <div>
-                <h2>{t("accuracy.summary.title")}</h2>
-                <p>{t("accuracy.summary.subtitle")}</p>
-              </div>
-            </header>
-            <SummaryTable summary={summaryRows} best={bestModel} />
-            {ordered.length > result.fixtures.length ? (
-              <p className="accuracy-coverage muted small">
-                {t("accuracy.summary.coverage", {
-                  scored: result.fixtures.length,
-                  total: ordered.length,
-                })}
-              </p>
-            ) : null}
-            <details className="accuracy-glossary">
-              <summary>{t("accuracy.glossary.title")}</summary>
-              <dl>
-                <div>
-                  <dt>
-                    <abbr title={t("accuracy.glossary.wer")}>{t("accuracy.table.wer")}</abbr>
-                  </dt>
-                  <dd>{t("accuracy.glossary.wer")}</dd>
-                </div>
-                <div>
-                  <dt>
-                    <abbr title={t("accuracy.glossary.p95")}>{t("accuracy.table.p95")}</abbr>
-                  </dt>
-                  <dd>{t("accuracy.glossary.p95")}</dd>
-                </div>
-                <div>
-                  <dt>
-                    <abbr title={t("accuracy.glossary.rtf")}>{t("accuracy.table.rtf")}</abbr>
-                  </dt>
-                  <dd>{t("accuracy.glossary.rtf")}</dd>
-                </div>
-              </dl>
-            </details>
-          </section>
+          <ModelComparison
+            available={available}
+            installed={installed}
+            summary={result.summary}
+            resultRows={result.rows}
+            fixturesById={fixturesById}
+            selected={selected}
+            onToggleSelected={toggleModel}
+            onSelectInstalled={() => setSelected(installed)}
+            onClear={() => setSelected([])}
+            running={running}
+            progress={progress}
+            modelProgress={modelProgress}
+            onRun={() => void run()}
+            best={bestModel}
+            scoredClips={result.fixtures.length}
+            totalClips={ordered.length}
+          />
         </>
       ) : (
         <section className="panel empty" data-testid="eval-empty">

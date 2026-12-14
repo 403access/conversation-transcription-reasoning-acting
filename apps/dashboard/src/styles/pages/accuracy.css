@@ -1742,3 +1742,229 @@
   font-size: 11px;
   line-height: 1.5;
 }
+
+/* ------------------------------------------------------------ model comparison */
+.accuracy-models-head {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.accuracy-model-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.accuracy-model-progress {
+  padding: 0 18px 12px;
+}
+
+.accuracy-model-progress-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.accuracy-model-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 14px;
+  padding: 0 18px 18px;
+  align-items: start;
+}
+
+.accuracy-model-list {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.accuracy-model-table {
+  width: 100%;
+  min-width: 0;
+}
+
+.accuracy-model-table tbody tr {
+  cursor: pointer;
+}
+
+.accuracy-model-table tbody tr:hover td {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.accuracy-model-table tbody tr.is-selected td {
+  background: rgba(92, 242, 182, 0.05);
+}
+
+.accuracy-model-select {
+  width: 34px;
+  text-align: center;
+}
+
+.accuracy-model-select input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.accuracy-model-row-progress {
+  color: #8ff0c8;
+  font-family: var(--mono);
+  font-size: 9.5px;
+}
+
+.accuracy-model-detail {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(2, 7, 9, 0.35);
+}
+
+.accuracy-model-detail header h3 {
+  margin: 4px 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.accuracy-model-detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.accuracy-model-detail-include {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.accuracy-model-detail-include input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.accuracy-model-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.accuracy-model-metrics div {
+  padding: 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+}
+
+.accuracy-model-metrics dt {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.accuracy-model-metrics dd {
+  margin: 3px 0 0;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.accuracy-model-detail-description {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.accuracy-model-detail-section h4 {
+  margin: 0 0 7px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.accuracy-model-breakdown-row {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr) 78px;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 5px;
+}
+
+.accuracy-model-breakdown-label {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accuracy-model-breakdown-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.accuracy-model-breakdown-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2c8f73, var(--accent));
+}
+
+.accuracy-model-breakdown-value {
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  text-align: right;
+}
+
+.accuracy-model-breakdown-value em {
+  margin-left: 4px;
+  color: var(--muted);
+  font-style: normal;
+}
+
+.accuracy-model-detail .accuracy-glossary {
+  margin: 0;
+  padding-top: 8px;
+}
+
+.accuracy-model-detail-empty {
+  margin: 0;
+  line-height: 1.5;
+}
+
+@media (max-width: 1180px) {
+  .accuracy-model-stage {
+    grid-template-columns: 1fr;
+  }
+
+  .accuracy-model-detail {
+    position: static;
+  }
+}
+
+.accuracy-model-table {
+  font-size: 12px;
+}
+
+.accuracy-model-table th,
+.accuracy-model-table td {
+  padding: 8px 9px;
+}
