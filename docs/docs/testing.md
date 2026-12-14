@@ -71,10 +71,12 @@ bars for all 500 clips. The page has **Overview**, **Content** and **Analysis** 
 the title, introduction and model list. Model rows have a benchmark checkbox,
 installed status and stored scores; the first model is always selected and
 opens a sidebar with its engine, licence-relevant status, metrics and
-per-profile/per-language WER. Running from the list shows a progress bar,
-per-row counts and queued/running/done badges. The same badges and a model
-progress bar follow an external benchmark when it writes
-`data/evals/asr-status.json`. Content is the filterable 500-clip catalog; Analysis holds the
+per-profile/per-language WER, plus a scrollable per-clip list with each video's
+WER and p95 latency. Running from the list shows clip progress, per-row counts,
+live clip results and queued/running/done badges. An external benchmark
+writing `data/evals/asr-status.json` publishes the same clip progress, partial
+rows and finished models; the selected sidebar follows both running and
+finished models, refreshing stored results as models complete. Content is the filterable 500-clip catalog; Analysis holds the
 breakdown charts and live run log, with the charts on the left and the run log
 in a sticky right rail. Below 1180 px the rail moves above the charts. WER, p95 and RTF are explained
 by tooltips on the table headers and chart axes, plus a collapsible glossary

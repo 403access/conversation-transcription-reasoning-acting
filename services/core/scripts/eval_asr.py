@@ -15,7 +15,10 @@ import asyncio
 import importlib.util
 import json
 import sys
+from dataclasses import replace
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from ctra.asr.apple_speech import default_binary as apple_binary
 from ctra.asr.catalog import (
@@ -31,12 +34,15 @@ from ctra.asr_eval import (
     FIXTURES_DIR,
     FixtureError,
     check_budgets,
-    evaluate,
     format_detail,
     format_table,
+    iter_evaluate,
     load_manifest,
     results_path,
     save_result,
+    save_status,
+    status_path,
+    summarise,
 )
 from ctra.config import load_settings
 from ctra.engines import EngineStatus
@@ -85,6 +91,10 @@ def build_engines(models: list[str]) -> EngineStatus:
     )
 
 
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -107,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--no-save",
         action="store_true",
-        help="do not update the dashboard's stored result",
+        help="do not update the dashboard's stored result or live status",
     )
     parser.add_argument("--detail", action="store_true", help="print one row per fixture")
     parser.add_argument("--max-wer", type=float, help="fail above this WER (0-1)")
@@ -127,17 +137,124 @@ def main(argv: list[str] | None = None) -> int:
             print(f"no fixtures matched {args.only}", file=sys.stderr)
             return 2
 
+    settings = load_settings()
     engines = build_engines(args.models)
-    result = asyncio.run(
-        evaluate(
+    model_list = list(args.models)
+    fixture_by_id = {fixture.id: fixture for fixture in fixtures}
+    total_duration = round(sum(fixture.duration_s or 0 for fixture in fixtures), 1)
+    stored = results_path(settings.data_dir)
+    status_file = status_path(settings.data_dir)
+    write_status = not args.no_save
+
+    rows: list[dict[str, Any]] = []
+    completed: list[str] = []
+    progress: dict[str, dict[str, Any]] = {}
+    result: dict[str, Any] | None = None
+
+    def publish(
+        *,
+        running: bool,
+        current: str | None,
+        queued: list[str],
+        partial_rows: list[dict[str, Any]] | None = None,
+    ) -> None:
+        if not write_status:
+            return
+        save_status(
+            status_file,
+            {
+                "running": running,
+                "models": model_list,
+                "completed": list(completed),
+                "current": current,
+                "queued": list(queued),
+                "progress": progress,
+                "rows": partial_rows or [],
+                "updated_at": _now(),
+            },
+        )
+
+    async def evaluate_model(
+        model: str,
+        queued: list[str],
+        model_rows: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        model_result: dict[str, Any] | None = None
+        processed_duration = 0.0
+        async for event in iter_evaluate(
             fixtures,
-            models=args.models,
-            engines=engines,
+            models=[model],
+            engines=replace(engines, asr_model=model),
             vad_threshold=args.vad_threshold,
             silence_ms=args.silence_ms,
             max_utterance_ms=args.max_utterance_ms,
-        )
-    )
+        ):
+            if event["type"] == "fixture":
+                model_rows.extend(event["rows"])
+                fixture = fixture_by_id.get(event["fixture"])
+                if fixture is not None:
+                    processed_duration += fixture.duration_s or 0
+                progress[model] = {
+                    "done": event["index"],
+                    "total": event["total"],
+                    "duration_s": round(processed_duration, 1),
+                    "total_duration_s": total_duration,
+                }
+                publish(
+                    running=True,
+                    current=model,
+                    queued=queued,
+                    partial_rows=model_rows,
+                )
+            elif event["type"] == "done":
+                model_result = event["result"]
+        if model_result is None:
+            raise FixtureError(f"evaluation for '{model}' produced no result")
+        return model_result
+
+    try:
+        for index, model in enumerate(model_list):
+            queued = model_list[index + 1 :]
+            progress[model] = {
+                "done": 0,
+                "total": len(fixtures),
+                "duration_s": 0.0,
+                "total_duration_s": total_duration,
+            }
+            publish(running=True, current=model, queued=queued)
+            model_rows: list[dict[str, Any]] = []
+            model_result = asyncio.run(evaluate_model(model, queued, model_rows))
+            rows.extend(model_result["rows"])
+            completed.append(model)
+            progress[model] = {
+                "done": len(model_result["fixtures"]),
+                "total": len(model_result["fixtures"]),
+                "duration_s": total_duration,
+                "total_duration_s": total_duration,
+            }
+            result = {
+                "generated_at": model_result["generated_at"],
+                "host": model_result["host"],
+                "fixtures": model_result["fixtures"],
+                "models": list(completed),
+                "rows": list(rows),
+                "summary": summarise(rows, completed),
+            }
+            if not args.no_save:
+                save_result(stored, result)
+            next_model = queued[0] if queued else None
+            publish(
+                running=bool(queued),
+                current=next_model,
+                queued=queued[1:] if queued else [],
+            )
+    except BaseException:
+        publish(running=False, current=None, queued=[])
+        raise
+
+    if result is None:
+        print("no models were evaluated", file=sys.stderr)
+        return 2
 
     print(
         f"fixtures: {', '.join(f['id'] for f in result['fixtures'])} "
@@ -153,8 +270,6 @@ def main(argv: list[str] | None = None) -> int:
         args.json.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
         print(f"\njson: {args.json}")
     if not args.no_save:
-        stored = results_path(load_settings().data_dir)
-        save_result(stored, result)
         print(f"saved: {stored}")
 
     problems = check_budgets(result["summary"], max_wer=args.max_wer, max_p95_ms=args.max_p95_ms)

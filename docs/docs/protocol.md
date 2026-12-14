@@ -385,7 +385,11 @@ The document holds `generated_at`, `host`, the fixture list, every row
 
 Optional progress of an externally started benchmark, read from
 `data/evals/asr-status.json`: `running`, `models`, `completed`, `current` and
-`queued`. Returns `{"running": false}` when no status file exists.
+`queued`. Started models also report `progress` per model (`done`, `total`,
+optional `duration_s` and `total_duration_s`) and `rows` with the clip-level
+`EvalRow` entries accumulated so far. `make eval-asr` writes this file while
+running and saves `asr.json` after each finished model. Returns
+`{"running": false}` when no status file exists.
 
 ### `GET /api/eval/asr/fixtures`
 

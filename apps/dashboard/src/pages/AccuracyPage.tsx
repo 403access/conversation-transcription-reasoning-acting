@@ -603,6 +603,7 @@ export function AccuracyPage() {
   const { t, lang } = useI18n();
   const [fixtures, setFixtures] = useState<EvalFixture[]>([]);
   const [result, setResult] = useState<AsrEvalResult | null>(null);
+  const [liveRows, setLiveRows] = useState<EvalRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [available, setAvailable] = useState<string[]>([]);
   const [installed, setInstalled] = useState<string[]>([]);
@@ -682,11 +683,39 @@ export function AccuracyPage() {
 
   useEffect(() => {
     let cancelled = false;
+    let previous: AsrEvalStatus | null = null;
+    const refreshResult = () =>
+      api
+        .asrEval()
+        .then((stored) => {
+          if (cancelled || !stored) return;
+          setResult((current) => {
+            if (
+              current &&
+              current.generated_at === stored.generated_at &&
+              current.rows.length === stored.rows.length &&
+              current.models.length === stored.models.length
+            ) {
+              return current;
+            }
+            return stored;
+          });
+        })
+        .catch(() => undefined);
     const load = () =>
       api
         .asrEvalStatus()
         .then((status) => {
-          if (!cancelled) setEvalStatus(status);
+          if (cancelled) return;
+          setEvalStatus(status);
+          if (previous) {
+            const completedChanged =
+              (previous.completed ?? []).join("|") !== (status.completed ?? []).join("|");
+            if (completedChanged || (previous.running && !status.running)) {
+              void refreshResult();
+            }
+          }
+          previous = status;
         })
         .catch(() => undefined);
     void load();
@@ -719,6 +748,7 @@ export function AccuracyPage() {
     setRunning(true);
     setError(null);
     setLogs([]);
+    setLiveRows([]);
     setProgress({ done: 0, total: fixtures.length });
     setModelProgress(
       Object.fromEntries(selected.map((model) => [model, { done: 0, total: fixtures.length }])),
@@ -728,6 +758,7 @@ export function AccuracyPage() {
         selected,
         (event) => {
           if (event.type === "start") {
+            setLiveRows([]);
             setProgress({ done: 0, total: event.fixtures.length });
             setModelProgress(
               Object.fromEntries(
@@ -740,6 +771,7 @@ export function AccuracyPage() {
               clips: event.fixtures.length,
             });
           } else if (event.type === "fixture") {
+            setLiveRows((current) => [...current, ...event.rows]);
             setProgress({ done: event.index, total: event.total });
             setModelProgress((current) => {
               const next = { ...current };
@@ -765,6 +797,7 @@ export function AccuracyPage() {
             }
           } else if (event.type === "done") {
             setResult(event.result);
+            setLiveRows([]);
             appendLog({
               kind: "done",
               models: event.result.models.length,
@@ -1180,6 +1213,7 @@ export function AccuracyPage() {
               installed={installed}
               summary={result?.summary ?? []}
               resultRows={result?.rows ?? []}
+              liveRows={liveRows}
               fixturesById={fixturesById}
               selected={selected}
               onToggleSelected={toggleModel}

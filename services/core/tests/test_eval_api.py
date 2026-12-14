@@ -4,7 +4,7 @@ import json
 
 from fastapi.testclient import TestClient
 
-from ctra.asr_eval import results_path
+from ctra.asr_eval import results_path, save_status, status_path
 from ctra.config import Settings
 
 
@@ -81,6 +81,36 @@ def test_eval_result_missing_until_saved(client: TestClient, settings: Settings)
     payload = client.get("/api/eval/asr").json()
     assert payload["summary"][0]["model"] == "base"
     assert payload["fixtures"][0]["id"] == "clean-interrogation"
+
+
+def test_eval_status_serves_progress_and_partial_rows(
+    client: TestClient, settings: Settings
+) -> None:
+    payload = {
+        "running": True,
+        "models": ["small", "large-v3-turbo"],
+        "completed": ["small"],
+        "current": "large-v3-turbo",
+        "queued": [],
+        "progress": {
+            "large-v3-turbo": {
+                "done": 1,
+                "total": 500,
+                "duration_s": 44.7,
+                "total_duration_s": 9360.0,
+            }
+        },
+        "rows": [{"fixture": "clean-interrogation", "model": "large-v3-turbo", "wer": 0.091}],
+        "updated_at": "2026-12-14T19:00:00+00:00",
+    }
+    path = status_path(settings.data_dir)
+    save_status(path, payload)
+
+    response = client.get("/api/eval/asr/status")
+
+    assert response.status_code == 200
+    assert response.json() == payload
+    assert not path.with_name(f".{path.name}.tmp").exists()
 
 
 def test_eval_rejects_unknown_model(client: TestClient) -> None:

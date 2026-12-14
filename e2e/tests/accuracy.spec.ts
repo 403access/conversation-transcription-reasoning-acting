@@ -263,6 +263,33 @@ test("accuracy page shows external run progress in the selected model sidebar", 
         completed: ["small"],
         current: "large-v3-turbo",
         queued: ["base"],
+        progress: {
+          "large-v3-turbo": {
+            done: 1,
+            total: 3,
+            duration_s: 44.7,
+            total_duration_s: 89.4,
+          },
+        },
+        rows: [
+          {
+            fixture: "clean-interrogation",
+            profile: "clean",
+            model: "large-v3-turbo",
+            engine: "faster-whisper",
+            language: "en",
+            wer: 0.091,
+            p50_ms: 900,
+            p95_ms: 1200,
+            realtime_factor: 3.1,
+            segments: 6,
+            words: 170,
+            reference_words: 176,
+            transcript: "large-v3-turbo transcript",
+            reference: "Reference words for the seeded clip.",
+            error: null,
+          },
+        ],
       }),
     }),
   );
@@ -276,8 +303,23 @@ test("accuracy page shows external run progress in the selected model sidebar", 
   await expect(detail.locator(".accuracy-run-state.state-running")).toBeVisible();
   const progress = detail.getByTestId("model-detail-progress");
   await expect(progress).toBeVisible();
-  await expect(progress).toContainText("Modell 1 von 3");
+  await expect(progress).toContainText("Clip 1 von 3");
+  await expect(progress).toContainText("Audio");
   await expect(progress.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
+  const runningRows = detail.getByTestId("model-detail-row");
+  await expect(runningRows).toHaveCount(1);
+  await expect(runningRows.first()).toContainText("Kansas City Confidential (1952)");
+  await expect(runningRows.first()).toContainText("9.1%");
+
+  const finishedRow = page.locator(".accuracy-model-table tbody tr", { hasText: "small" });
+  await expect(finishedRow.locator(".accuracy-run-state.state-done")).toBeVisible();
+  await finishedRow.click();
+  await expect(detail).toContainText("small");
+  await expect(detail.locator(".accuracy-run-state.state-done")).toBeVisible();
+  await expect(detail.getByTestId("model-detail-progress")).toContainText(/Clip 2 von \d+/);
+  const finishedRows = detail.getByTestId("model-detail-row");
+  await expect(finishedRows).toHaveCount(2);
+  await expect(finishedRows.filter({ hasText: "The Stranger (1946)" })).toBeVisible();
 });
 
 test("accuracy page filters and groups the ASR catalog", async ({ page }) => {

@@ -434,9 +434,25 @@ def results_path(data_dir: Path) -> Path:
     return data_dir / "evals" / "asr.json"
 
 
+def status_path(data_dir: Path) -> Path:
+    """Where an external benchmark publishes its live progress."""
+    return data_dir / "evals" / "asr-status.json"
+
+
 def save_result(path: Path, result: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+
+
+def save_status(path: Path, status: dict[str, Any]) -> None:
+    """Write the status file atomically so pollers never read a partial JSON."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    scratch = path.with_name(f".{path.name}.tmp")
+    scratch.write_text(
+        json.dumps(status, ensure_ascii=False, separators=(",", ":")) + "\n",
+        encoding="utf-8",
+    )
+    os.replace(scratch, path)
 
 
 def load_result(path: Path) -> dict[str, Any] | None:
@@ -549,6 +565,8 @@ __all__ = [
     "read_wav_pcm",
     "results_path",
     "save_result",
+    "save_status",
+    "status_path",
     "summarise",
     "write_wav",
 ]

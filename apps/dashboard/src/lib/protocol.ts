@@ -491,6 +491,14 @@ export type EvalRow = {
   transcript: string;
   reference: string;
   error: string | null;
+  latencies_ms?: number[];
+};
+
+export type EvalProgress = {
+  done: number;
+  total: number;
+  duration_s?: number;
+  total_duration_s?: number;
 };
 
 export type EvalModelSummary = {
@@ -518,6 +526,8 @@ export type AsrEvalStatus = {
   completed?: string[];
   current?: string | null;
   queued?: string[];
+  progress?: Record<string, EvalProgress>;
+  rows?: EvalRow[];
   updated_at?: string;
 };
 
