@@ -17,10 +17,12 @@ from ctra.profiles.digest import PROFILE as DIGEST
 from ctra.profiles.gemma_local import PROFILE as GEMMA_LOCAL
 from ctra.profiles.gemma_quality import PROFILE as GEMMA_QUALITY
 from ctra.profiles.german_office import PROFILE as GERMAN_OFFICE
+from ctra.profiles.granite_german import PROFILE as GRANITE_GERMAN
 from ctra.profiles.low_latency import PROFILE as LOW_LATENCY
 from ctra.profiles.offline_demo import PROFILE as OFFLINE_DEMO
 from ctra.profiles.parakeet import PROFILE as PARAKEET
 from ctra.profiles.quality_review import PROFILE as QUALITY_REVIEW
+from ctra.profiles.qwen_local import PROFILE as QWEN_LOCAL
 from ctra.profiles.registry import ProfileRegistry
 
 if TYPE_CHECKING:
@@ -46,6 +48,8 @@ PROFILES: tuple[Profile, ...] = (
     GEMMA_LOCAL,
     QUALITY_REVIEW,
     GEMMA_QUALITY,
+    QWEN_LOCAL,
+    GRANITE_GERMAN,
     DIGEST,
     CAPTURE_ONLY,
     OFFLINE_DEMO,
@@ -106,6 +110,7 @@ def profile_payload(
             "asr_language": profile.asr_language,
             "llm_engine": profile.llm_engine,
             "llm_model": profile.llm_model,
+            "llm_think": profile.llm_think,
         },
         "pipeline_config": {
             "reasoning_enabled": profile.reasoning_enabled,
@@ -113,6 +118,7 @@ def profile_payload(
             "reason_every": profile.reason_every,
             "reason_debounce_ms": profile.reason_debounce_ms,
             "context_utterances": profile.context_utterances,
+            "llm_think": profile.llm_think,
         },
         "available": available,
         "missing": missing,

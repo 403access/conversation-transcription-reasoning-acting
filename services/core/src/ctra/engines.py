@@ -318,6 +318,7 @@ def make_reasoner(
     *,
     keep_alive: str = "30m",
     num_predict: int = 160,
+    think: str = "off",
 ) -> Reasoner:
     return OllamaReasoner(
         model=model,
@@ -325,6 +326,7 @@ def make_reasoner(
         num_ctx=num_ctx,
         keep_alive=keep_alive,
         num_predict=num_predict,
+        think=think,
     )
 
 

@@ -35,6 +35,7 @@ class SessionSettings(BaseModel):
     asr_language: str | None = None
     llm_engine: Literal["auto", "ollama", "mock"] = "auto"
     llm_model: str = Field(default="llama3.2:3b", min_length=1)
+    llm_think: Literal["off", "low", "medium", "high"] = "off"
     reasoning_enabled: bool = True
     auto_reason: bool = True
     reason_every: int = Field(default=1, ge=1, le=10)
@@ -106,6 +107,7 @@ class ProfileCreate(BaseModel):
     asr_language: str | None = None
     llm_engine: Literal["auto", "ollama", "mock"] = "auto"
     llm_model: str = Field(default="llama3.2:3b", pattern=_MODEL_PATTERN)
+    llm_think: Literal["off", "low", "medium", "high"] = "off"
     reasoning_enabled: bool = True
     auto_reason: bool = True
     reason_every: int = Field(default=1, ge=1, le=10)
@@ -162,6 +164,7 @@ class ModelChatRequest(BaseModel):
     model: str = Field(min_length=1, max_length=64, pattern=_MODEL_PATTERN)
     messages: list[ChatMessage] = Field(min_length=1, max_length=40)
     num_ctx: int = Field(default=4096, ge=512, le=131072)
+    think: Literal["off", "low", "medium", "high"] = "off"
 
 
 class SpeakPreviewRequest(BaseModel):

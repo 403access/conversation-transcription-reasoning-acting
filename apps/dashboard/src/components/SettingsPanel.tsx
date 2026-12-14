@@ -124,6 +124,24 @@ export function SettingsPanel({
           <em>{t("settings.modelHint")}</em>
         </label>
 
+        <label className="field">
+          <span>{t("settings.thinking")}</span>
+          <select
+            value={draft.llm_think ?? "off"}
+            onChange={(event) =>
+              update("llm_think", event.target.value as SessionSettings["llm_think"])
+            }
+            disabled={!draft.reasoning_enabled}
+          >
+            {(["off", "low", "medium", "high"] as const).map((level) => (
+              <option key={level} value={level}>
+                {t(`settings.thinking.${level}` as "settings.thinking.off")}
+              </option>
+            ))}
+          </select>
+          <em>{t("settings.thinkingHint")}</em>
+        </label>
+
         <div className="field-row">
           <label className="field">
             <span>{t("settings.asrEngine")}</span>
@@ -159,7 +177,9 @@ export function SettingsPanel({
             <em>
               {draft.asr_engine === "sherpa-onnx"
                 ? t("settings.asrSherpaHint")
-                : t("settings.asrEngineHint")}
+                : draft.asr_engine === "apple-speech"
+                  ? t("settings.asrAppleHint")
+                  : t("settings.asrEngineHint")}
             </em>
           </label>
           <label className="field">

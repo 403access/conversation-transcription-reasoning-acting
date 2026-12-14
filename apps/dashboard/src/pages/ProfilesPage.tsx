@@ -44,12 +44,20 @@ const EMPTY_FORM: FormState = {
 
 const ASR_CHOICES = ["tiny", "base", "small", "medium", "large-v3", "large-v3-turbo", "tiny.en", "base.en"];
 const LLM_CHOICES = [
+  "granite4.2:3b",
+  "qwen3.5:4b",
+  "gemma4:e4b",
+  "ministral-3:3b",
+  "qwen3.5:2b",
+  "granite4.2:8b",
+  "qwen3.5:9b",
+  "gemma4:12b",
+  "ministral-3:8b",
   "llama3.2:3b",
-  "gemma3:4b",
   "gemma4:e4b-it-qat",
   "qwen2.5:7b",
+  "gemma3:4b",
   "gemma3:12b",
-  "phi4-mini",
 ];
 const LANGUAGE_CHOICES: (string | null)[] = [null, "en", "de", "fr", "es", "it", "nl", "pl"];
 

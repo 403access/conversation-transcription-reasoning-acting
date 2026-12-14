@@ -290,6 +290,7 @@ class SessionRuntime:
                 self.core_settings.llm_num_ctx,
                 keep_alive=self.core_settings.llm_keep_alive,
                 num_predict=self.core_settings.llm_num_predict,
+                think=self.settings.llm_think,
             )
         if wanted == "ollama":
             self._runtime_notes.append(

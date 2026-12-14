@@ -8,7 +8,12 @@ import { api } from "../lib/api";
 import { formatBytes, languageFlag, languageName } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { getExpectedLanguage, storeExpectedLanguage } from "../lib/preferences";
-import type { ModelsResponse, VoiceInfo } from "../lib/protocol";
+import type {
+  AsrCatalogEntry,
+  ModelsResponse,
+  SupportingModel,
+  VoiceInfo,
+} from "../lib/protocol";
 import { voiceKind, voiceKindEmoji, type VoiceKind } from "../lib/voices";
 
 type PullState = {
@@ -18,11 +23,22 @@ type PullState = {
   total: number;
 };
 
-type SortMode = "name" | "name-desc" | "active" | "language";
+type SortMode = "name" | "name-desc" | "active" | "language" | "recommended";
 
 type GroupMode = "none" | "language" | "kind";
 
 const SHERPA_MODEL = "parakeet-tdt-0.6b-v3";
+
+function capabilityLabel(capability: string): string {
+  const labels: Record<string, string> = {
+    tools: "tools",
+    thinking: "thinking",
+    vision: "vision",
+    audio: "audio",
+    json: "JSON",
+  };
+  return labels[capability] ?? capability;
+}
 
 function sortItems<T>(
   items: T[],
@@ -30,10 +46,14 @@ function sortItems<T>(
   getName: (item: T) => string,
   isActive: (item: T) => boolean,
   getGroup?: (item: T) => string,
+  isRecommended?: (item: T) => boolean,
 ): T[] {
   const list = [...items];
   list.sort((a, b) => {
-    if (mode === "active") {
+    if (mode === "recommended" && isRecommended) {
+      const delta = Number(isRecommended(b)) - Number(isRecommended(a));
+      if (delta !== 0) return delta;
+    } else if (mode === "active") {
       const delta = Number(isActive(b)) - Number(isActive(a));
       if (delta !== 0) return delta;
     } else if (mode === "language" && getGroup) {
@@ -144,7 +164,7 @@ export function ModelsPage() {
   const [sttSort, setSttSort] = useState<SortMode>("name");
   const [sttFilter, setSttFilter] = useState("all");
   const [llmQuery, setLlmQuery] = useState("");
-  const [llmSort, setLlmSort] = useState<SortMode>("name");
+  const [llmSort, setLlmSort] = useState<SortMode>("recommended");
   const [llmFilter, setLlmFilter] = useState("all");
   const [ttsQuery, setTtsQuery] = useState("");
   const [ttsSort, setTtsSort] = useState<SortMode>("name");
@@ -204,12 +224,44 @@ export function ModelsPage() {
   };
 
   const installed = models?.ollama_models ?? [];
-  const suggestions = (models?.llm_suggestions ?? []).filter(
-    (model) => !installed.includes(model),
-  );
+  const llmCatalog = models?.llm_catalog ?? [];
+  const llmMeta = new Map(llmCatalog.map((entry) => [entry.id, entry]));
+  const llmOrder = new Map(llmCatalog.map((entry, index) => [entry.id, index]));
+  const suggestions = (models?.llm_suggestions ?? [])
+    .filter((model) => !installed.includes(model))
+    .sort(
+      (a, b) =>
+        Number(Boolean(llmMeta.get(b)?.recommended)) -
+          Number(Boolean(llmMeta.get(a)?.recommended)) ||
+        (llmOrder.get(a) ?? 999) - (llmOrder.get(b) ?? 999),
+    );
   const voices = models?.tts.voices ?? [];
   const pulling = pull !== null;
-  const asrChoices = models?.asr_models ?? [];
+  const asrCatalog = models?.asr_catalog ?? [];
+  const asrMeta = new Map<string, AsrCatalogEntry>(
+    asrCatalog.map((entry) => [entry.id, entry]),
+  );
+  const asrChoices = asrCatalog.length
+    ? asrCatalog.map((entry) => entry.id)
+    : (models?.asr_models ?? []);
+  const supporting = models?.supporting_models ?? [];
+  const supportingByCategory = supporting.reduce<Map<string, SupportingModel[]>>(
+    (groups, entry) => {
+      const bucket = groups.get(entry.category) ?? [];
+      bucket.push(entry);
+      groups.set(entry.category, bucket);
+      return groups;
+    },
+    new Map(),
+  );
+  const supportingCategories = [
+    "embedding",
+    "reranker",
+    "vad",
+    "diarization",
+    "tts",
+    "stt",
+  ].filter((category) => supportingByCategory.has(category));
   const activeAsr = models?.asr.model;
   const previewAsrModel =
     activeAsr && asrChoices.includes(activeAsr)
@@ -223,6 +275,7 @@ export function ModelsPage() {
       : null;
 
   const sortOptions: DropdownOption[] = [
+    { value: "recommended", label: t("models.sort.recommended"), icon: "sparkles" },
     { value: "name", label: t("models.sort.name"), icon: "sortAsc" },
     { value: "name-desc", label: t("models.sort.nameDesc"), icon: "sortDesc" },
     { value: "active", label: t("models.sort.active"), icon: "bolt" },
@@ -255,13 +308,19 @@ export function ModelsPage() {
       value: "multilingual",
       label: t("models.filter.multilingual"),
       icon: "globe",
-      count: asrChoices.filter((model) => !model.endsWith(".en")).length,
+      count: asrChoices.filter((model) => {
+        const info = asrMeta.get(model);
+        return info ? info.multilingual : !model.endsWith(".en");
+      }).length,
     },
     {
       value: "english",
       label: t("models.filter.english"),
       icon: "note",
-      count: asrChoices.filter((model) => model.endsWith(".en")).length,
+      count: asrChoices.filter((model) => {
+        const info = asrMeta.get(model);
+        return info ? !info.multilingual : model.endsWith(".en");
+      }).length,
     },
     {
       value: "active",
@@ -294,6 +353,18 @@ export function ModelsPage() {
       label: t("models.filter.active"),
       icon: "bolt",
       count: models?.llm.model ? 1 : 0,
+    },
+    {
+      value: "recommended",
+      label: t("models.filter.recommended"),
+      icon: "sparkles",
+      count: suggestions.filter((model) => llmMeta.get(model)?.recommended).length,
+    },
+    {
+      value: "german",
+      label: t("models.filter.german"),
+      icon: "globe",
+      count: suggestions.filter((model) => llmMeta.get(model)?.german).length,
     },
   ];
   const voiceLanguages = Array.from(
@@ -348,36 +419,71 @@ export function ModelsPage() {
     { value: "kind", label: t("models.group.kind"), icon: "chip" },
   ];
 
+  const asrIsMultilingual = (model: string) => {
+    const info = asrMeta.get(model);
+    return info ? info.multilingual : !model.endsWith(".en");
+  };
+  const asrMatches = (model: string) =>
+    matchesQuery(
+      sttQuery,
+      model,
+      asrMeta.get(model)?.label,
+      asrMeta.get(model)?.engine,
+      asrMeta.get(model)?.languages,
+      asrMeta.get(model)?.description,
+    );
+  const llmMatches = (model: string) => {
+    const info = llmMeta.get(model);
+    return matchesQuery(
+      llmQuery,
+      model,
+      info?.family,
+      info?.description,
+      info?.license,
+      info?.german_note,
+      ...(info?.capabilities ?? []),
+    );
+  };
   const visibleAsrModels = sortItems(
     asrChoices.filter((model) => {
-      if (!matchesQuery(sttQuery, model)) return false;
-      if (sttFilter === "multilingual") return !model.endsWith(".en");
-      if (sttFilter === "english") return model.endsWith(".en");
+      if (!asrMatches(model)) return false;
+      if (sttFilter === "multilingual") return asrIsMultilingual(model);
+      if (sttFilter === "english") return !asrIsMultilingual(model);
       if (sttFilter === "active") return model === activeAsr;
       return true;
     }),
     sttSort,
-    (model) => model,
+    (model) => asrMeta.get(model)?.label ?? model,
     (model) => model === activeAsr,
   );
   const visibleInstalled = sortItems(
     installed.filter((model) => {
-      if (!matchesQuery(llmQuery, model)) return false;
+      if (!llmMatches(model)) return false;
       if (llmFilter === "active") return model === models?.llm.model;
       return true;
     }),
     llmSort,
     (model) => model,
     (model) => model === models?.llm.model,
+    undefined,
+    (model) => Boolean(llmMeta.get(model)?.recommended),
   );
   const visibleSuggestions = sortItems(
-    suggestions.filter((model) => matchesQuery(llmQuery, model)),
+    suggestions.filter((model) => {
+      if (!llmMatches(model)) return false;
+      if (llmFilter === "recommended") return Boolean(llmMeta.get(model)?.recommended);
+      if (llmFilter === "german") return Boolean(llmMeta.get(model)?.german);
+      return true;
+    }),
     llmSort,
     (model) => model,
     () => false,
+    undefined,
+    (model) => Boolean(llmMeta.get(model)?.recommended),
   );
-  const showInstalled = llmFilter !== "suggested";
-  const showSuggested = llmFilter !== "installed" && llmFilter !== "active";
+  const showInstalled = !["suggested", "recommended", "german"].includes(llmFilter);
+  const showSuggested =
+    !["installed", "active"].includes(llmFilter);
   const kindFilter = ttsFilter.startsWith("kind:")
     ? (ttsFilter.slice("kind:".length) as VoiceKind)
     : null;
@@ -533,10 +639,25 @@ export function ModelsPage() {
                     <ul className="model-list">
                       {visibleAsrModels.map((model) => {
                         const active = models.asr.model === model;
-                        const engine = model === SHERPA_MODEL ? "sherpa-onnx" : undefined;
-                        const engineAvailable = engine
-                          ? (models.asr.available?.includes(engine) ?? false)
-                          : true;
+                        const info = asrMeta.get(model);
+                        const engine =
+                          info && info.engine !== "faster-whisper"
+                            ? info.engine
+                            : model === SHERPA_MODEL
+                              ? "sherpa-onnx"
+                              : undefined;
+                        const engineAvailable = info
+                          ? info.installed
+                          : engine
+                            ? (models.asr.available?.includes(engine) ?? false)
+                            : true;
+                        const hint = info
+                          ? `${info.label} · ${info.languages} · ${info.license}`
+                          : model === SHERPA_MODEL
+                            ? t("models.sherpaMultilingual")
+                            : !asrIsMultilingual(model)
+                              ? t("models.englishOnly")
+                              : t("models.multilingual");
                         return (
                           <li
                             key={model}
@@ -544,21 +665,25 @@ export function ModelsPage() {
                           >
                             <div className="model-row-main">
                               <code>{model}</code>
-                              <span className="model-row-hint">
-                                {model === SHERPA_MODEL
-                                  ? t("models.sherpaMultilingual")
-                                  : model.endsWith(".en")
-                                    ? t("models.englishOnly")
-                                    : t("models.multilingual")}
-                              </span>
+                              <span className="model-row-hint">{hint}</span>
+                              {info?.description ? (
+                                <span className="model-row-desc">{info.description}</span>
+                              ) : null}
                             </div>
                             <span className="model-tags">
                               {active ? (
                                 <span className="badge badge-live">{t("models.active")}</span>
                               ) : null}
+                              {info?.tags.includes("recommended") ? (
+                                <span className="badge badge-accent">
+                                  {t("models.recommended")}
+                                </span>
+                              ) : null}
                               {!engineAvailable ? (
                                 <span className="badge badge-muted">
-                                  {t("models.sherpaNotInstalled")}
+                                  {engine === "apple-speech"
+                                    ? t("models.appleUnavailable")
+                                    : t("models.sherpaNotInstalled")}
                                 </span>
                               ) : null}
                               <button
@@ -655,6 +780,7 @@ export function ModelsPage() {
                         <ul className="model-list">
                           {visibleInstalled.map((model) => {
                             const active = models.llm.model === model;
+                            const info = llmMeta.get(model);
                             return (
                               <li
                                 key={model}
@@ -662,6 +788,16 @@ export function ModelsPage() {
                               >
                                 <div className="model-row-main">
                                   <code>{model}</code>
+                                  {info ? (
+                                    <>
+                                      <span className="model-row-hint">
+                                        {info.family} · {info.params_b}B · {info.context_k}K
+                                        {" ctx · "}
+                                        {formatBytes(info.disk_bytes, lang)} · {info.license}
+                                      </span>
+                                      <span className="model-row-desc">{info.description}</span>
+                                    </>
+                                  ) : null}
                                 </div>
                                 <span className="model-tags">
                                   {active ? (
@@ -673,6 +809,16 @@ export function ModelsPage() {
                                       {t("models.installed")}
                                     </span>
                                   )}
+                                  {info?.recommended ? (
+                                    <span className="badge badge-accent">
+                                      {t("models.recommended")}
+                                    </span>
+                                  ) : null}
+                                  {info?.german ? (
+                                    <span className="badge badge-muted" title={info.german_note}>
+                                      {t("models.german")}
+                                    </span>
+                                  ) : null}
                                   <button
                                     type="button"
                                     className="button ghost tiny"
@@ -705,27 +851,64 @@ export function ModelsPage() {
                       </div>
                       {visibleSuggestions.length ? (
                         <ul className="model-list">
-                          {visibleSuggestions.map((model) => (
-                            <li key={model} className="model-row">
-                              <div className="model-row-main">
-                                <code>{model}</code>
-                                <span className="model-row-hint">
-                                  {t("models.llm.notInstalled")}
+                          {visibleSuggestions.map((model) => {
+                            const info = llmMeta.get(model);
+                            const capabilities = info?.capabilities ?? [];
+                            return (
+                              <li key={model} className="model-row">
+                                <div className="model-row-main">
+                                  <code>{model}</code>
+                                  {info ? (
+                                    <>
+                                      <span className="model-row-hint">
+                                        {info.family} · {info.params_b}B · {info.context_k}K
+                                        {" ctx · "}
+                                        {formatBytes(info.disk_bytes, lang)} · {info.license}
+                                      </span>
+                                      <span className="model-row-desc">{info.description}</span>
+                                      <span className="model-capabilities">
+                                        {capabilities.map((capability) => (
+                                          <span key={capability} className="model-chip">
+                                            {capabilityLabel(capability)}
+                                          </span>
+                                        ))}
+                                      </span>
+                                    </>
+                                  ) : (
+                                    <span className="model-row-hint">
+                                      {t("models.llm.notInstalled")}
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="model-tags">
+                                  {info?.recommended ? (
+                                    <span className="badge badge-accent">
+                                      {t("models.recommended")}
+                                    </span>
+                                  ) : null}
+                                  {info?.legacy ? (
+                                    <span className="badge badge-muted">
+                                      {t("models.legacy")}
+                                    </span>
+                                  ) : null}
+                                  {info?.german ? (
+                                    <span className="badge badge-muted" title={info.german_note}>
+                                      {t("models.german")}
+                                    </span>
+                                  ) : null}
+                                  <button
+                                    type="button"
+                                    className="button ghost tiny"
+                                    onClick={() => void startPull(model)}
+                                    disabled={pulling}
+                                  >
+                                    <Icon name="download" />
+                                    {t("models.install")}
+                                  </button>
                                 </span>
-                              </div>
-                              <span className="model-tags">
-                                <button
-                                  type="button"
-                                  className="button ghost tiny"
-                                  onClick={() => void startPull(model)}
-                                  disabled={pulling}
-                                >
-                                  <Icon name="download" />
-                                  {t("models.install")}
-                                </button>
-                              </span>
-                            </li>
-                          ))}
+                              </li>
+                            );
+                          })}
                         </ul>
                       ) : (
                         <p className="model-empty">
@@ -885,6 +1068,80 @@ export function ModelsPage() {
               </div>
             </section>
           </div>
+
+          {supportingCategories.length ? (
+            <section className="panel model-supporting">
+              <header className="panel-head">
+                <div>
+                  <h2>{t("models.supporting.title")}</h2>
+                  <p>{t("models.supporting.subtitle")}</p>
+                </div>
+                <span className="badge badge-muted">
+                  {supporting.length} {t("models.supporting.models")}
+                </span>
+              </header>
+              <div className="panel-body model-supporting-grid">
+                {supportingCategories.map((category) => {
+                  const entries = supportingByCategory.get(category) ?? [];
+                  return (
+                    <div className="model-supporting-group" key={category}>
+                      <div className="model-subhead">
+                        <span className="subhead">
+                          {t(`models.supporting.category.${category}` as "models.supporting.category.embedding")}
+                        </span>
+                        <span className="model-count">{entries.length}</span>
+                      </div>
+                      <ul className="model-list">
+                        {entries.map((entry) => (
+                          <li className="model-row" key={entry.id}>
+                            <div className="model-row-main">
+                              <code>{entry.name}</code>
+                              <span className="model-row-hint">
+                                {entry.provider} · {entry.license}
+                                {entry.size ? ` · ${entry.size}` : ""}
+                                {entry.context ? ` · ${entry.context}` : ""}
+                              </span>
+                              <span className="model-row-desc">{entry.description}</span>
+                              {entry.german_note ? (
+                                <span className="model-row-hint">{entry.german_note}</span>
+                              ) : null}
+                            </div>
+                            <span className="model-tags">
+                              {entry.recommended ? (
+                                <span className="badge badge-accent">
+                                  {t("models.recommended")}
+                                </span>
+                              ) : null}
+                              {entry.german ? (
+                                <span className="badge badge-muted">{t("models.german")}</span>
+                              ) : null}
+                              {entry.installed ? (
+                                <span className="badge badge-live">{t("models.installed")}</span>
+                              ) : entry.installable && entry.tag ? (
+                                <button
+                                  type="button"
+                                  className="button ghost tiny"
+                                  onClick={() => void startPull(entry.tag!)}
+                                  disabled={pulling}
+                                >
+                                  <Icon name="download" />
+                                  {t("models.install")}
+                                </button>
+                              ) : (
+                                <span className="badge badge-muted">
+                                  {t("models.supporting.candidate")}
+                                </span>
+                              )}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
 
           {models.notes.length ? (
             <div className="banner banner-info">

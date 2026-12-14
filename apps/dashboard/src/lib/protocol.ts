@@ -23,13 +23,70 @@ export type Engines = {
   ollama_models?: string[];
 };
 
+export type AsrCatalogEntry = {
+  id: string;
+  engine: string;
+  label: string;
+  license: string;
+  languages: string;
+  multilingual: boolean;
+  description: string;
+  tags: string[];
+  installed: boolean;
+  disk_bytes: number;
+  ram_bytes: number;
+  cpu_cores: number;
+};
+
+export type LlmCatalogEntry = {
+  id: string;
+  family: string;
+  params_b: number;
+  disk_bytes: number;
+  weights_bytes: number;
+  kv_bytes_per_1k: number;
+  cpu_cores: number;
+  context_k: number;
+  license: string;
+  german: boolean;
+  german_note: string;
+  capabilities: string[];
+  description: string;
+  tier: string;
+  recommended: boolean;
+  legacy: boolean;
+  installed: boolean;
+};
+
+export type SupportingModel = {
+  id: string;
+  category: string;
+  category_title: string;
+  name: string;
+  provider: string;
+  license: string;
+  german: boolean;
+  german_note: string;
+  description: string;
+  recommended: boolean;
+  tag: string | null;
+  installable: boolean;
+  installed: boolean;
+  size: string;
+  context: string;
+};
+
 export type ModelsResponse = Engines & {
   asr_models: string[];
   asr_eval_models?: string[];
   asr_installed?: string[];
+  asr_catalog?: AsrCatalogEntry[];
   asr_model_options: Record<string, string[]>;
   asr_engines: string[];
   llm_suggestions: string[];
+  llm_catalog?: LlmCatalogEntry[];
+  llm_eval_models?: string[];
+  supporting_models?: SupportingModel[];
   asr_languages: (string | null)[];
   tts_engines: string[];
 };
@@ -41,6 +98,7 @@ export type SessionSettings = {
   asr_language: string | null;
   llm_engine: "auto" | "ollama" | "mock";
   llm_model: string;
+  llm_think?: "off" | "low" | "medium" | "high";
   reasoning_enabled: boolean;
   auto_reason: boolean;
   reason_every: number;
@@ -174,6 +232,7 @@ export type ProfileCreatePayload = {
   asr_language: string | null;
   llm_engine: "auto" | "ollama" | "mock";
   llm_model: string;
+  llm_think?: "off" | "low" | "medium" | "high";
   reasoning_enabled: boolean;
   auto_reason: boolean;
   reason_every: number;
@@ -198,6 +257,7 @@ export type ProfileInfo = {
     asr_language: string | null;
     llm_engine: string;
     llm_model: string;
+    llm_think?: string;
   };
   pipeline_config: {
     reasoning_enabled: boolean;
@@ -205,6 +265,7 @@ export type ProfileInfo = {
     reason_every: number;
     reason_debounce_ms: number;
     context_utterances: number;
+    llm_think?: string;
   };
   available: boolean;
   missing: string[];
@@ -459,6 +520,94 @@ export type AsrEvalStatus = {
   queued?: string[];
   updated_at?: string;
 };
+
+export type ReasoningExpectedAction = {
+  type: string;
+  keywords: string[];
+};
+
+export type ReasoningFixture = {
+  id: string;
+  title: string;
+  language: string;
+  transcript: string[];
+  expected_actions: ReasoningExpectedAction[];
+  forbidden_keywords: string[];
+  mention_any: string[];
+  max_words: number;
+};
+
+export type ReasoningMetrics = {
+  prose: string;
+  actions: { type: string; payload?: Record<string, unknown> }[];
+  malformed_blocks: number;
+  format_ok: boolean;
+  matched_actions: number;
+  expected_actions: number;
+  action_precision: number;
+  action_recall: number;
+  action_f1: number;
+  forbidden_hits: string[];
+  grounded: boolean;
+  language: string;
+  language_ok: boolean;
+  words: number;
+  word_limit_ok: boolean;
+  score: number;
+};
+
+export type ReasoningEvalRow = {
+  fixture: string;
+  title: string;
+  language: string;
+  model: string;
+  transcript: string[];
+  text: string;
+  reference: string;
+  actions: { type: string; payload?: Record<string, unknown> }[];
+  expected_actions: ReasoningExpectedAction[];
+  first_token_ms: number | null;
+  latency_ms: number;
+  metrics: ReasoningMetrics | null;
+  error: string | null;
+};
+
+export type ReasoningModelSummary = {
+  model: string;
+  fixtures: number;
+  failures: number;
+  average_score: number | null;
+  passed: number;
+  action_precision: number | null;
+  action_recall: number | null;
+  action_f1: number | null;
+  format_rate: number | null;
+  grounded_rate: number | null;
+  language_rate: number | null;
+  word_limit_rate: number | null;
+  mean_ttft_ms: number | null;
+  p95_latency_ms: number;
+};
+
+export type ReasoningEvalResult = {
+  generated_at: string;
+  fixtures: ReasoningFixture[];
+  models: string[];
+  rows: ReasoningEvalRow[];
+  summary: ReasoningModelSummary[];
+};
+
+export type ReasoningEvalEvent =
+  | { type: "start"; models: string[]; fixtures: ReasoningFixture[] }
+  | {
+      type: "fixture";
+      fixture: string;
+      index: number;
+      total: number;
+      rows: ReasoningEvalRow[];
+    }
+  | { type: "done"; result: ReasoningEvalResult }
+  | { type: "error"; detail: string };
 
 export type EvalEvent =
   | { type: "start"; models: string[]; fixtures: EvalFixture[] }

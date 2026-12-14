@@ -23,20 +23,24 @@ for and how aggressively it reasons.
 | Profile | Pipeline | STT | Reasoning | Language | Best for |
 | --- | --- | --- | --- | --- | --- |
 | `balanced` *(default)* | Realtime | `base` | `llama3.2:3b` | Auto | Everyday local sessions |
-| `low-latency` | Realtime | `tiny` | `llama3.2:3b` | Auto | Fast demos, slow CPUs |
-| `german-office` | Realtime | `small` | `llama3.2:3b` | **de** | German meetings |
+| `qwen-local` | Realtime | `base` | `qwen3.5:4b` | Auto | Modern Apache-2.0 live loop |
+| `low-latency` | Realtime | `tiny` | `qwen3.5:2b` | Auto | Fast demos, slow CPUs |
+| `german-office` | Realtime | `small` | `llama3.2:3b` | **de** | German meetings (legacy baseline) |
+| `granite-german` | Realtime | `small` | `granite4.2:3b` | **de** | German-first Apache-2.0 office stack |
 | `parakeet` | Realtime | Parakeet TDT v3 | `llama3.2:3b` | Auto | Fast, accurate English on CPU |
 | `apple-speech` | Realtime | Apple Speech | `llama3.2:3b` | **en** | Fastest native English on macOS 27+ |
-| `gemma-local` | Realtime | `base` | `gemma3:4b` | Auto | Multilingual local sessions |
-| `quality-review` | Assist | `medium` | `qwen2.5:7b` | Auto | Recorded reviews, interviews |
-| `gemma-quality` | Assist | `medium` | `gemma3:12b` | Auto | Gemma review of recordings |
+| `gemma-local` | Realtime | `base` | `gemma4:e4b` | Auto | Apache-2.0 multilingual Gemma 4 sessions |
+| `quality-review` | Assist | `medium` | `qwen3.5:9b` | Auto | Recorded reviews, interviews |
+| `gemma-quality` | Assist | `medium` | `gemma4:12b` | Auto | Gemma 4 review of recordings |
 | `digest` | Digest (every 4) | `base` | `llama3.2:3b` | Auto | Long meetings |
 | `capture-only` | Capture | `base` | — | Auto | Transcripts only, no LLM |
 | `offline-demo` | Realtime | mock | mock | Auto | Demos, CI, air-gapped machines |
 
-The two Gemma profiles use Ollama's `gemma3` tags. Pull both checkpoints at once
-with `make models-gemma` (or individually with `ollama pull gemma3:4b` and
-`ollama pull gemma3:12b`).
+Pull the newer reasoning stacks with `make models-qwen` (`qwen3.5:2b`,
+`qwen3.5:4b`, `qwen3.5:9b`), `make models-granite` (`granite4.2:3b`,
+`granite4.2:8b`) or `make models-gemma` (`gemma4:e4b`, `gemma4:12b`).
+Thinking modes default to `off` for live profiles; set `CTRA_LLM_THINK=low` or
+higher for on-demand review if a model supports it.
 
 ## Pipeline modes
 

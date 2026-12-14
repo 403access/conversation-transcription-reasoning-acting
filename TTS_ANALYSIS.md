@@ -4,6 +4,11 @@
 **Scope:** Alternatives to the current TTS implementation (`say` / `espeak-ng` / `mock`)
 **Question:** Are there other ways of doing TTS than what we have implemented?
 
+> **Update (14 Dec 2026):** see [`MODEL_OPTIONS_ANALYSIS.md`](./MODEL_OPTIONS_ANALYSIS.md)
+> §9 and the docs page [`docs/docs/model-options.md`](./docs/docs/model-options.md)
+> for the refreshed 2026 TTS landscape (Pocket TTS, Qwen3-TTS, Ming-3.0-tts,
+> Chatterbox V3, Magpie; Supertonic 3 archived Sep 2026; NC/licence notes).
+
 ---
 
 ## 1. Bottom line

@@ -24,7 +24,42 @@ def test_models(client: TestClient) -> None:
     assert "gemma3:4b" in body["llm_suggestions"]
     assert "gemma3:12b" in body["llm_suggestions"]
     assert "gemma4:e4b-it-qat" in body["llm_suggestions"]
+    assert "qwen3.5:4b" in body["llm_suggestions"]
+    assert "granite4.2:3b" in body["llm_suggestions"]
+    assert "ministral-3:3b" in body["llm_suggestions"]
     assert body["llm"]["mock"] is True
+
+
+def test_models_exposes_rich_catalogs_and_supporting_models(client: TestClient) -> None:
+    body = client.get("/api/models").json()
+    asr_catalog = {entry["id"]: entry for entry in body["asr_catalog"]}
+    assert asr_catalog["base"]["license"] == "MIT"
+    assert asr_catalog["base"]["multilingual"] is True
+    assert asr_catalog["apple-speech"]["engine"] == "apple-speech"
+    assert asr_catalog["parakeet-tdt-0.6b-v3"]["license"] == "CC-BY-4.0"
+
+    llm_catalog = {entry["id"]: entry for entry in body["llm_catalog"]}
+    assert llm_catalog["qwen3.5:4b"]["recommended"] is True
+    assert llm_catalog["qwen3.5:4b"]["license"] == "Apache 2.0"
+    assert llm_catalog["qwen3.5:4b"]["german"] is True
+    assert llm_catalog["granite4.2:3b"]["context_k"] == 128
+    assert llm_catalog["gemma4:e4b"]["capabilities"] == [
+        "vision",
+        "audio",
+        "tools",
+        "thinking",
+    ]
+    assert llm_catalog["llama3.2:3b"]["legacy"] is True
+
+    categories = {entry["category"] for entry in body["supporting_models"]}
+    assert {"embedding", "reranker", "vad", "diarization", "tts", "stt"} <= categories
+    embedding = next(
+        entry for entry in body["supporting_models"] if entry["id"] == "qwen3-embedding:0.6b"
+    )
+    assert embedding["recommended"] is True
+    assert embedding["tag"] == "qwen3-embedding:0.6b"
+    assert embedding["installable"] is True
+    assert body["llm_eval_models"] == ["mock-reasoner-1"]
 
 
 def test_pull_model_streams_progress_and_refreshes_models(client: TestClient, monkeypatch) -> None:
@@ -311,7 +346,7 @@ def test_custom_profile_lifecycle(client: TestClient) -> None:
     listed = client.get("/api/profiles").json()
     ids = [item["id"] for item in listed["profiles"]]
     assert ids[-1] == "my-desk"
-    assert len(ids) == 12
+    assert len(ids) == 14
 
     session = client.post("/api/sessions", json={"profile": "my-desk"}).json()
     assert session["settings"]["profile"] == "my-desk"
@@ -328,6 +363,8 @@ def test_custom_profile_lifecycle(client: TestClient) -> None:
         "gemma-local",
         "quality-review",
         "gemma-quality",
+        "qwen-local",
+        "granite-german",
         "digest",
         "capture-only",
         "offline-demo",

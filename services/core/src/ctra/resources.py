@@ -37,6 +37,12 @@ from ctra.asr.catalog import (
     engine_for_model,
     model_available,
 )
+from ctra.model_catalog import (
+    LLM_SPECS,
+    asr_spec_entry,
+    llm_catalog_entries,
+    supporting_models_payload,
+)
 
 MB = 1024**2
 GB = 1024**3
@@ -109,18 +115,17 @@ def _llm(params_b: float, disk_gb: float, weights_gb: float, kv_per_1k_gb: float
     )
 
 
+# Footprints are derived from the rich model catalogue in ``model_catalog`` so
+# the resource planner, the Models page and the API always agree on sizes.
 LLM_FOOTPRINTS: dict[str, LlmFootprint] = {
-    "llama3.2:3b": _llm(3.2, 1.9, 2.15, 0.11),
-    "llama3.2:1b": _llm(1.2, 0.7, 0.85, 0.05),
-    "gemma3:4b": _llm(4.0, 3.3, 3.6, 0.15),
-    "qwen2.5:7b": _llm(7.6, 4.7, 4.9, 0.26),
-    "gemma3:12b": _llm(12.2, 8.1, 8.5, 0.44),
-    "phi4-mini": _llm(3.8, 2.5, 2.6, 0.14),
-    # Gemma 4 E4B (4.5B effective, 7.5B with embeddings, 128K context).
-    # The plain ``gemma4:e4b`` tag is an nvfp4 build; this QAT Q4 build runs
-    # on Apple Metal.
-    "gemma4:e4b-it-qat": _llm(7.5, 6.1, 5.4, 0.18),
-    "mistral:7b": _llm(7.2, 4.4, 4.6, 0.25),
+    spec.id: LlmFootprint(
+        params_b=spec.params_b,
+        disk_bytes=int(spec.disk_gb * GB),
+        weights_bytes=int(spec.weights_gb * GB),
+        kv_bytes_per_1k=int(spec.kv_per_1k_gb * GB),
+        cpu_cores=spec.cpu_cores,
+    )
+    for spec in LLM_SPECS
 }
 
 _PARAM_RE = re.compile(r"(\d+(?:\.\d+)?)\s*b(?:$|[:_-])", re.IGNORECASE)
@@ -604,6 +609,7 @@ def _asr_catalog_entry(model: str) -> dict[str, Any]:
     engine = engine_for_model(model)
     footprint = asr_footprint(engine, model)
     return {
+        **asr_spec_entry(model),
         "id": model,
         "engine": engine,
         "disk_bytes": footprint.disk_bytes,
@@ -612,21 +618,42 @@ def _asr_catalog_entry(model: str) -> dict[str, Any]:
     }
 
 
-def catalog_payload() -> dict[str, Any]:
-    """Static model footprints the calculator can offer."""
+def asr_catalog_entry(model: str, *, installed: bool = False) -> dict[str, Any]:
+    """Rich ASR catalogue entry, including the metadata displayed in the UI."""
+    entry = _asr_catalog_entry(model)
+    entry["installed"] = installed
+    return entry
+
+
+def catalog_payload(installed_models: Iterable[str] = ()) -> dict[str, Any]:
+    """Static model footprints and metadata the calculator and UI can offer."""
+    llm_models = []
+    for entry in llm_catalog_entries(set(installed_models)):
+        llm_models.append(
+            {
+                "id": entry["id"],
+                "params_b": entry["params_b"],
+                "disk_bytes": entry["disk_bytes"],
+                "weights_bytes": entry["weights_bytes"],
+                "kv_bytes_per_1k": entry["kv_bytes_per_1k"],
+                "cpu_cores": entry["cpu_cores"],
+                "family": entry["family"],
+                "context_k": entry["context_k"],
+                "license": entry["license"],
+                "german": entry["german"],
+                "german_note": entry["german_note"],
+                "capabilities": entry["capabilities"],
+                "description": entry["description"],
+                "tier": entry["tier"],
+                "recommended": entry["recommended"],
+                "legacy": entry["legacy"],
+                "installed": entry["installed"],
+            }
+        )
     return {
         "asr_models": [_asr_catalog_entry(model) for model in ASR_MODEL_CHOICES],
-        "llm_models": [
-            {
-                "id": model,
-                "params_b": footprint.params_b,
-                "disk_bytes": footprint.disk_bytes,
-                "weights_bytes": footprint.weights_bytes,
-                "kv_bytes_per_1k": footprint.kv_bytes_per_1k,
-                "cpu_cores": footprint.cpu_cores,
-            }
-            for model, footprint in LLM_FOOTPRINTS.items()
-        ],
+        "llm_models": llm_models,
+        "supporting_models": supporting_models_payload(set(installed_models)),
         "asr_languages": list(ASR_LANGUAGE_CHOICES),
         "tts_engines": ["auto", "say", "espeak", "mock"],
     }

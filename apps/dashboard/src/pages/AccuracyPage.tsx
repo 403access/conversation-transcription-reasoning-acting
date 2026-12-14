@@ -8,6 +8,7 @@ import {
 } from "react";
 import { AccuracyInsights } from "../components/AccuracyInsights";
 import { ModelComparison } from "../components/ModelComparison";
+import { ReasoningAccuracy } from "../components/ReasoningAccuracy";
 import {
   EvalRunLog,
   type EvalLogEntry,
@@ -590,6 +591,7 @@ export function AccuracyPage() {
   const [sort, setSort] = useState<SortMode>("yearDesc");
   const [page, setPage] = useState(1);
   const [tab, setTab] = useState<AccuracyTab>("overview");
+  const [mode, setMode] = useState<"asr" | "reasoning">("asr");
   const abortRef = useRef<AbortController | null>(null);
   const logSeq = useRef(0);
   const lastAutoKey = useRef("");
@@ -960,9 +962,35 @@ export function AccuracyPage() {
 
   return (
     <div
-      className={`page accuracy-page accuracy-tab-${tab}${selectedFixture ? " has-detail" : ""}`}
+      className={`page accuracy-page accuracy-tab-${tab} accuracy-mode-${mode}${
+        selectedFixture ? " has-detail" : ""
+      }`}
     >
+      <div className="accuracy-modes" role="group" aria-label={t("accuracy.modes.label")}>
+        <button
+          type="button"
+          className={`accuracy-mode-button${mode === "asr" ? " is-active" : ""}`}
+          aria-pressed={mode === "asr"}
+          onClick={() => setMode("asr")}
+        >
+          <Icon name="wave" size={14} />
+          {t("accuracy.mode.asr")}
+        </button>
+        <button
+          type="button"
+          className={`accuracy-mode-button${mode === "reasoning" ? " is-active" : ""}`}
+          aria-pressed={mode === "reasoning"}
+          onClick={() => setMode("reasoning")}
+        >
+          <Icon name="sparkles" size={14} />
+          {t("accuracy.mode.reasoning")}
+        </button>
+      </div>
 
+      {mode === "reasoning" ? (
+        <ReasoningAccuracy />
+      ) : (
+        <>
       {error ? (
         <div className="banner banner-error">
           <Icon name="alert" />
@@ -1384,6 +1412,8 @@ export function AccuracyPage() {
           <EvalRunLog entries={logs} fixtures={fixturesById} running={running} />
         </aside>
       </div>
+        </>
+      )}
     </div>
   );
 }

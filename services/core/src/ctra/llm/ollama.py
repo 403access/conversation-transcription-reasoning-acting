@@ -12,6 +12,92 @@ from ctra.llm.base import TokenUsage
 
 log = logging.getLogger(__name__)
 
+THINK_LEVELS = ("off", "low", "medium", "high")
+
+_OPEN_THINK_TAGS = ("<think>", "<|channel>thought", "<thinking>")
+_CLOSE_THINK_TAGS = ("</think>", "<channel|>", "</thinking>")
+
+
+def _partial_tag_suffix(text: str, tags: tuple[str, ...]) -> int:
+    """Length of the longest suffix of ``text`` that is a prefix of a tag."""
+    best = 0
+    for tag in tags:
+        for size in range(1, min(len(tag), len(text)) + 1):
+            if text.endswith(tag[:size]):
+                best = max(best, size)
+    return best
+
+
+class ThinkStripper:
+    """Remove inline model thought channels while preserving normal streaming.
+
+    Ollama may expose reasoning in ``message.thinking`` (which the adapter
+    ignores) or inline as ```` / `<|channel>thought…<channel|>` /
+    `<thinking>…</thinking>` blocks. Tags can be split across streamed chunks,
+    so a small suffix buffer is retained.
+    """
+
+    def __init__(self) -> None:
+        self._buffer = ""
+        self._inside = False
+
+    def feed(self, text: str) -> str:
+        if not text:
+            return ""
+        self._buffer += text
+        output: list[str] = []
+        while self._buffer:
+            if self._inside:
+                found = min(
+                    (
+                        (self._buffer.find(tag), tag)
+                        for tag in _CLOSE_THINK_TAGS
+                        if tag in self._buffer
+                    ),
+                    default=None,
+                )
+                if found is None:
+                    keep = _partial_tag_suffix(self._buffer, _CLOSE_THINK_TAGS)
+                    if keep:
+                        self._buffer = self._buffer[-keep:]
+                    else:
+                        self._buffer = ""
+                    break
+                index, tag = found
+                self._buffer = self._buffer[index + len(tag) :]
+                self._inside = False
+                continue
+            found = min(
+                (
+                    (self._buffer.find(tag), tag)
+                    for tag in _OPEN_THINK_TAGS
+                    if tag in self._buffer
+                ),
+                default=None,
+            )
+            if found is None:
+                keep = _partial_tag_suffix(self._buffer, _OPEN_THINK_TAGS)
+                if keep:
+                    output.append(self._buffer[:-keep])
+                    self._buffer = self._buffer[-keep:]
+                else:
+                    output.append(self._buffer)
+                    self._buffer = ""
+                break
+            index, tag = found
+            output.append(self._buffer[:index])
+            self._buffer = self._buffer[index + len(tag) :]
+            self._inside = True
+        return "".join(output)
+
+    def flush(self) -> str:
+        if self._inside:
+            self._buffer = ""
+            return ""
+        remaining = self._buffer
+        self._buffer = ""
+        return remaining
+
 
 def _ns_to_ms(value: Any) -> int | None:
     try:
@@ -33,11 +119,13 @@ class OllamaReasoner:
         *,
         keep_alive: str = "30m",
         num_predict: int = 160,
+        think: str = "off",
     ) -> None:
         self.model = model
         self.num_ctx = num_ctx
         self.keep_alive = keep_alive
         self.num_predict = num_predict
+        self.think = think if think in THINK_LEVELS else "off"
         self.last_usage: TokenUsage | None = None
         self._client = httpx.AsyncClient(
             base_url=base_url.rstrip("/"),
@@ -45,7 +133,7 @@ class OllamaReasoner:
         )
 
     def _payload(self, messages: list[dict[str, Any]]) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "model": self.model,
             "messages": messages,
             "stream": True,
@@ -60,10 +148,16 @@ class OllamaReasoner:
                 "num_ctx": self.num_ctx,
             },
         }
+        # Explicit thinking control. CTRA's live loop wants short answers; off
+        # avoids spending the 160-token budget on hidden reasoning. Models that
+        # do not support thinking simply ignore this Ollama option.
+        payload["think"] = False if self.think == "off" else self.think
+        return payload
 
     async def stream_chat(self, messages: list[dict[str, Any]]) -> AsyncIterator[str]:
         self.last_usage = None
         payload = self._payload(messages)
+        stripper = ThinkStripper()
         async with self._client.stream("POST", "/api/chat", json=payload) as response:
             response.raise_for_status()
             async for line in response.aiter_lines():
@@ -72,10 +166,18 @@ class OllamaReasoner:
                 data = json.loads(line)
                 if data.get("error"):
                     raise RuntimeError(str(data["error"]))
-                chunk = (data.get("message") or {}).get("content", "")
+                message = data.get("message") or {}
+                # Ollama can return reasoning separately in ``message.thinking``;
+                # never include it in the streamed prose or action parser.
+                chunk = message.get("content", "")
                 if chunk:
-                    yield chunk
+                    visible = stripper.feed(str(chunk))
+                    if visible:
+                        yield visible
                 if data.get("done"):
+                    tail = stripper.flush()
+                    if tail:
+                        yield tail
                     prompt_tokens = data.get("prompt_eval_count")
                     completion_tokens = data.get("eval_count")
                     total_tokens = None

@@ -13,9 +13,18 @@ models: ## Install the optional real STT engine and pull the default LLM
 	uv sync --project services/core --group dev --extra stt
 	ollama pull llama3.2:3b
 
-models-gemma: ## Pull the Gemma reasoning models used by the gemma profiles
-	ollama pull gemma3:4b
-	ollama pull gemma3:12b
+models-gemma: ## Pull the Gemma 4 reasoning models used by the gemma profiles
+	ollama pull gemma4:e4b
+	ollama pull gemma4:12b
+
+models-qwen: ## Pull the Qwen3.5 reasoning models used by the qwen profiles
+	ollama pull qwen3.5:2b
+	ollama pull qwen3.5:4b
+	ollama pull qwen3.5:9b
+
+models-granite: ## Pull the Granite 4.2 reasoning models used by the granite profile
+	ollama pull granite4.2:3b
+	ollama pull granite4.2:8b
 
 models-sherpa: ## Download the optional Parakeet TDT v3 model for sherpa-onnx
 	uv run --project services/core python services/core/scripts/fetch_parakeet.py

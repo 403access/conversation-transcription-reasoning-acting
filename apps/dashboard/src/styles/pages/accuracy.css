@@ -2069,3 +2069,248 @@
     transform: rotate(360deg);
   }
 }
+
+/* ---------------------------------------------------------- evaluation modes */
+
+.accuracy-modes {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(2, 7, 9, 0.4);
+}
+
+.accuracy-mode-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease, box-shadow 120ms ease;
+}
+
+.accuracy-mode-button:hover {
+  color: var(--text);
+}
+
+.accuracy-mode-button.is-active {
+  color: var(--text);
+  background: rgba(92, 242, 182, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(92, 242, 182, 0.25);
+}
+
+/* ---------------------------------------------------------- reasoning accuracy */
+
+.reasoning-accuracy {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.reasoning-controls-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reasoning-model-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reasoning-model-picker .accuracy-model {
+  cursor: pointer;
+}
+
+.reasoning-score {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.reasoning-score.tone-ok {
+  color: var(--accent);
+}
+
+.reasoning-score.tone-warn {
+  color: #ffd79a;
+}
+
+.reasoning-score.tone-bad {
+  color: #ffb3b3;
+}
+
+.reasoning-scenarios {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.reasoning-fixture-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reasoning-fixture-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.reasoning-fixture-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.reasoning-fixture-head h3 {
+  margin: 2px 0 0;
+  font-size: 14px;
+}
+
+.reasoning-fixture-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.reasoning-fixture-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.reasoning-transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(2, 7, 9, 0.35);
+}
+
+.reasoning-transcript p {
+  margin: 0;
+  color: #b9cfc8;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.reasoning-transcript code {
+  color: #6f8782;
+  font-size: 9.5px;
+}
+
+.reasoning-expected {
+  margin-top: 4px;
+}
+
+.reasoning-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.reasoning-results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reasoning-result {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.reasoning-result.is-error {
+  border-color: rgba(255, 128, 128, 0.24);
+  background: rgba(255, 128, 128, 0.04);
+}
+
+.reasoning-result-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.reasoning-result-head strong {
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.reasoning-reply {
+  margin: 0;
+  color: #c3d8d1;
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.reasoning-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.reasoning-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 5px;
+  color: #c3d8d1;
+  font-family: var(--mono);
+  font-size: 9.5px;
+}
+
+.reasoning-pill em {
+  font-style: normal;
+  color: #6f8782;
+  font-size: 8.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.reasoning-pill.is-ok {
+  border-color: rgba(92, 242, 182, 0.28);
+  color: #8ff0c8;
+}
+
+.reasoning-pill.is-bad {
+  border-color: rgba(255, 128, 128, 0.28);
+  color: #ffb3b3;
+}
+
+.reasoning-result .is-error {
+  margin: 0;
+  color: #ffb3b3;
+  font-size: 11px;
+}
+
+@media (max-width: 900px) {
+  .reasoning-fixture-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

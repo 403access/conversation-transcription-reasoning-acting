@@ -68,6 +68,8 @@ def test_all_profiles_are_registered_and_localized() -> None:
         "gemma-local",
         "quality-review",
         "gemma-quality",
+        "qwen-local",
+        "granite-german",
         "digest",
         "capture-only",
         "offline-demo",
@@ -86,19 +88,41 @@ def test_german_office_pins_language_and_small_model() -> None:
     assert profile.asr_model == "small"
 
 
-def test_gemma_profiles_use_gemma_models() -> None:
+def test_gemma_profiles_use_gemma4_models() -> None:
     local = get_profile("gemma-local")
     quality = get_profile("gemma-quality")
     assert local is not None
     assert quality is not None
-    assert local.llm_model == "gemma3:4b"
+    assert local.llm_model == "gemma4:e4b"
     assert local.pipeline == "realtime"
     assert local.auto_reason is True
-    assert quality.llm_model == "gemma3:12b"
+    assert quality.llm_model == "gemma4:12b"
     assert quality.pipeline == "assist"
     assert quality.auto_reason is False
-    assert "ollama:gemma3:4b" in local.requirements
-    assert "ollama:gemma3:12b" in quality.requirements
+    assert "ollama:gemma4:e4b" in local.requirements
+    assert "ollama:gemma4:12b" in quality.requirements
+
+
+def test_new_modern_profiles_use_verified_models() -> None:
+    qwen = get_profile("qwen-local")
+    granite = get_profile("granite-german")
+    low_latency = get_profile("low-latency")
+    quality = get_profile("quality-review")
+    assert qwen is not None and qwen.llm_model == "qwen3.5:4b"
+    assert granite is not None
+    assert granite.llm_model == "granite4.2:3b"
+    assert granite.asr_language == "de"
+    assert low_latency is not None and low_latency.llm_model == "qwen3.5:2b"
+    assert quality is not None and quality.llm_model == "qwen3.5:9b"
+    for profile in (qwen, granite, low_latency, quality):
+        assert profile.llm_think == "off"
+
+
+def test_profile_session_fields_include_thinking_level() -> None:
+    profile = get_profile("qwen-local")
+    assert profile is not None
+    fields = profile.session_fields()
+    assert fields["llm_think"] == "off"
 
 
 def test_offline_demo_needs_no_engines() -> None:

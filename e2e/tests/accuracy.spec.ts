@@ -246,6 +246,19 @@ test("accuracy page streams the run log while evaluating", async ({ page }) => {
   await expect(log).toContainText("Evaluation finished");
 });
 
+test("accuracy page runs the reasoning evaluation", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
+  await page.goto("/accuracy");
+  await page.locator(".accuracy-mode-button", { hasText: "Reasoning accuracy" }).click();
+  await expect(page.getByRole("heading", { name: "Reasoning accuracy" })).toBeVisible();
+  await expect(page.getByTestId("reasoning-eval-run")).toBeEnabled();
+  await page.getByTestId("reasoning-eval-run").click();
+  await expect(page.locator(".reasoning-fixture-card")).toHaveCount(9, { timeout: 30000 });
+  const table = page.locator(".accuracy-model-table");
+  await expect(table.getByText("mock-reasoner-1")).toBeVisible();
+  await expect(page.locator(".reasoning-score").first()).toBeVisible();
+});
+
 test("accuracy page renders in German", async ({ page, request }) => {
   await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "de"));
   const response = await request.get("/api/eval/asr/fixtures");

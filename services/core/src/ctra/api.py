@@ -57,6 +57,14 @@ from ctra.profiles import (
     ProfileRegistry,
     profile_payload,
 )
+from ctra.reasoning_eval import (
+    REASONING_FIXTURES,
+    iter_evaluate_reasoning,
+    load_reasoning_result,
+    reasoning_fixture_meta,
+    reasoning_results_path,
+    save_reasoning_result,
+)
 from ctra.recordings import (
     CLIP_MAX_MS,
     HEADER_SIZE,
@@ -79,6 +87,7 @@ from ctra.recordings import (
     wav_header,
 )
 from ctra.resources import (
+    asr_catalog_entry,
     asr_model_installed,
     catalog_payload,
     detect_system,
@@ -165,6 +174,7 @@ def _fallback_settings(core: Any) -> SessionSettings:
         asr_model=core.asr_model,
         asr_language=core.asr_language,
         llm_model=core.llm_model,
+        llm_think=core.llm_think,
         auto_reason=core.auto_reason,
         reason_debounce_ms=core.reason_debounce_ms,
         context_utterances=core.context_utterances,
@@ -232,14 +242,26 @@ def models(request: Request) -> dict[str, Any]:
             available = asr_model_installed(engine, model, engines.asr_model_dir)
         if available:
             installed.append(model)
+    installed_set = set(installed)
+    catalog = catalog_payload(engines.ollama_models)
+    llm_catalog = catalog["llm_models"]
+    llm_eval_models = list(engines.ollama_models)
+    if engines.llm_engine == "mock":
+        llm_eval_models = ["mock-reasoner-1"]
     return {
         **engines.to_dict(),
         "asr_models": asr_models,
         "asr_eval_models": eval_models,
         "asr_installed": installed,
+        "asr_catalog": [
+            asr_catalog_entry(model, installed=model in installed_set) for model in eval_models
+        ],
         "asr_model_options": model_options(),
         "asr_engines": list(ASR_ENGINES),
-        "llm_suggestions": [item["id"] for item in catalog_payload()["llm_models"]],
+        "llm_suggestions": [item["id"] for item in llm_catalog],
+        "llm_catalog": llm_catalog,
+        "llm_eval_models": llm_eval_models,
+        "supporting_models": catalog["supporting_models"],
         "asr_languages": [None, "en", "de", "fr", "es", "it", "nl", "pl"],
         "tts_engines": ["auto", "say", "espeak", "mock"],
         "default_profile": request.app.state.settings.default_profile,
@@ -250,9 +272,16 @@ def _refresh_llm_engine(request: Request, installed: list[str]) -> None:
     settings = request.app.state.settings
     engines = _engines(request)
     engines.ollama_models = installed
-    if installed and settings.llm_engine in {"auto", "ollama"}:
+    chat_models = [
+        model
+        for model in installed
+        if "embedding" not in model.lower() and model not in {"bge-m3"}
+    ]
+    if chat_models and settings.llm_engine in {"auto", "ollama"}:
         engines.llm_engine = "ollama"
-        engines.llm_model = settings.llm_model if settings.llm_model in installed else installed[0]
+        engines.llm_model = (
+            settings.llm_model if settings.llm_model in chat_models else chat_models[0]
+        )
         engines.notes = [note for note in engines.notes if "Ollama is" not in note]
 
 
@@ -321,7 +350,14 @@ async def chat_preview(request: Request, payload: ModelChatRequest) -> Streaming
 
     async def events():
         reasoner = (
-            make_reasoner(payload.model, settings.ollama_url, payload.num_ctx)
+            make_reasoner(
+                payload.model,
+                settings.ollama_url,
+                payload.num_ctx,
+                keep_alive=settings.llm_keep_alive,
+                num_predict=settings.llm_num_predict,
+                think=payload.think,
+            )
             if use_ollama
             else fallback_reasoner()
         )
@@ -497,7 +533,7 @@ async def system_resources(request: Request) -> dict[str, Any]:
     system = _system(request)
     return {
         "system": system.to_dict(),
-        "catalog": catalog_payload(),
+        "catalog": catalog_payload(engines.ollama_models),
         "ollama": {"loaded": await loaded_models(settings.ollama_url)},
         "defaults": {
             "asr_engine": settings.asr_engine,
@@ -595,6 +631,7 @@ def _build_custom_profile(payload: ProfileCreate) -> Profile:
         reason_every=payload.reason_every if auto_reason else 1,
         reason_debounce_ms=payload.reason_debounce_ms,
         context_utterances=payload.context_utterances,
+        llm_think=payload.llm_think,
         tags=("local", "custom", pipeline),
         requirements=tuple(requirements),
         custom=True,
@@ -875,6 +912,58 @@ def latest_asr_eval(request: Request) -> dict[str, Any]:
     if result is None:
         raise HTTPException(status_code=404, detail="no ASR evaluation has been run yet")
     return result
+
+
+@router.get("/eval/reasoning/fixtures")
+def reasoning_eval_fixtures() -> list[dict[str, Any]]:
+    """Scripted reasoning/action scenarios for the accuracy page."""
+    return [reasoning_fixture_meta(fixture) for fixture in REASONING_FIXTURES]
+
+
+@router.get("/eval/reasoning")
+def latest_reasoning_eval(request: Request) -> dict[str, Any]:
+    """The last stored reasoning evaluation, if any."""
+    result = load_reasoning_result(reasoning_results_path(request.app.state.settings.data_dir))
+    if result is None:
+        raise HTTPException(status_code=404, detail="no reasoning evaluation has been run yet")
+    return result
+
+
+@router.post("/eval/reasoning")
+async def run_reasoning_eval(request: Request, payload: EvalRequest) -> StreamingResponse:
+    """Score the scripted reasoning scenarios model by model."""
+    settings = request.app.state.settings
+    engines = _engines(request)
+    allowed = set(engines.ollama_models)
+    if engines.llm_engine == "mock":
+        allowed.add("mock-reasoner-1")
+    missing = [model for model in payload.models if model not in allowed]
+    if missing:
+        raise HTTPException(
+            status_code=400,
+            detail=f"reasoning models not installed: {', '.join(missing)}",
+        )
+
+    async def events():
+        try:
+            async for event in iter_evaluate_reasoning(
+                REASONING_FIXTURES,
+                models=payload.models,
+                ollama_url=settings.ollama_url,
+                num_ctx=settings.llm_num_ctx,
+                num_predict=settings.llm_num_predict,
+                think=settings.llm_think,
+            ):
+                if event["type"] == "done":
+                    save_reasoning_result(
+                        reasoning_results_path(settings.data_dir), event["result"]
+                    )
+                yield json.dumps(event) + "\n"
+        except Exception as exc:  # noqa: BLE001 - surfaced to the dashboard
+            detail = str(exc) or exc.__class__.__name__
+            yield json.dumps({"type": "error", "detail": detail}) + "\n"
+
+    return StreamingResponse(events(), media_type="application/x-ndjson")
 
 
 @router.post("/eval/asr")

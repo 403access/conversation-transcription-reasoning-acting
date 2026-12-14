@@ -94,6 +94,18 @@ test("models page previews an installed LLM with streaming chat", async ({ page 
   await expect(dialog.getByText("mock · mock-reasoner-1")).toBeVisible();
 });
 
+test("models page shows rich reasoning and supporting model metadata", async ({ page }) => {
+  await page.goto("/models");
+  await expect(page.getByText("qwen3.5:4b", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("granite4.2:3b", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("granite4.2:3b").first()).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Embeddings, speech support & voice candidates" }),
+  ).toBeVisible();
+  await expect(page.getByText("Qwen3-Embedding-0.6B")).toBeVisible();
+  await expect(page.getByText("Silero VAD")).toBeVisible();
+});
+
 test("models page speaks a sample with a TTS voice", async ({ page }) => {
   await page.goto("/models");
   await page.getByTestId("preview-tts-mock").click();

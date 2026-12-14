@@ -13,6 +13,9 @@ import type {
   ProfileCreatePayload,
   ProfileInfo,
   ProfilesResponse,
+  ReasoningEvalEvent,
+  ReasoningEvalResult,
+  ReasoningFixture,
   Session,
   SessionSettings,
   Snapshot,
@@ -228,6 +231,27 @@ export const api = {
     `${base}/api/eval/asr/fixtures/${encodeURIComponent(id)}/audio`,
   fixtureThumbnailUrl: (id: string) =>
     `${base}/api/eval/asr/fixtures/${encodeURIComponent(id)}/thumbnail`,
+  reasoningEvalFixtures: () => request<ReasoningFixture[]>("/api/eval/reasoning/fixtures"),
+  reasoningEval: async (): Promise<ReasoningEvalResult | null> => {
+    const response = await fetch(`${base}/api/eval/reasoning`);
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(await readError(response));
+    return (await response.json()) as ReasoningEvalResult;
+  },
+  runReasoningEval: async (
+    models: string[],
+    onEvent: (event: ReasoningEvalEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<void> => {
+    const response = await fetch(`${base}/api/eval/reasoning`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ models }),
+      signal,
+    });
+    if (!response.ok) throw new Error(await readError(response));
+    await streamEvents(response, onEvent);
+  },
   pullModel: async (
     model: string,
     onEvent: (event: ModelPullEvent) => void,

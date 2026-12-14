@@ -4,6 +4,11 @@
 **Scope:** Alternatives to the current transcription stack (`faster-whisper` + CTranslate2 + `mock`)
 **Question:** Are there other ways of doing STT than what we have implemented?
 
+> **Update (14 Dec 2026):** see [`MODEL_OPTIONS_ANALYSIS.md`](./MODEL_OPTIONS_ANALYSIS.md)
+> §8 and the docs page [`docs/docs/model-options.md`](./docs/docs/model-options.md)
+> for newer 2026 STT arrivals (Qwen3-ASR, Cohere Transcribe, Granite Speech 5.0,
+> Moonshine v2 streaming, Nemotron 3.5 streaming/transcribe) and benchmark notes.
+>
 > **Implementation update (13 Dec 2026):** the recommended second engine,
 > Parakeet TDT 0.6B v3 through `sherpa-onnx`, is now implemented and selectable
 > per session. `faster-whisper` remains the `auto` default. See

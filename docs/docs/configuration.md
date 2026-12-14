@@ -35,10 +35,11 @@ make dev-core
 | `CTRA_SHERPA_MODEL_DIR` | `<data>/models/…` | Optional Parakeet model directory override |
 | `CTRA_APPLE_ASR_BIN` | `native/ctra-asr/.build/release/ctra-asr` | Optional Apple Speech helper path override |
 | `CTRA_LLM_ENGINE` | `auto` | `auto`, `ollama` or `mock` |
-| `CTRA_LLM_MODEL` | `llama3.2:3b` | Ollama model tag |
+| `CTRA_LLM_MODEL` | `llama3.2:3b` | Ollama model tag; newer German/multilingual candidates include `granite4.2:3b`, `qwen3.5:4b`, `gemma4:e4b` and `ministral-3:3b` |
 | `CTRA_LLM_NUM_CTX` | `4096` | Ollama KV-cache window; keeps memory bounded |
 | `CTRA_LLM_NUM_PREDICT` | `160` | Maximum generated tokens per reasoning pass |
 | `CTRA_LLM_KEEP_ALIVE` | `30m` | How long Ollama keeps the model loaded between passes |
+| `CTRA_LLM_THINK` | `off` | Thinking mode: `off`, `low`, `medium` or `high`. Off keeps the live loop short; use low/high for review profiles |
 | `CTRA_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama base URL |
 | `CTRA_TTS_ENGINE` | `auto` | `auto`, `say`, `espeak` or `mock` |
 | `CTRA_TTS_VOICE` | empty | Default local voice name |
@@ -169,8 +170,8 @@ Each session stores its own settings, editable in the dashboard:
 | `reasoning_enabled` | `true` | `false` disables reasoning and actions entirely |
 | `reason_every` | `1` | Automatic reasoning cadence in utterances |
 | `llm_model` | from profile | Any model pulled into Ollama |
+| `llm_think` | `off` | Thinking mode for local Ollama models: `off`, `low`, `medium`, `high` |
 | `asr_language` | from process default | `null` means auto-detect |
-| `llm_model` | from process default | Any model pulled into Ollama |
 | `auto_reason` | `true` | Reason after each final utterance |
 | `reason_debounce_ms` | `1500` | Cancelled and rescheduled on new speech |
 | `context_utterances` | `8` | Older lines fall out of the prompt |

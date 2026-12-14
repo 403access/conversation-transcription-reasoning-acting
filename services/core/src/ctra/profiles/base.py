@@ -33,6 +33,7 @@ class Profile:
     reason_every: int
     reason_debounce_ms: int
     context_utterances: int
+    llm_think: str = "off"
     tags: tuple[str, ...] = ()
     requirements: tuple[str, ...] = ()
     custom: bool = False
@@ -58,6 +59,7 @@ class Profile:
             "reason_every": self.reason_every,
             "reason_debounce_ms": self.reason_debounce_ms,
             "context_utterances": self.context_utterances,
+            "llm_think": self.llm_think,
             "tags": list(self.tags),
             "requirements": list(self.requirements),
         }
@@ -90,6 +92,11 @@ class Profile:
             reason_every=reason_every,
             reason_debounce_ms=debounce,
             context_utterances=context,
+            llm_think=(
+                str(data.get("llm_think", "off"))
+                if str(data.get("llm_think", "off")) in {"off", "low", "medium", "high"}
+                else "off"
+            ),
             tags=tuple(str(tag) for tag in data.get("tags", ())),
             requirements=tuple(str(item) for item in data.get("requirements", ())),
             custom=True,
@@ -109,4 +116,5 @@ class Profile:
             "reason_every": self.reason_every,
             "reason_debounce_ms": self.reason_debounce_ms,
             "context_utterances": self.context_utterances,
+            "llm_think": self.llm_think,
         }

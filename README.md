@@ -93,13 +93,15 @@ session's Settings panel to use the optional CPU-only Parakeet model, or
 | Profile | Pipeline | Stack | Scenario |
 | --- | --- | --- | --- |
 | `balanced` | Realtime | base + llama3.2:3b | Everyday local sessions |
-| `low-latency` | Realtime | tiny + llama3.2:3b | Fast demos, slow CPUs |
-| `german-office` | Realtime | small, German + llama3.2:3b | German meetings |
+| `qwen-local` | Realtime | base + qwen3.5:4b | Modern Apache-2.0 multilingual live loop |
+| `low-latency` | Realtime | tiny + qwen3.5:2b | Fast demos, slow CPUs |
+| `german-office` | Realtime | small, German + llama3.2:3b | German meetings (legacy baseline) |
+| `granite-german` | Realtime | small, German + granite4.2:3b | German-first Apache-2.0 office stack |
 | `parakeet` | Realtime | Parakeet TDT v3 + llama3.2:3b | Fast, accurate English on CPU |
 | `apple-speech` | Realtime | Apple Speech + llama3.2:3b | Fastest native English on macOS 27+ |
-| `gemma-local` | Realtime | base + gemma3:4b | Multilingual local sessions |
-| `quality-review` | Assist | medium + qwen2.5:7b | Manual review of recordings |
-| `gemma-quality` | Assist | medium + gemma3:12b | Gemma review of recordings |
+| `gemma-local` | Realtime | base + gemma4:e4b | Apache-2.0 multilingual Gemma 4 sessions |
+| `quality-review` | Assist | medium + qwen3.5:9b | Manual review of recordings |
+| `gemma-quality` | Assist | medium + gemma4:12b | Gemma 4 review of recordings |
 | `digest` | Every 4th utterance | base + llama3.2:3b | Long meetings |
 | `capture-only` | Capture | base, no LLM | Transcripts without reasoning |
 | `offline-demo` | Realtime | mocks | Demos, CI, air-gapped machines |
@@ -176,6 +178,7 @@ troubleshooting: [docs/docker.md](./docs/docs/docker.md).
   native for ASR or the whole app.
 - **German guide:** [`docs/docs/german.md`](./docs/docs/german.md)
 - **Protocol:** [`docs/docs/protocol.md`](./docs/docs/protocol.md)
+- **Model options (Dec 2026 research):** [`MODEL_OPTIONS_ANALYSIS.md`](./MODEL_OPTIONS_ANALYSIS.md) and the docs page [`docs/docs/model-options.md`](./docs/docs/model-options.md) — local reasoning, embedding, VAD, diarization, STT and TTS alternatives with benchmark and licence notes.
 
 ## Testing
 
@@ -206,6 +209,7 @@ Everything has a working default. See [`.env.example`](./.env.example) and
 | `CTRA_ASR_MODEL` | `base` (multilingual) |
 | `CTRA_ASR_LANGUAGE` | `auto` |
 | `CTRA_LLM_MODEL` | `llama3.2:3b` |
+| `CTRA_LLM_THINK` | `off` (`off`, `low`, `medium`, `high`) |
 | `CTRA_LLM_NUM_CTX` | `4096` |
 | `CTRA_TTS_ENGINE` | `auto` (`say` or `espeak` or `mock`) |
 | `CTRA_TTS_VOICE` | empty (system/language default) |
