@@ -12,6 +12,13 @@
   justify-content: space-between;
   gap: 20px;
   flex-wrap: wrap;
+  padding-right: 34px;
+  padding-left: 34px;
+}
+
+.session-page > .banner {
+  margin-right: 34px;
+  margin-left: 34px;
 }
 
 .session-title {
@@ -894,6 +901,16 @@
 }
 
 @media (max-width: 1080px) {
+  .session-head {
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+
+  .session-page > .banner {
+    margin-right: 20px;
+    margin-left: 20px;
+  }
+
   .session-grid {
     grid-template-columns: 1fr;
   }

@@ -266,6 +266,7 @@ test("session details button opens sidebar with session info", async ({
   expect(exportBox).not.toBeNull();
   expect(controlsBox).not.toBeNull();
   if (titleBox && headingBox && buttonBox) {
+    expect(titleBox.x).toBeGreaterThan(236);
     expect(
       Math.abs(titleBox.x + titleBox.width - (buttonBox.x + buttonBox.width)),
     ).toBeLessThan(2);
