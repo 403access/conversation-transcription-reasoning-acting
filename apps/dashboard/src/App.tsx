@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet } from "react-router-dom";
 import { Icon } from "./components/Icon";
 import { links } from "./lib/format";
 import { useI18n } from "./lib/i18n";
@@ -122,11 +122,9 @@ function Shell({ children }: { children: ReactNode }) {
 }
 
 export function App() {
-  const { pathname } = useLocation();
-  const wide = pathname === "/models" || pathname.startsWith("/models/");
   return (
     <Shell>
-      <div className={`route-outlet${wide ? " route-outlet-wide" : ""}`}>
+      <div className="route-outlet">
         <Outlet />
       </div>
     </Shell>

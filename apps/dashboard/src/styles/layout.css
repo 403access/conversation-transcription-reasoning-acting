@@ -203,11 +203,6 @@
 }
 
 .route-outlet {
-  max-width: 1440px;
-  margin: 0 auto;
-}
-
-.route-outlet-wide {
   width: 100%;
   max-width: none;
   margin: 0;
