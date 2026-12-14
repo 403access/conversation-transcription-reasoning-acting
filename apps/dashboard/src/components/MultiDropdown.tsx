@@ -128,16 +128,21 @@ export function MultiDropdown({
       window.innerHeight - rect.bottom - MENU_GAP - VIEWPORT_PADDING;
     const spaceAbove = rect.top - MENU_GAP - VIEWPORT_PADDING;
     const opensUp = menuRect.height > spaceBelow && spaceAbove > spaceBelow;
-    const top = opensUp
+    const preferredTop = opensUp
       ? rect.top - MENU_GAP - menuRect.height
       : rect.bottom + MENU_GAP;
+    const maxTop = Math.max(
+      VIEWPORT_PADDING,
+      window.innerHeight - VIEWPORT_PADDING - menuRect.height,
+    );
+    const top = Math.min(Math.max(VIEWPORT_PADDING, preferredTop), maxTop);
     const preferredLeft = align === "end" ? rect.right - width : rect.left;
     setPosition({
       left: Math.min(
         Math.max(VIEWPORT_PADDING, preferredLeft),
         window.innerWidth - width - VIEWPORT_PADDING,
       ),
-      top: Math.max(VIEWPORT_PADDING, top),
+      top,
       width,
     });
   }, [align, menuWidthFor, options.length]);

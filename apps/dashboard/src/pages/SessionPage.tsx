@@ -580,6 +580,7 @@ export function SessionPage() {
           </div>
         </div>
         <div className="session-controls">
+          <div className="session-controls-left">
           <div className="session-tabs" role="tablist" aria-label={t("session.tabs.label")}>
             <button
               type="button"
@@ -658,65 +659,68 @@ export function SessionPage() {
               <Icon name={voiceOn ? "volume" : "volumeOff"} />
               {voiceOn ? t("common.voiceOn") : t("common.voiceOff")}
             </button>
-            {tab === "live" ? (
-              <div className="live-layout-dropdown">
-                <Dropdown
-                  label={t("session.layout.label")}
-                  menuTitle={t("session.layout.menuTitle")}
-                  prefix={t("session.layout.prefix")}
-                  value={liveLayout}
-                  options={liveLayoutOptions}
-                  onChange={(value) => {
-                    const next: LiveLayout =
-                      value === "stacked" ? "stacked" : "default";
-                    setLiveLayout(next);
-                    storeLiveLayout(next);
-                  }}
-                  triggerIcon="layers"
-                  align="end"
-                />
-              </div>
-            ) : null}
-            {tab === "live" ? (
-              <div className="live-areas-dropdown">
-                <MultiDropdown
-                  label={t("session.areas.label")}
-                  menuTitle={t("session.areas.menuTitle")}
-                  prefix={t("session.areas.prefix")}
-                  values={visibleAreas}
-                  options={areaOptions}
-                  onChange={updateVisibleAreas}
-                  triggerIcon="filter"
-                  summary={areaSummary}
-                  showAllLabel={t("session.areas.showAll")}
-                  onShowAll={showAllAreas}
-                  minSelected={1}
-                  align="end"
-                />
-              </div>
-            ) : null}
-            {tab === "live" ? (
-              <div className="live-style-dropdown">
-                <Dropdown
-                  label={t("session.style.label")}
-                  menuTitle={t("session.style.menuTitle")}
-                  prefix={t("session.style.prefix")}
-                  value={liveStyle}
-                  options={liveStyleOptions}
-                  onChange={(value) => {
-                    const next: LiveStyle = value === "flat" ? "flat" : "default";
-                    setLiveStyle(next);
-                    storeLiveStyle(next);
-                  }}
-                  triggerIcon="layers"
-                  align="end"
-                />
-              </div>
-            ) : null}
-            <a className="button ghost" href={api.exportUrl(sessionId)} download>
-              <Icon name="download" />
-              {t("common.export")}
-            </a>
+          </div>
+          </div>
+          <div className="session-controls-right">
+              {tab === "live" ? (
+                <div className="live-layout-dropdown">
+                  <Dropdown
+                    label={t("session.layout.label")}
+                    menuTitle={t("session.layout.menuTitle")}
+                    prefix={t("session.layout.prefix")}
+                    value={liveLayout}
+                    options={liveLayoutOptions}
+                    onChange={(value) => {
+                      const next: LiveLayout =
+                        value === "stacked" ? "stacked" : "default";
+                      setLiveLayout(next);
+                      storeLiveLayout(next);
+                    }}
+                    triggerIcon="layers"
+                    align="end"
+                  />
+                </div>
+              ) : null}
+              {tab === "live" ? (
+                <div className="live-areas-dropdown">
+                  <MultiDropdown
+                    label={t("session.areas.label")}
+                    menuTitle={t("session.areas.menuTitle")}
+                    prefix={t("session.areas.prefix")}
+                    values={visibleAreas}
+                    options={areaOptions}
+                    onChange={updateVisibleAreas}
+                    triggerIcon="filter"
+                    summary={areaSummary}
+                    showAllLabel={t("session.areas.showAll")}
+                    onShowAll={showAllAreas}
+                    minSelected={1}
+                    align="end"
+                  />
+                </div>
+              ) : null}
+              {tab === "live" ? (
+                <div className="live-style-dropdown">
+                  <Dropdown
+                    label={t("session.style.label")}
+                    menuTitle={t("session.style.menuTitle")}
+                    prefix={t("session.style.prefix")}
+                    value={liveStyle}
+                    options={liveStyleOptions}
+                    onChange={(value) => {
+                      const next: LiveStyle = value === "flat" ? "flat" : "default";
+                      setLiveStyle(next);
+                      storeLiveStyle(next);
+                    }}
+                    triggerIcon="layers"
+                    align="end"
+                  />
+                </div>
+              ) : null}
+              <a className="button ghost" href={api.exportUrl(sessionId)} download>
+                <Icon name="download" />
+                {t("common.export")}
+              </a>
           </div>
         </div>
       </header>

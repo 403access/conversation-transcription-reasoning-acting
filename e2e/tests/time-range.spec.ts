@@ -226,3 +226,66 @@ test("live layout style removes gaps and uses rectangular borders", async ({
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
+
+test("session meta aligns right on the session title row on desktop", async ({
+  page,
+  request,
+}) => {
+  const created = await request.post(`${CORE}/api/sessions`, {
+    data: { title: "session header alignment" },
+  });
+  expect(created.status()).toBe(201);
+  const session = await created.json();
+
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/sessions/${session.id}`);
+
+  const titleBox = await page.locator(".session-title").boundingBox();
+  const headingBox = await page.locator(".session-title h1").boundingBox();
+  const metaBox = await page.locator(".session-meta").boundingBox();
+  const tabsBox = await page.locator(".session-tabs").boundingBox();
+  const voiceBox = await page.getByTestId("voice-toggle").boundingBox();
+  const layoutBox = await page
+    .getByRole("button", { name: "Live layout" })
+    .boundingBox();
+  const exportBox = await page.getByRole("link", { name: "Export" }).boundingBox();
+  const controlsBox = await page.locator(".session-controls").boundingBox();
+  expect(titleBox).not.toBeNull();
+  expect(tabsBox).not.toBeNull();
+  if (titleBox && tabsBox) {
+    expect(Math.abs(tabsBox.x - titleBox.x)).toBeLessThan(2);
+  }
+  expect(voiceBox).not.toBeNull();
+  expect(layoutBox).not.toBeNull();
+  expect(exportBox).not.toBeNull();
+  expect(controlsBox).not.toBeNull();
+  if (tabsBox && voiceBox && layoutBox && exportBox && controlsBox) {
+    expect(voiceBox.x).toBeGreaterThan(tabsBox.x + tabsBox.width);
+    expect(Math.abs(voiceBox.y - tabsBox.y)).toBeLessThan(12);
+    expect(layoutBox).not.toBeNull();
+    expect(
+      Math.abs(exportBox.x + exportBox.width - (controlsBox.x + controlsBox.width)),
+    ).toBeLessThan(2);
+  }
+  expect(headingBox).not.toBeNull();
+  expect(headingBox).not.toBeNull();
+  expect(metaBox).not.toBeNull();
+  if (titleBox && headingBox && metaBox) {
+    expect(Math.abs(titleBox.x + titleBox.width - (metaBox.x + metaBox.width))).toBeLessThan(2);
+    expect(metaBox.x).toBeGreaterThan(headingBox.x + 200);
+    expect(metaBox.y).toBeLessThan(headingBox.y + headingBox.height);
+    expect(metaBox.y + metaBox.height).toBeGreaterThan(headingBox.y);
+  }
+
+  await page.setViewportSize({ width: 900, height: 900 });
+  const headingSmall = await page.locator(".session-title h1").boundingBox();
+  const metaSmall = await page.locator(".session-meta").boundingBox();
+  expect(headingSmall).not.toBeNull();
+  expect(metaSmall).not.toBeNull();
+  if (headingSmall && metaSmall) {
+    expect(metaSmall.y).toBeGreaterThanOrEqual(headingSmall.y + headingSmall.height);
+  }
+
+  await request.delete(`${CORE}/api/sessions/${session.id}`);
+});

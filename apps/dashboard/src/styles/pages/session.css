@@ -21,6 +21,33 @@
   min-width: 0;
 }
 
+@media (min-width: 1081px) {
+  .session-title {
+    display: grid;
+    flex: 1 1 100%;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "back back"
+      "heading meta";
+    column-gap: 24px;
+    align-items: end;
+  }
+
+  .session-title .back-link {
+    grid-area: back;
+  }
+
+  .session-title h1 {
+    grid-area: heading;
+  }
+
+  .session-title .session-meta {
+    grid-area: meta;
+    justify-content: flex-end;
+    justify-self: end;
+  }
+}
+
 .back-link {
   display: inline-flex;
   align-items: center;
@@ -60,11 +87,20 @@
 .session-controls {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  width: 100%;
   min-width: 0;
-  margin-left: auto;
+  margin-left: 0;
+}
+
+.session-controls-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .session-actions {
@@ -72,6 +108,16 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.session-controls-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+  min-width: 0;
 }
 
 .session-tabs {
@@ -281,20 +327,20 @@
   color: #556b66;
   font-variant-numeric: tabular-nums;
 }
-.live-layout-dropdown,
-.live-areas-dropdown {
+.live-layout-dropdown {
   width: 220px;
   max-width: 100%;
 }
 
+.live-areas-dropdown,
 .live-style-dropdown {
-  width: 190px;
+  width: 180px;
   max-width: 100%;
 }
 
-.session-actions .live-layout-dropdown .dropdown-trigger,
-.session-actions .live-areas-dropdown .dropdown-trigger,
-.session-actions .live-style-dropdown .dropdown-trigger {
+.session-controls-right .live-layout-dropdown .dropdown-trigger,
+.session-controls-right .live-areas-dropdown .dropdown-trigger,
+.session-controls-right .live-style-dropdown .dropdown-trigger {
   height: 41px;
   padding: 8px 12px;
   border-radius: 10px;
@@ -547,9 +593,14 @@
     width: 100%;
   }
 
-  .session-actions .live-layout-dropdown,
-  .session-actions .live-areas-dropdown,
-  .session-actions .live-style-dropdown {
+  .session-controls-left,
+  .session-controls-right {
+    width: 100%;
+  }
+
+  .session-controls-right .live-layout-dropdown,
+  .session-controls-right .live-areas-dropdown,
+  .session-controls-right .live-style-dropdown {
     flex: 1 1 100%;
     width: 100%;
   }
