@@ -263,7 +263,7 @@ def models(request: Request) -> dict[str, Any]:
         "llm_eval_models": llm_eval_models,
         "supporting_models": catalog["supporting_models"],
         "asr_languages": [None, "en", "de", "fr", "es", "it", "nl", "pl"],
-        "tts_engines": ["auto", "say", "espeak", "mock"],
+        "tts_engines": ["auto", "say", "piper", "espeak", "mock"],
         "default_profile": request.app.state.settings.default_profile,
     }
 
@@ -483,7 +483,13 @@ async def transcribe_preview(
 async def speak_preview(request: Request, payload: SpeakPreviewRequest) -> dict[str, Any]:
     """Synthesize a short sample with the configured local TTS engine."""
     engines = _engines(request)
-    synthesizer = make_speech_synthesizer(engines.tts_engine, engines.tts_voices)
+    settings = request.app.state.settings
+    synthesizer = make_speech_synthesizer(
+        engines.tts_engine,
+        engines.tts_voices,
+        model_dir=settings.piper_dir,
+        piper_bin=settings.tts_piper_bin,
+    )
     started = time.perf_counter()
     try:
         speech = await synthesizer.synthesize(

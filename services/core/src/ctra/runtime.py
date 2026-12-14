@@ -299,7 +299,12 @@ class SessionRuntime:
         return fallback_reasoner()
 
     def _build_synthesizer(self) -> SpeechSynthesizer:
-        return make_speech_synthesizer(self.engines.tts_engine, self.engines.tts_voices)
+        return make_speech_synthesizer(
+            self.engines.tts_engine,
+            self.engines.tts_voices,
+            model_dir=self.core_settings.piper_dir,
+            piper_bin=self.core_settings.tts_piper_bin,
+        )
 
     def engine_info(self) -> dict[str, Any]:
         """Effective engines for this session, not just process defaults."""

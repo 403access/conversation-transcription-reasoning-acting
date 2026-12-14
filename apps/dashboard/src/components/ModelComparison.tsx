@@ -400,7 +400,7 @@ export function ModelComparison({
             type="button"
             className="button primary"
             onClick={onRun}
-            disabled={running || !selected.length}
+            disabled={benchmarkRunning || !selected.length}
             data-testid="eval-run"
           >
             <Icon name={running ? "bolt" : "gauge"} size={16} />

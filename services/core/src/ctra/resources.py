@@ -655,7 +655,7 @@ def catalog_payload(installed_models: Iterable[str] = ()) -> dict[str, Any]:
         "llm_models": llm_models,
         "supporting_models": supporting_models_payload(set(installed_models)),
         "asr_languages": list(ASR_LANGUAGE_CHOICES),
-        "tts_engines": ["auto", "say", "espeak", "mock"],
+        "tts_engines": ["auto", "say", "piper", "espeak", "mock"],
     }
 
 

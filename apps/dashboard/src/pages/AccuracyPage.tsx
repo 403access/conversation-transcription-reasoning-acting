@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Link, useParams } from "react-router-dom";
 import { AccuracyInsights } from "../components/AccuracyInsights";
 import { ModelComparison } from "../components/ModelComparison";
 import { ReasoningAccuracy } from "../components/ReasoningAccuracy";
@@ -625,8 +626,16 @@ export function AccuracyPage() {
   const [groupBy, setGroupBy] = useState<CatalogGroup>("none");
   const [sort, setSort] = useState<SortMode>("yearDesc");
   const [page, setPage] = useState(1);
-  const [tab, setTab] = useState<AccuracyTab>("overview");
-  const [mode, setMode] = useState<"asr" | "reasoning">("asr");
+  const params = useParams<{ asrTab?: string; reasoningTab?: string }>();
+  const mode: "asr" | "reasoning" =
+    params.reasoningTab !== undefined ? "reasoning" : "asr";
+  const tab: AccuracyTab = (["overview", "content", "analysis"] as AccuracyTab[]).includes(
+    params.asrTab as AccuracyTab,
+  )
+    ? (params.asrTab as AccuracyTab)
+    : "overview";
+  const reasoningTab: "models" | "scenarios" =
+    params.reasoningTab === "scenarios" ? "scenarios" : "models";
   const abortRef = useRef<AbortController | null>(null);
   const logSeq = useRef(0);
   const lastAutoKey = useRef("");
@@ -1050,29 +1059,27 @@ export function AccuracyPage() {
         selectedFixture ? " has-detail" : ""
       }`}
     >
-      <div className="accuracy-modes" role="group" aria-label={t("accuracy.modes.label")}>
-        <button
-          type="button"
+      <nav className="accuracy-modes" aria-label={t("accuracy.modes.label")}>
+        <Link
+          to="/accuracy/asr/overview"
           className={`accuracy-mode-button${mode === "asr" ? " is-active" : ""}`}
-          aria-pressed={mode === "asr"}
-          onClick={() => setMode("asr")}
+          aria-current={mode === "asr" ? "page" : undefined}
         >
           <Icon name="wave" size={14} />
           {t("accuracy.mode.asr")}
-        </button>
-        <button
-          type="button"
+        </Link>
+        <Link
+          to="/accuracy/reasoning/models"
           className={`accuracy-mode-button${mode === "reasoning" ? " is-active" : ""}`}
-          aria-pressed={mode === "reasoning"}
-          onClick={() => setMode("reasoning")}
+          aria-current={mode === "reasoning" ? "page" : undefined}
         >
           <Icon name="sparkles" size={14} />
           {t("accuracy.mode.reasoning")}
-        </button>
-      </div>
+        </Link>
+      </nav>
 
       {mode === "reasoning" ? (
-        <ReasoningAccuracy />
+        <ReasoningAccuracy tab={reasoningTab} />
       ) : (
         <>
       {error ? (
@@ -1085,43 +1092,40 @@ export function AccuracyPage() {
         </div>
       ) : null}
 
-      <div className="accuracy-tabs" role="tablist" aria-label={t("accuracy.tabs.label")}>
-        <button
-          type="button"
+      <nav className="accuracy-tabs" role="tablist" aria-label={t("accuracy.tabs.label")}>
+        <Link
           role="tab"
+          to="/accuracy/asr/overview"
           id="accuracy-tab-overview"
           aria-selected={tab === "overview"}
           className={`accuracy-tab${tab === "overview" ? " is-active" : ""}`}
-          onClick={() => setTab("overview")}
         >
           {t("accuracy.tabs.overview")}
           <span className="accuracy-tab-count">{result?.fixtures.length ?? 0}</span>
-        </button>
-        <button
-          type="button"
+        </Link>
+        <Link
           role="tab"
+          to="/accuracy/asr/content"
           id="accuracy-tab-content"
           aria-selected={tab === "content"}
           aria-controls="accuracy-content"
           className={`accuracy-tab${tab === "content" ? " is-active" : ""}`}
-          onClick={() => setTab("content")}
         >
           {t("accuracy.tabs.content")}
           <span className="accuracy-tab-count">{ordered.length}</span>
-        </button>
-        <button
-          type="button"
+        </Link>
+        <Link
           role="tab"
+          to="/accuracy/asr/analysis"
           id="accuracy-tab-analysis"
           aria-selected={tab === "analysis"}
           aria-controls="accuracy-analysis"
           className={`accuracy-tab${tab === "analysis" ? " is-active" : ""}`}
-          onClick={() => setTab("analysis")}
         >
           {t("accuracy.tabs.analysis")}
           <span className="accuracy-tab-count">{result?.models.length ?? 0}</span>
-        </button>
-      </div>
+        </Link>
+      </nav>
 
       <div
         id="accuracy-analysis"

@@ -22,6 +22,8 @@ const ENV_ROWS: [string, string, TranslationKey][] = [
   ["CTRA_RECORD_AUDIO", "true", "env.recordAudio"],
   ["CTRA_TTS_ENGINE", "auto", "env.ttsEngine"],
   ["CTRA_TTS_VOICE", "", "env.ttsVoice"],
+  ["CTRA_TTS_PIPER_BIN", "", "env.ttsPiperBin"],
+  ["CTRA_TTS_PIPER_MODEL_DIR", "", "env.ttsPiperDir"],
   ["CTRA_TTS_AUTO_SPEAK", "false", "env.ttsAutoSpeak"],
   ["CTRA_TTS_MAX_CHARS", "600", "env.ttsMaxChars"],
 ];

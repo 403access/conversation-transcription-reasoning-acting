@@ -41,7 +41,9 @@ make dev-core
 | `CTRA_LLM_KEEP_ALIVE` | `30m` | How long Ollama keeps the model loaded between passes |
 | `CTRA_LLM_THINK` | `off` | Thinking mode: `off`, `low`, `medium` or `high`. Off keeps the live loop short; use low/high for review profiles |
 | `CTRA_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama base URL |
-| `CTRA_TTS_ENGINE` | `auto` | `auto`, `say`, `espeak` or `mock` |
+| `CTRA_TTS_ENGINE` | `auto` | `auto`, `say`, `piper`, `espeak` or `mock` |
+| `CTRA_TTS_PIPER_BIN` | empty | Optional path override for the `piper` binary |
+| `CTRA_TTS_PIPER_MODEL_DIR` | `<data>/models/piper` | Directory containing Piper `.onnx` + `.onnx.json` voices |
 | `CTRA_TTS_VOICE` | empty | Default local voice name |
 | `CTRA_TTS_AUTO_SPEAK` | `false` | New sessions start with spoken reasoning replies |
 | `CTRA_TTS_MAX_CHARS` | `600` | Hard cap on characters sent to a synthesizer |

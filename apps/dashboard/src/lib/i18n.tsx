@@ -764,6 +764,8 @@ const en = {
   "env.recordAudio": "Persist raw audio before segmentation for replay and benchmarks",
   "env.ttsEngine": "auto · say · espeak · mock",
   "env.ttsVoice": "Default voice name; empty uses the system voice",
+  "env.ttsPiperBin": "Optional path override for the Piper TTS binary",
+  "env.ttsPiperDir": "Directory containing Piper .onnx + .onnx.json voice models",
   "env.ttsAutoSpeak": "Speak reasoning replies automatically for new sessions",
   "env.ttsMaxChars": "Hard cap on spoken characters per reply",
 
@@ -866,6 +868,9 @@ const en = {
   "reasoning.group.status": "Result",
   "reasoning.filters.empty": "No scenarios match these filters.",
 
+  "reasoning.tabs.label": "Reasoning views",
+  "reasoning.tabs.models": "Models",
+  "reasoning.tabs.scenarios": "Scenarios",
   "notFound.title": "Not found",
   "notFound.body": "The page you asked for does not exist.",
   "notFound.back": "Back to sessions",
@@ -1627,6 +1632,8 @@ const de: Record<TranslationKey, string> = {
   "env.recordAudio": "Rohes Audio vor der Segmentierung für Replay und Benchmarks speichern",
   "env.ttsEngine": "auto · say · espeak · mock",
   "env.ttsVoice": "Standard-Stimmenname; leer nutzt die Systemstimme",
+  "env.ttsPiperBin": "Optionale Pfad-Angabe für die Piper-TTS-Binary",
+  "env.ttsPiperDir": "Verzeichnis mit Piper-Stimmmodellen (.onnx + .onnx.json)",
   "env.ttsAutoSpeak": "Analyse-Antworten für neue Sitzungen automatisch vorlesen",
   "env.ttsMaxChars": "Harte Obergrenze für vorgelesene Zeichen pro Antwort",
 
@@ -1729,6 +1736,9 @@ const de: Record<TranslationKey, string> = {
   "reasoning.group.status": "Ergebnis",
   "reasoning.filters.empty": "Keine Szenarien entsprechen diesen Filtern.",
 
+  "reasoning.tabs.label": "Reasoning-Ansichten",
+  "reasoning.tabs.models": "Modelle",
+  "reasoning.tabs.scenarios": "Szenarien",
   "notFound.title": "Nicht gefunden",
   "notFound.body": "Diese Seite existiert nicht.",
   "notFound.back": "Zurück zu den Sitzungen",

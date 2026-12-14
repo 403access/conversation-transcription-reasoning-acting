@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Icon } from "./Icon";
 import { api } from "../lib/api";
 import { formatDateTime, languageFlag, languageName } from "../lib/format";
@@ -207,7 +208,7 @@ function FixtureResultRow({
   );
 }
 
-export function ReasoningAccuracy() {
+export function ReasoningAccuracy({ tab }: { tab: "models" | "scenarios" }) {
   const { t, lang } = useI18n();
   const [fixtures, setFixtures] = useState<ReasoningFixture[]>([]);
   const [result, setResult] = useState<ReasoningEvalResult | null>(null);
@@ -419,6 +420,33 @@ export function ReasoningAccuracy() {
         </div>
       </header>
 
+      <nav
+        className="accuracy-tabs reasoning-tabs"
+        role="tablist"
+        aria-label={t("reasoning.tabs.label")}
+      >
+        <Link
+          role="tab"
+          to="/accuracy/reasoning/models"
+          aria-selected={tab === "models"}
+          className={`accuracy-tab${tab === "models" ? " is-active" : ""}`}
+        >
+          {t("reasoning.tabs.models")}
+          <span className="accuracy-tab-count">
+            {result?.summary.length ?? availableModels.length}
+          </span>
+        </Link>
+        <Link
+          role="tab"
+          to="/accuracy/reasoning/scenarios"
+          aria-selected={tab === "scenarios"}
+          className={`accuracy-tab${tab === "scenarios" ? " is-active" : ""}`}
+        >
+          {t("reasoning.tabs.scenarios")}
+          <span className="accuracy-tab-count">{fixtures.length}</span>
+        </Link>
+      </nav>
+
       {error ? (
         <div className="banner banner-error">
           <Icon name="alert" />
@@ -437,6 +465,8 @@ export function ReasoningAccuracy() {
         </p>
       ) : null}
 
+      {tab === "models" ? (
+        <>
       <section className="panel accuracy-models reasoning-controls">
         <header className="panel-head accuracy-models-head">
           <div>
@@ -636,7 +666,10 @@ export function ReasoningAccuracy() {
           </p>
         </section>
       ) : null}
+        </>
+      ) : null}
 
+      {tab === "scenarios" ? (
       <section className="reasoning-scenarios">
         <header className="panel-head">
           <div>
@@ -762,6 +795,7 @@ export function ReasoningAccuracy() {
           </div>
         )}
       </section>
+      ) : null}
     </div>
   );
 }

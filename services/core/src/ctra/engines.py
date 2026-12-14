@@ -31,10 +31,12 @@ from ctra.llm.base import Reasoner
 from ctra.llm.mock import MockReasoner
 from ctra.llm.ollama import OllamaReasoner, list_models
 from ctra.tts import espeak as espeak_tts
+from ctra.tts import piper as piper_tts
 from ctra.tts import say as say_tts
 from ctra.tts.base import SpeechSynthesizer, Voice
 from ctra.tts.espeak import EspeakSpeechSynthesizer
 from ctra.tts.mock import MockSpeechSynthesizer
+from ctra.tts.piper import PiperSpeechSynthesizer
 from ctra.tts.say import SaySpeechSynthesizer
 
 MOCK_TTS_MODEL = "mock-tts-1"
@@ -256,7 +258,7 @@ async def _detect_tts(settings: Settings) -> tuple[str, str, list[Voice], str | 
     if requested == "mock":
         return "mock", MOCK_TTS_MODEL, mock_voices, None
 
-    if requested not in {"auto", "say", "espeak"}:
+    if requested not in {"auto", "say", "piper", "espeak"}:
         return (
             "mock",
             MOCK_TTS_MODEL,
@@ -264,17 +266,29 @@ async def _detect_tts(settings: Settings) -> tuple[str, str, list[Voice], str | 
             f"Unknown TTS engine '{requested}', using mock voice output",
         )
 
-    candidates = ["say", "espeak"] if requested == "auto" else [requested]
+    candidates = ["say", "piper", "espeak"] if requested == "auto" else [requested]
     for candidate in candidates:
         if candidate == "say" and say_tts.available():
             voices = await asyncio.to_thread(say_tts.list_voices)
             return "say", "say", voices, None
+        if candidate == "piper":
+            executable = piper_tts.binary(settings.tts_piper_bin)
+            if executable is None:
+                continue
+            voices = await asyncio.to_thread(piper_tts.list_voices, settings.piper_dir)
+            if voices:
+                return "piper", "piper", voices, None
         if candidate == "espeak" and espeak_tts.available():
             voices = await asyncio.to_thread(espeak_tts.list_voices)
             return "espeak", "espeak", voices, None
 
     if requested == "auto":
         note = "No local TTS voice found; using mock voice output"
+    elif requested == "piper":
+        note = (
+            "piper requested but the binary or a voice model is missing "
+            "(install Piper and run `make models-piper`); using mock voice output"
+        )
     else:
         note = f"{requested} requested but not available; using mock voice output"
     return "mock", MOCK_TTS_MODEL, mock_voices, note
@@ -339,10 +353,20 @@ def fallback_reasoner() -> Reasoner:
 
 
 def make_speech_synthesizer(
-    engine: str, voices: list[Voice] | None = None
+    engine: str,
+    voices: list[Voice] | None = None,
+    *,
+    model_dir: Path | None = None,
+    piper_bin: Path | None = None,
 ) -> SpeechSynthesizer:
     if engine == "say":
         return SaySpeechSynthesizer(voices=voices)
+    if engine == "piper":
+        return PiperSpeechSynthesizer(
+            voices=voices,
+            model_dir=model_dir,
+            binary_path=piper_bin,
+        )
     if engine == "espeak":
         return EspeakSpeechSynthesizer(voices=voices)
     return MockSpeechSynthesizer()

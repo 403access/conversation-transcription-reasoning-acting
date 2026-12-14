@@ -35,10 +35,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
   if (!response.ok) {
-    let detail = `${response.status} ${response.statusText}`;
+    const fallback = `${response.status} ${response.statusText}`;
+    let detail = fallback;
     try {
-      const body = (await response.json()) as { detail?: string };
-      if (body.detail) detail = body.detail;
+      const body = (await response.json()) as { detail?: unknown };
+      if (body.detail !== undefined) detail = formatApiError(body.detail, fallback);
     } catch {
       /* not JSON */
     }
@@ -110,15 +111,55 @@ export type SpeakPreviewResult = {
   audio: string;
 };
 
+export function formatApiError(detail: unknown, fallback: string): string {
+  if (typeof detail === "string") return detail.trim() || fallback;
+  if (Array.isArray(detail)) {
+    const parts = detail
+      .map((item) => {
+        if (typeof item === "string") return item;
+        if (item && typeof item === "object") {
+          const record = item as { loc?: unknown; msg?: unknown; message?: unknown };
+          const loc = Array.isArray(record.loc) ? record.loc.join(".") : "";
+          const message =
+            typeof record.msg === "string"
+              ? record.msg
+              : typeof record.message === "string"
+                ? record.message
+                : "";
+          if (message) return loc ? `${loc}: ${message}` : message;
+        }
+        try {
+          return JSON.stringify(item);
+        } catch {
+          return "";
+        }
+      })
+      .filter(Boolean);
+    return parts.join("; ") || fallback;
+  }
+  if (detail && typeof detail === "object") {
+    const record = detail as { message?: unknown; error?: unknown; detail?: unknown };
+    if (typeof record.message === "string") return record.message;
+    if (typeof record.error === "string") return record.error;
+    if (record.detail !== undefined) return formatApiError(record.detail, fallback);
+    try {
+      return JSON.stringify(detail) || fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  return fallback;
+}
+
 async function readError(response: Response): Promise<string> {
-  let detail = `${response.status} ${response.statusText}`;
+  const fallback = `${response.status} ${response.statusText}`;
   try {
-    const body = (await response.json()) as { detail?: string };
-    if (body.detail) detail = body.detail;
+    const body = (await response.json()) as { detail?: unknown };
+    if (body.detail !== undefined) return formatApiError(body.detail, fallback);
   } catch {
     /* not JSON */
   }
-  return detail;
+  return fallback;
 }
 
 async function streamEvents<T extends { type: string }>(
@@ -134,7 +175,9 @@ async function streamEvents<T extends { type: string }>(
     if (!line.trim()) return;
     const event = JSON.parse(line) as T;
     if (event.type === "error") {
-      throw new Error((event as { detail?: string }).detail ?? "Stream error");
+      throw new Error(
+        formatApiError((event as { detail?: unknown }).detail, "Stream error"),
+      );
     }
     onEvent(event);
   };

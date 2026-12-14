@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { App } from "./App";
 import { AccuracyPage } from "./pages/AccuracyPage";
 import { I18nProvider } from "./lib/i18n";
@@ -23,7 +23,17 @@ createRoot(document.getElementById("root")!).render(
             <Route index element={<SessionsPage />} />
             <Route path="profiles" element={<ProfilesPage />} />
             <Route path="models" element={<ModelsPage />} />
-            <Route path="accuracy" element={<AccuracyPage />} />
+            <Route path="accuracy" element={<Navigate to="/accuracy/asr/overview" replace />} />
+            <Route
+              path="accuracy/asr"
+              element={<Navigate to="/accuracy/asr/overview" replace />}
+            />
+            <Route path="accuracy/asr/:asrTab" element={<AccuracyPage />} />
+            <Route
+              path="accuracy/reasoning"
+              element={<Navigate to="/accuracy/reasoning/models" replace />}
+            />
+            <Route path="accuracy/reasoning/:reasoningTab" element={<AccuracyPage />} />
             <Route path="resources" element={<ResourcesPage />} />
             <Route path="sessions/:sessionId" element={<SessionPage />} />
             <Route path="flow" element={<FlowPage />} />

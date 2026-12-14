@@ -28,18 +28,36 @@ session socket.
 | Engine | Platform | How it works | Notes |
 | --- | --- | --- | --- |
 | `say` | macOS | Apple system voices write a 22 kHz WAV | Preferred automatically on macOS; 100+ installed voices |
+| `piper` | Any (optional) | External `piper` binary writes a WAV from `.onnx` + `.onnx.json` voice models | Neural German/English voices; GPL engine boundary kept out-of-process; opt-in `make models-piper` |
 | `espeak` | Linux / BSD | `espeak-ng` or `espeak` writes a WAV | Install with `sudo apt install espeak-ng` |
 | `mock` | Any | Deterministic one-tone-per-word WAV | Used by tests, CI and machines without a voice binary |
 
 `CTRA_TTS_ENGINE=auto` (the default) probes in this order:
 
 1. macOS `say`, if present.
-2. `espeak-ng`, then `espeak`, if present.
-3. The deterministic mock.
+2. `piper`, when the binary and at least one installed voice model exist.
+3. `espeak-ng`, then `espeak`, if present.
+4. The deterministic mock.
 
-Forcing `say` or `espeak` does not crash when the binary is missing: CTRA
+Forcing `say`, `piper` or `espeak` does not crash when unavailable: CTRA
 degrades to the mock, emits `tts.status` with `degraded: true`, and explains the
 reason in `/api/health` and the dashboard.
+
+### Optional Piper neural voice
+
+Install the `piper` binary separately (`pip install piper-tts` or `piper1-gpl`
+depending on your platform) and download a voice model:
+
+```bash
+make models-piper                         # de_DE-thorsten-high into <data>/models/piper
+make models-piper PIPER_VOICE=en_US-lessac-medium
+export CTRA_TTS_ENGINE=piper
+```
+
+Piper voices carry their own dataset/model licences; check the voice card before
+redistributing. Set `CTRA_TTS_PIPER_BIN` or `CTRA_TTS_PIPER_MODEL_DIR` to
+override auto-detection, and use `CTRA_TTS_VOICE=de_DE-thorsten-high` to pick a
+specific voice.
 
 ## Quick start
 
@@ -222,8 +240,10 @@ the latest reasoning reply; a session with no reasoning returns `400`.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `CTRA_TTS_ENGINE` | `auto` | `auto`, `say`, `espeak` or `mock` |
+| `CTRA_TTS_ENGINE` | `auto` | `auto`, `say`, `piper`, `espeak` or `mock` |
 | `CTRA_TTS_VOICE` | empty | Default voice name; empty uses the system voice |
+| `CTRA_TTS_PIPER_BIN` | empty | Optional path override for the `piper` binary |
+| `CTRA_TTS_PIPER_MODEL_DIR` | `<data>/models/piper` | Directory containing Piper `.onnx` + `.onnx.json` voices |
 | `CTRA_TTS_AUTO_SPEAK` | `false` | New sessions start with `speak_replies: true` |
 | `CTRA_TTS_MAX_CHARS` | `600` | Hard cap on characters sent to a synthesizer |
 

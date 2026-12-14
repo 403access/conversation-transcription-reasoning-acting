@@ -100,6 +100,26 @@ def test_eval_requires_a_model(client: TestClient) -> None:
     assert client.post("/api/eval/asr", json={"models": []}).status_code == 422
 
 
+def test_eval_accepts_every_installed_model_count(client: TestClient) -> None:
+    models = [
+        "tiny",
+        "base",
+        "small",
+        "medium",
+        "large-v3",
+        "large-v3-turbo",
+        "tiny.en",
+        "base.en",
+        "parakeet-tdt-0.6b-v3",
+        "apple-speech",
+    ]
+    response = client.post("/api/eval/asr", json={"models": models})
+    # Mock engines reject missing models with a readable 400, not a 422
+    # validation error from the old eight-model cap.
+    assert response.status_code == 400
+    assert "not installed" in response.json()["detail"]
+
+
 def test_eval_fixture_thumbnail_is_served_as_jpeg(client: TestClient) -> None:
     response = client.get("/api/eval/asr/fixtures/clean-interrogation/thumbnail")
 

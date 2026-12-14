@@ -76,6 +76,8 @@ class Settings:
     tts_auto_speak: bool = False
     tts_max_chars: int = 600
     tts_chunk_chars: int = 240
+    tts_piper_bin: Path | None = None
+    tts_piper_dir: Path | None = None
     cors_origins: tuple[str, ...] = DEFAULT_CORS_ORIGINS
     auto_reason: bool = True
     reason_debounce_ms: int = 1500
@@ -111,6 +113,10 @@ class Settings:
     @property
     def sherpa_dir(self) -> Path:
         return self.sherpa_model_dir or default_sherpa_model_dir(self.data_dir)
+
+    @property
+    def piper_dir(self) -> Path:
+        return self.tts_piper_dir or self.data_dir / "models" / "piper"
 
 
 def load_settings() -> Settings:
@@ -164,6 +170,16 @@ def load_settings() -> Settings:
         tts_auto_speak=_env_bool("CTRA_TTS_AUTO_SPEAK", False),
         tts_max_chars=max(80, _env_int("CTRA_TTS_MAX_CHARS", 600)),
         tts_chunk_chars=max(80, _env_int("CTRA_TTS_CHUNK_CHARS", 240)),
+        tts_piper_bin=(
+            Path(raw).expanduser()
+            if (raw := _env("CTRA_TTS_PIPER_BIN")) is not None
+            else None
+        ),
+        tts_piper_dir=(
+            Path(raw).expanduser()
+            if (raw := _env("CTRA_TTS_PIPER_MODEL_DIR")) is not None
+            else None
+        ),
         cors_origins=DEFAULT_CORS_ORIGINS + extra_origins,
         auto_reason=_env_bool("CTRA_AUTO_REASON", True),
         reason_debounce_ms=_env_int("CTRA_REASON_DEBOUNCE_MS", 1500),

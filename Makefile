@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help setup models models-gemma models-sherpa dev dev-core dev-dashboard dev-docs dev-site test test-py test-e2e fixtures-asr fixtures-ami fixtures-fleurs fixtures-bulk fixtures-all eval-asr assess assess-runtime assess-ollama assess-asr assess-capacity native-build native-check build lint format clean docker-up docker-up-ollama docker-down docker-logs docker-reset
+.PHONY: help setup models models-gemma models-qwen models-granite models-piper models-sherpa dev dev-core dev-dashboard dev-docs dev-site test test-py test-e2e fixtures-asr fixtures-ami fixtures-fleurs fixtures-bulk fixtures-all eval-asr assess assess-runtime assess-ollama assess-asr assess-capacity native-build native-check build lint format clean docker-up docker-up-ollama docker-down docker-logs docker-reset
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -25,6 +25,9 @@ models-qwen: ## Pull the Qwen3.5 reasoning models used by the qwen profiles
 models-granite: ## Pull the Granite 4.2 reasoning models used by the granite profile
 	ollama pull granite4.2:3b
 	ollama pull granite4.2:8b
+
+models-piper: ## Download the default German Piper TTS voice (override with PIPER_VOICE=...)
+	uv run --project services/core python services/core/scripts/fetch_piper_voice.py $(if $(PIPER_VOICE),$(PIPER_VOICE),de_DE-thorsten-high)
 
 models-sherpa: ## Download the optional Parakeet TDT v3 model for sherpa-onnx
 	uv run --project services/core python services/core/scripts/fetch_parakeet.py

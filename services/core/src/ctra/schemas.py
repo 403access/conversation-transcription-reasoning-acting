@@ -128,7 +128,9 @@ class ProfileCreate(BaseModel):
 class EvalRequest(BaseModel):
     """Models to score on the committed accuracy fixtures."""
 
-    models: list[str] = Field(default_factory=lambda: ["base", "small"], min_length=1, max_length=8)
+    models: list[str] = Field(
+        default_factory=lambda: ["base", "small"], min_length=1, max_length=32
+    )
     vad_threshold: float | None = Field(default=None, gt=0, le=1)
     silence_ms: int | None = Field(default=None, ge=50, le=5000)
     max_utterance_ms: int | None = Field(default=None, ge=1000, le=60_000)
@@ -184,7 +186,7 @@ class ResourceRequest(BaseModel):
     llm_model: str = Field(default="llama3.2:3b", pattern=_MODEL_PATTERN)
     reasoning_enabled: bool = True
     num_ctx: int = Field(default=4096, ge=512, le=131072)
-    tts_engine: Literal["auto", "say", "espeak", "mock"] = "auto"
+    tts_engine: Literal["auto", "say", "piper", "espeak", "mock"] = "auto"
     sessions: int = Field(default=1, ge=1, le=64)
     recording_hours: float = Field(default=0.0, ge=0, le=720)
 

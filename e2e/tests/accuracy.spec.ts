@@ -84,6 +84,7 @@ test("accuracy page shows the stored evaluation and audio clips", async ({ page,
   const catalog = await (await request.get("/api/eval/asr/fixtures")).json();
   await page.goto("/accuracy");
 
+  await expect(page).toHaveURL(/\/accuracy\/asr\/overview$/);
   await expect(page.getByRole("heading", { name: "ASR accuracy" })).toBeVisible();
   await expect(page.getByTestId("eval-meta")).toContainText("arm64");
 
@@ -101,11 +102,13 @@ test("accuracy page shows the stored evaluation and audio clips", async ({ page,
   await glossary.locator("summary").click();
   await expect(glossary).toContainText("Real-time factor");
   await page.getByRole("tab", { name: /Analysis/ }).click();
+  await expect(page).toHaveURL(/\/accuracy\/asr\/analysis$/);
   await expect(page.locator(".accuracy-insights")).toBeVisible();
   await page.locator(".accuracy-insight-control select").selectOption("speakers");
   await expect(page.getByText("WER by Speakers")).toBeVisible();
 
   await page.getByRole("tab", { name: /Content/ }).click();
+  await expect(page).toHaveURL(/\/accuracy\/asr\/content$/);
   const cards = page.locator(".accuracy-card");
   const firstPage = Math.min(catalog.length, 12);
   await expect(cards).toHaveCount(firstPage);
@@ -265,6 +268,9 @@ test("reasoning accuracy filters and groups scenarios", async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
   await page.goto("/accuracy");
   await page.locator(".accuracy-mode-button", { hasText: "Reasoning accuracy" }).click();
+  await expect(page).toHaveURL(/\/accuracy\/reasoning\/models$/);
+  await page.getByRole("tab", { name: "Scenarios" }).click();
+  await expect(page).toHaveURL(/\/accuracy\/reasoning\/scenarios$/);
   await expect(page.locator(".reasoning-fixture-card")).toHaveCount(9);
   await page.locator("#reasoning-filter-language").selectOption("de");
   await expect(page.locator(".reasoning-fixture-card")).toHaveCount(5);
@@ -279,17 +285,47 @@ test("reasoning accuracy filters and groups scenarios", async ({ page }) => {
   await expect(page.locator(".reasoning-group-head").first()).toBeVisible();
 });
 
+test("accuracy page formats structured API errors readably", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "de"));
+  await page.route("**/api/eval/asr", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fulfill({
+      status: 422,
+      contentType: "application/json",
+      body: JSON.stringify({
+        detail: [
+          {
+            loc: ["body", "models"],
+            msg: "List should have at most 8 items after validation",
+            type: "too_long",
+          },
+        ],
+      }),
+    });
+  });
+  await page.goto("/accuracy");
+  await page.getByTestId("eval-run").click();
+  const banner = page.locator(".banner-error");
+  await expect(banner).toContainText("body.models: List should have at most 8 items");
+  await expect(banner).not.toContainText("[object Object]");
+});
+
 test("accuracy page runs the reasoning evaluation", async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
   await page.goto("/accuracy");
   await page.locator(".accuracy-mode-button", { hasText: "Reasoning accuracy" }).click();
+  await expect(page).toHaveURL(/\/accuracy\/reasoning\/models$/);
   await expect(page.getByRole("heading", { name: "Reasoning accuracy" })).toBeVisible();
   await expect(page.getByTestId("reasoning-eval-run")).toBeEnabled();
   await page.getByTestId("reasoning-eval-run").click();
-  await expect(page.locator(".reasoning-fixture-card")).toHaveCount(9, { timeout: 30000 });
   const table = page.locator(".accuracy-model-table");
-  await expect(table.getByText("mock-reasoner-1")).toBeVisible();
+  await expect(table.getByText("mock-reasoner-1")).toBeVisible({ timeout: 30000 });
   await expect(page.locator(".reasoning-score").first()).toBeVisible();
+  await page.getByRole("tab", { name: "Scenarios" }).click();
+  await expect(page).toHaveURL(/\/accuracy\/reasoning\/scenarios$/);
+  await expect(page.locator(".reasoning-fixture-card")).toHaveCount(9);
+  await page.getByRole("tab", { name: "Models" }).click();
+  await expect(page).toHaveURL(/\/accuracy\/reasoning\/models$/);
 });
 
 test("accuracy page renders in German", async ({ page, request }) => {
