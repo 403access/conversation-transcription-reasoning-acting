@@ -49,12 +49,21 @@
   color: #8ff0c8;
 }
 
-.accuracy-layout.accuracy-tab-content {
+.accuracy-layout.accuracy-tab-content,
+.accuracy-layout.accuracy-tab-overview {
   grid-template-columns: minmax(0, 1fr);
 }
 
 .accuracy-tab-content .accuracy-analysis-only,
-.accuracy-tab-analysis .accuracy-content-only {
+.accuracy-tab-overview .accuracy-analysis-only,
+.accuracy-tab-overview .accuracy-content-only,
+.accuracy-tab-analysis .accuracy-content-only,
+.accuracy-tab-content .accuracy-overview-only,
+.accuracy-tab-analysis .accuracy-overview-only {
+  display: none;
+}
+
+.accuracy-page:not(.accuracy-tab-overview) .page-head {
   display: none;
 }
 

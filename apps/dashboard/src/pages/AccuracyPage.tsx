@@ -29,7 +29,7 @@ const PROFILE_ORDER: EvalProfile[] = ["clean", "accented", "noisy"];
 const ALL = "all";
 const PAGE_SIZE = 12;
 
-type AccuracyTab = "content" | "analysis";
+type AccuracyTab = "overview" | "content" | "analysis";
 
 function pageItems(current: number, total: number): Array<number | "gap"> {
   if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
@@ -708,7 +708,7 @@ export function AccuracyPage() {
   const [decade, setDecade] = useState<string>(ALL);
   const [sort, setSort] = useState<SortMode>("yearDesc");
   const [page, setPage] = useState(1);
-  const [tab, setTab] = useState<AccuracyTab>("content");
+  const [tab, setTab] = useState<AccuracyTab>("overview");
   const abortRef = useRef<AbortController | null>(null);
   const logSeq = useRef(0);
   const lastAutoKey = useRef("");
@@ -1059,7 +1059,9 @@ export function AccuracyPage() {
   };
 
   return (
-    <div className={`page accuracy-page${selectedFixture ? " has-detail" : ""}`}>
+    <div
+      className={`page accuracy-page accuracy-tab-${tab}${selectedFixture ? " has-detail" : ""}`}
+    >
       <header className="page-head">
         <div>
           <span className="eyebrow">{t("accuracy.eyebrow")}</span>
@@ -1108,6 +1110,17 @@ export function AccuracyPage() {
         <button
           type="button"
           role="tab"
+          id="accuracy-tab-overview"
+          aria-selected={tab === "overview"}
+          className={`accuracy-tab${tab === "overview" ? " is-active" : ""}`}
+          onClick={() => setTab("overview")}
+        >
+          {t("accuracy.tabs.overview")}
+          <span className="accuracy-tab-count">{result?.fixtures.length ?? 0}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
           id="accuracy-tab-content"
           aria-selected={tab === "content"}
           aria-controls="accuracy-content"
@@ -1138,7 +1151,7 @@ export function AccuracyPage() {
         className={`accuracy-layout accuracy-tab-${tab}`}
       >
         <div className="accuracy-main">
-          <div className="accuracy-analysis-only">
+          <div className="accuracy-overview-only">
           {result ? (
         <>
           <p className="accuracy-meta muted small" data-testid="eval-meta">

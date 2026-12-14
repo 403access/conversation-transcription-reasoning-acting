@@ -85,7 +85,6 @@ test("accuracy page shows the stored evaluation and audio clips", async ({ page,
   await page.goto("/accuracy");
 
   await expect(page.getByRole("heading", { name: "ASR accuracy" })).toBeVisible();
-  await page.getByRole("tab", { name: /Analysis/ }).click();
   await expect(page.getByTestId("eval-meta")).toContainText("arm64");
 
   const table = page.locator(".accuracy-table");
@@ -97,6 +96,7 @@ test("accuracy page shows the stored evaluation and audio clips", async ({ page,
   await expect(glossary).toContainText("WER");
   await glossary.locator("summary").click();
   await expect(glossary).toContainText("Real-time factor");
+  await page.getByRole("tab", { name: /Analysis/ }).click();
   await expect(page.locator(".accuracy-insights")).toBeVisible();
   await page.locator(".accuracy-insight-control select").selectOption("speakers");
   await expect(page.getByText("WER by Speakers")).toBeVisible();
@@ -146,6 +146,7 @@ test("accuracy catalog filters clips and opens a pushed-in detail sidebar", asyn
   await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
   const catalog = await (await request.get("/api/eval/asr/fixtures")).json();
   await page.goto("/accuracy");
+  await page.getByRole("tab", { name: /Content/ }).click();
 
   const cards = page.locator(".accuracy-card");
   await expect(cards).toHaveCount(Math.min(catalog.length, 12));
@@ -230,8 +231,10 @@ test("accuracy page streams the run log while evaluating", async ({ page }) => {
   const log = page.getByTestId("eval-log");
   await expect(log).toContainText("Run log");
   await expect(log).toContainText("Run the evaluation to stream");
-
+  await page.getByRole("tab", { name: /Overview/ }).click();
   await page.getByTestId("eval-run").click();
+  await page.getByRole("tab", { name: /Analysis/ }).click();
+
   await expect(log.getByTestId("eval-log-item")).toHaveCount(3);
   await expect(log).toContainText("Evaluation started");
   await expect(log).toContainText("Kansas City Confidential");
@@ -249,6 +252,8 @@ test("accuracy page renders in German", async ({ page, request }) => {
   await expect(page.getByRole("heading", { name: "ASR-Genauigkeit" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Inhalt" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Analyse" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Überblick" })).toBeVisible();
+  await page.getByRole("tab", { name: "Inhalt" }).click();
   await expect(page.locator(".accuracy-card")).toHaveCount(Math.min(catalog.length, 12));
   await expect(page.getByRole("navigation", { name: "Katalogseiten" })).toBeVisible();
 });
