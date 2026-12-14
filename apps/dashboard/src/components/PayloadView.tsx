@@ -6,6 +6,79 @@ type ActionLike = {
   payload?: unknown;
 };
 
+function highlightJson(code: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  const token =
+    /("(?:\\.|[^"\\])*")(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[{}[\],]/g;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+  while ((match = token.exec(code)) !== null) {
+    if (match.index > last) {
+      nodes.push(code.slice(last, match.index));
+    }
+    const [full, quoted, colonGroup] = match;
+    if (quoted !== undefined) {
+      if (colonGroup !== undefined) {
+        nodes.push(
+          <span className="json-key" key={key++}>
+            {quoted}
+          </span>,
+        );
+        const colonIndex = colonGroup.indexOf(":");
+        const spaces = colonGroup.slice(0, colonIndex);
+        if (spaces) nodes.push(spaces);
+        nodes.push(
+          <span className="json-punct" key={key++}>
+            :
+          </span>,
+        );
+      } else {
+        nodes.push(
+          <span className="json-string" key={key++}>
+            {quoted}
+          </span>,
+        );
+      }
+    } else if (full === "true" || full === "false") {
+      nodes.push(
+        <span className="json-boolean" key={key++}>
+          {full}
+        </span>,
+      );
+    } else if (full === "null") {
+      nodes.push(
+        <span className="json-null" key={key++}>
+          {full}
+        </span>,
+      );
+    } else if (/^-?\d/.test(full)) {
+      nodes.push(
+        <span className="json-number" key={key++}>
+          {full}
+        </span>,
+      );
+    } else {
+      nodes.push(
+        <span className="json-punct" key={key++}>
+          {full}
+        </span>,
+      );
+    }
+    last = token.lastIndex;
+  }
+  if (last < code.length) nodes.push(code.slice(last));
+  return nodes;
+}
+
+function JsonCode({ code, className }: { code: string; className?: string }) {
+  return (
+    <pre className={`payload-json${className ? ` ${className}` : ""}`}>
+      {highlightJson(code)}
+    </pre>
+  );
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
@@ -30,7 +103,7 @@ function renderFieldValue(value: unknown): ReactNode {
   if (typeof value === "number" || typeof value === "boolean") {
     return <span className="payload-scalar">{String(value)}</span>;
   }
-  return <pre className="payload-json">{JSON.stringify(value, null, 2)}</pre>;
+  return <JsonCode code={JSON.stringify(value, null, 2)} />;
 }
 
 export function PayloadFields({ payload }: { payload: unknown }) {
@@ -79,7 +152,7 @@ export function PayloadValue({ value }: { value: unknown }) {
     return <PayloadFields payload={value} />;
   }
   if (Array.isArray(value)) {
-    return <pre className="payload-json">{JSON.stringify(value, null, 2)}</pre>;
+    return <JsonCode code={JSON.stringify(value, null, 2)} />;
   }
   if (value === null || value === undefined) {
     return <span className="payload-empty">—</span>;
@@ -134,7 +207,7 @@ export function PayloadBlock({
         </div>
       ) : null}
       {showCode ? (
-        <pre className="payload-json is-raw">{payloadCode(value)}</pre>
+        <JsonCode code={payloadCode(value)} className="is-raw" />
       ) : (
         <PayloadValue value={value} />
       )}

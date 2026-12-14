@@ -581,6 +581,8 @@ test("processing log items open their details sidebar", async ({
   await codeToggle.click();
   await expect(codeToggle).toHaveAttribute("aria-pressed", "true");
   await expect(payloadSection.locator(".payload-json.is-raw")).toBeVisible();
+  await expect(payloadSection.locator(".json-key").first()).toBeVisible();
+  await expect(payloadSection.locator(".json-string").first()).toBeVisible();
   await expect(payloadSection.locator(".payload-fields")).toHaveCount(0);
   await codeToggle.click();
   await expect(payloadSection.locator(".payload-fields").first()).toBeVisible();

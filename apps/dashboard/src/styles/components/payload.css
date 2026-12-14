@@ -193,3 +193,28 @@
   overflow: auto;
   overflow-wrap: anywhere;
 }
+
+.payload-json .json-key {
+  color: var(--cyan);
+}
+
+.payload-json .json-string {
+  color: #b7ead2;
+}
+
+.payload-json .json-number {
+  color: #ffd166;
+}
+
+.payload-json .json-boolean {
+  color: #c9a7ff;
+}
+
+.payload-json .json-null {
+  color: #8aa29c;
+  font-style: italic;
+}
+
+.payload-json .json-punct {
+  color: #7f978f;
+}
