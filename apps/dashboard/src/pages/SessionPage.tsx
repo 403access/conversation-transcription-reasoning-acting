@@ -12,6 +12,10 @@ import { ConnectionDot, EngineBadge, StatusBadge } from "../components/Badges";
 import { ConversationCanvas } from "../components/ConversationCanvas";
 import { Dropdown, type DropdownOption } from "../components/Dropdown";
 import { Icon } from "../components/Icon";
+import {
+  MultiDropdown,
+  type MultiDropdownOption,
+} from "../components/MultiDropdown";
 import { ProcessingLog } from "../components/ProcessingLog";
 import { ReasoningPanel } from "../components/ReasoningPanel";
 import { RecordingPanel } from "../components/RecordingPanel";
@@ -21,7 +25,15 @@ import { TranscriptPanel } from "../components/TranscriptPanel";
 import { api } from "../lib/api";
 import { MicStream } from "../lib/audio";
 import { useI18n } from "../lib/i18n";
-import { getLiveLayout, storeLiveLayout, type LiveLayout } from "../lib/preferences";
+import {
+  LIVE_AREA_IDS,
+  getLiveAreas,
+  getLiveLayout,
+  storeLiveAreas,
+  storeLiveLayout,
+  type LiveArea,
+  type LiveLayout,
+} from "../lib/preferences";
 import { useSession } from "../lib/useSession";
 import type { AudioPeaks } from "../lib/protocol";
 import { useWordPlayback } from "../lib/useWordPlayback";
@@ -54,6 +66,7 @@ export function SessionPage() {
   const [micError, setMicError] = useState<string | null>(null);
   const [tab, setTab] = useState<"live" | "recording" | "settings">("live");
   const [liveLayout, setLiveLayout] = useState<LiveLayout>(() => getLiveLayout());
+  const [visibleAreas, setVisibleAreas] = useState<LiveArea[]>(() => getLiveAreas());
   const [focus, setFocus] = useState<TimeRangeValue | null>(null);
   const [livePeaks, setLivePeaks] = useState<AudioPeaks | null>(null);
   const [livePeaksLoading, setLivePeaksLoading] = useState(false);
@@ -273,6 +286,77 @@ export function SessionPage() {
   const levelBars = 32;
   const meterLevel = Math.min(1, state.level * (micActive ? 6 : 1));
   const stackedLayout = liveLayout === "stacked";
+  const areaSet = new Set<LiveArea>(visibleAreas);
+  const showMeter = areaSet.has("meter");
+  const showRange = areaSet.has("range");
+  const showConversation = areaSet.has("conversation");
+  const showTranscript = areaSet.has("transcript");
+  const showReasoning = areaSet.has("reasoning");
+  const showActions = areaSet.has("actions");
+  const showProcessing = areaSet.has("processing");
+  const showRightColumn = showReasoning || showActions || showProcessing;
+  const showGrid = showTranscript || showRightColumn;
+  const areaOptions: MultiDropdownOption[] = [
+    {
+      value: "meter",
+      label: t("session.meter.title"),
+      description: t("session.areas.meterDesc"),
+      icon: "mic",
+    },
+    {
+      value: "range",
+      label: t("range.title"),
+      description: t("session.areas.rangeDesc"),
+      icon: "range",
+    },
+    {
+      value: "conversation",
+      label: t("conversation.title"),
+      description: t("session.areas.conversationDesc"),
+      icon: "flow",
+    },
+    {
+      value: "transcript",
+      label: t("transcript.title"),
+      description: t("session.areas.transcriptDesc"),
+      icon: "note",
+    },
+    {
+      value: "reasoning",
+      label: t("reasoning.title"),
+      description: t("session.areas.reasoningDesc"),
+      icon: "sparkles",
+    },
+    {
+      value: "actions",
+      label: t("actions.title"),
+      description: t("session.areas.actionsDesc"),
+      icon: "task",
+    },
+    {
+      value: "processing",
+      label: t("processing.title"),
+      description: t("session.areas.processingDesc"),
+      icon: "gauge",
+    },
+  ];
+  const areaSummary =
+    visibleAreas.length === LIVE_AREA_IDS.length
+      ? t("session.areas.summaryAll")
+      : t("session.areas.summaryCount", {
+          selected: visibleAreas.length,
+          total: LIVE_AREA_IDS.length,
+        });
+  const updateVisibleAreas = (values: string[]) => {
+    const next = LIVE_AREA_IDS.filter((id) => values.includes(id));
+    setVisibleAreas(next);
+    storeLiveAreas(next);
+  };
+  const showAllAreas = () => {
+    const next = [...LIVE_AREA_IDS];
+    setVisibleAreas(next);
+    storeLiveAreas(next);
+  };
   const meterPanel = (
   <section className="panel meter-panel">
     <header className="panel-head">
@@ -567,6 +651,24 @@ export function SessionPage() {
                 />
               </div>
             ) : null}
+            {tab === "live" ? (
+              <div className="live-areas-dropdown">
+                <MultiDropdown
+                  label={t("session.areas.label")}
+                  menuTitle={t("session.areas.menuTitle")}
+                  prefix={t("session.areas.prefix")}
+                  values={visibleAreas}
+                  options={areaOptions}
+                  onChange={updateVisibleAreas}
+                  triggerIcon="filter"
+                  summary={areaSummary}
+                  showAllLabel={t("session.areas.showAll")}
+                  onShowAll={showAllAreas}
+                  minSelected={1}
+                  align="end"
+                />
+              </div>
+            ) : null}
             <a className="button ghost" href={api.exportUrl(sessionId)} download>
               <Icon name="download" />
               {t("common.export")}
@@ -645,27 +747,37 @@ export function SessionPage() {
               style={stackedHeight ? { height: `${stackedHeight}px` } : undefined}
               data-testid="live-layout-stacked"
             >
-              {meterPanel}
-              {rangePanel}
-              {conversationPanel}
-              {transcriptPanel}
-              {reasoningPanel}
-              {actionsPanel}
-              {processingPanel}
+              {showMeter ? meterPanel : null}
+              {showRange ? rangePanel : null}
+              {showConversation ? conversationPanel : null}
+              {showTranscript ? transcriptPanel : null}
+              {showReasoning ? reasoningPanel : null}
+              {showActions ? actionsPanel : null}
+              {showProcessing ? processingPanel : null}
             </div>
           ) : (
             <>
-              {meterPanel}
-              {rangePanel}
-              {conversationPanel}
-              <div className="session-grid">
-                <div className="session-col">{transcriptPanel}</div>
-                <div className="session-col">
-                  {reasoningPanel}
-                  {actionsPanel}
-                  {processingPanel}
+              {showMeter ? meterPanel : null}
+              {showRange ? rangePanel : null}
+              {showConversation ? conversationPanel : null}
+              {showGrid ? (
+                <div
+                  className={`session-grid${
+                    showTranscript && showRightColumn ? "" : " is-single"
+                  }`}
+                >
+                  {showTranscript ? (
+                    <div className="session-col">{transcriptPanel}</div>
+                  ) : null}
+                  {showRightColumn ? (
+                    <div className="session-col">
+                      {showReasoning ? reasoningPanel : null}
+                      {showActions ? actionsPanel : null}
+                      {showProcessing ? processingPanel : null}
+                    </div>
+                  ) : null}
                 </div>
-              </div>
+              ) : null}
             </>
           )}
         </div>

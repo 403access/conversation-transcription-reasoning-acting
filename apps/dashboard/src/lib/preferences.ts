@@ -1,8 +1,21 @@
 const EXPECTED_LANGUAGE_KEY = "ctra.expectedLanguage";
 const SIDEBAR_COLLAPSED_KEY = "ctra.sidebarCollapsed";
 const LIVE_LAYOUT_KEY = "ctra.liveLayout";
+const LIVE_AREAS_KEY = "ctra.liveAreas";
 
 export type LiveLayout = "default" | "stacked";
+
+export const LIVE_AREA_IDS = [
+  "meter",
+  "range",
+  "conversation",
+  "transcript",
+  "reasoning",
+  "actions",
+  "processing",
+] as const;
+
+export type LiveArea = (typeof LIVE_AREA_IDS)[number];
 
 /**
  * The language the pipeline should expect when transcribing. A stored value of
@@ -62,5 +75,27 @@ export function storeLiveLayout(layout: LiveLayout): void {
     window.localStorage.setItem(LIVE_LAYOUT_KEY, layout);
   } catch {
     // Preference persistence is best-effort; the layout still switches for this visit.
+  }
+}
+
+/** Areas shown in the Live tab. Unknown or missing ids fall back to all areas. */
+export function getLiveAreas(): LiveArea[] {
+  try {
+    const raw = window.localStorage.getItem(LIVE_AREAS_KEY);
+    if (!raw) return [...LIVE_AREA_IDS];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [...LIVE_AREA_IDS];
+    const valid = LIVE_AREA_IDS.filter((id) => parsed.includes(id));
+    return valid.length ? valid : [...LIVE_AREA_IDS];
+  } catch {
+    return [...LIVE_AREA_IDS];
+  }
+}
+
+export function storeLiveAreas(areas: LiveArea[]): void {
+  try {
+    window.localStorage.setItem(LIVE_AREAS_KEY, JSON.stringify(areas));
+  } catch {
+    // Preference persistence is best-effort; the selection still works for this visit.
   }
 }

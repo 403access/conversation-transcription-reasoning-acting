@@ -95,3 +95,49 @@ test("live tab switches to horizontally stacked layout and back", async ({
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
+
+test("live area dropdown toggles visible panels and persists", async ({
+  page,
+  request,
+}) => {
+  const created = await request.post(`${CORE}/api/sessions`, {
+    data: { title: "live areas e2e" },
+  });
+  expect(created.status()).toBe(201);
+  const session = await created.json();
+
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
+  await page.goto(`/sessions/${session.id}`);
+
+  await page.getByRole("button", { name: "Visible areas" }).click();
+  await expect(page.getByRole("option")).toHaveCount(7);
+  await page
+    .getByRole("option", { name: /Conversation map/ })
+    .click();
+  await expect(
+    page.getByRole("option", { name: /Conversation map/ }),
+  ).toHaveAttribute("aria-selected", "false");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".conversation-panel")).toHaveCount(0);
+  await expect(page.locator(".meter-panel")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Visible areas" })).toContainText(
+    "6 of 7 shown",
+  );
+
+  await page.getByRole("button", { name: "Live layout" }).click();
+  await page
+    .getByRole("option", { name: /All areas horizontally stacked/ })
+    .click();
+  await expect(page.getByTestId("live-layout-stacked").locator(":scope > *")).toHaveCount(6);
+
+  await page.getByRole("button", { name: "Visible areas" }).click();
+  await page.getByRole("button", { name: "Show all areas" }).click();
+  await expect(page.getByRole("option")).toHaveCount(7);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("live-layout-stacked").locator(":scope > *")).toHaveCount(7);
+
+  await page.reload();
+  await expect(page.getByTestId("live-layout-stacked").locator(":scope > *")).toHaveCount(7);
+
+  await request.delete(`${CORE}/api/sessions/${session.id}`);
+});
