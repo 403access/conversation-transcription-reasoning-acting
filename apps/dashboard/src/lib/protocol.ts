@@ -451,6 +451,15 @@ export type AsrEvalResult = {
   summary: EvalModelSummary[];
 };
 
+export type AsrEvalStatus = {
+  running: boolean;
+  models?: string[];
+  completed?: string[];
+  current?: string | null;
+  queued?: string[];
+  updated_at?: string;
+};
+
 export type EvalEvent =
   | { type: "start"; models: string[]; fixtures: EvalFixture[] }
   | {

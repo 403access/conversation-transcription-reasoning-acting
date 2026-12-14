@@ -381,6 +381,12 @@ The document holds `generated_at`, `host`, the fixture list, every row
 (`fixture`, `model`, `wer`, `p95_ms`, `realtime_factor`, `transcript`,
 `reference`) and a per-model `summary`.
 
+### `GET /api/eval/asr/status`
+
+Optional progress of an externally started benchmark, read from
+`data/evals/asr-status.json`: `running`, `models`, `completed`, `current` and
+`queued`. Returns `{"running": false}` when no status file exists.
+
 ### `GET /api/eval/asr/fixtures`
 
 Fixture metadata from the manifest: `id`, `profile` (`clean`, `accented`,

@@ -1,5 +1,6 @@
 import type {
   AsrEvalResult,
+  AsrEvalStatus,
   AudioInfo,
   AudioPeaks,
   BenchmarkEvent,
@@ -202,6 +203,7 @@ export const api = {
       body: JSON.stringify({ text, voice, language }),
     }),
   asrEvalFixtures: () => request<EvalFixture[]>("/api/eval/asr/fixtures"),
+  asrEvalStatus: () => request<AsrEvalStatus>("/api/eval/asr/status"),
   asrEval: async (): Promise<AsrEvalResult | null> => {
     const response = await fetch(`${base}/api/eval/asr`);
     if (response.status === 404) return null;

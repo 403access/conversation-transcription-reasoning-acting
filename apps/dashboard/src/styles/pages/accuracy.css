@@ -1968,3 +1968,57 @@
 .accuracy-model-table td {
   padding: 8px 9px;
 }
+
+.accuracy-model-statuses {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.accuracy-run-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.accuracy-run-state i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.accuracy-run-state.state-running {
+  color: #8ff0c8;
+  border-color: rgba(92, 242, 182, 0.3);
+  background: rgba(92, 242, 182, 0.08);
+}
+
+.accuracy-run-state.state-running i {
+  animation: accuracy-pulse 1.1s ease-in-out infinite;
+}
+
+.accuracy-run-state.state-queued {
+  color: #ffd79a;
+  border-color: rgba(255, 215, 154, 0.28);
+  background: rgba(255, 215, 154, 0.06);
+}
+
+.accuracy-run-state.state-done {
+  color: #8ff0c8;
+}
+
+@keyframes accuracy-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}

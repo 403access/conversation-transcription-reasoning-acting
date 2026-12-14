@@ -19,6 +19,7 @@ import { formatDateTime, languageFlag, languageName } from "../lib/format";
 import { useI18n, type TranslationKey } from "../lib/i18n";
 import type {
   AsrEvalResult,
+  AsrEvalStatus,
   EvalFixture,
   EvalProfile,
   EvalRow,
@@ -577,6 +578,7 @@ export function AccuracyPage() {
   >({});
   const [logs, setLogs] = useState<EvalLogEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [evalStatus, setEvalStatus] = useState<AsrEvalStatus>({ running: false });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [profile, setProfile] = useState<string>(ALL);
@@ -626,6 +628,23 @@ export function AccuracyPage() {
       abortRef.current?.abort();
     };
   }, [t]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () =>
+      api
+        .asrEvalStatus()
+        .then((status) => {
+          if (!cancelled) setEvalStatus(status);
+        })
+        .catch(() => undefined);
+    void load();
+    const timer = window.setInterval(load, 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -1033,6 +1052,7 @@ export function AccuracyPage() {
             best={bestModel}
             scoredClips={result.fixtures.length}
             totalClips={ordered.length}
+            externalStatus={evalStatus}
           />
         </>
       ) : (

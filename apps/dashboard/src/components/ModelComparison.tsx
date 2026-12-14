@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Icon } from "./Icon";
 import { languageName } from "../lib/format";
 import { useI18n } from "../lib/i18n";
-import type { EvalFixture, EvalModelSummary, EvalRow } from "../lib/protocol";
+import type { AsrEvalStatus, EvalFixture, EvalModelSummary, EvalRow } from "../lib/protocol";
 
 type Progress = { done: number; total: number };
 
@@ -40,13 +40,21 @@ function aggregate(rows: EvalRow[]): { wer: number | null; clips: number } {
   return { wer: words ? errors / words : null, clips: rows.length };
 }
 
-function ProgressBar({ progress, testId }: { progress: Progress; testId?: string }) {
+function ProgressBar({
+  progress,
+  testId,
+  label,
+}: {
+  progress: Progress;
+  testId?: string;
+  label?: string;
+}) {
   const { t } = useI18n();
   const ratio = progress.total ? progress.done / progress.total : 0;
   return (
     <div className="accuracy-model-progress" data-testid={testId}>
       <div className="accuracy-model-progress-head">
-        <span>{t("accuracy.progress", { done: progress.done, total: progress.total })}</span>
+        <span>{label ?? t("accuracy.progress", { done: progress.done, total: progress.total })}</span>
         <span>{Math.round(ratio * 100)}%</span>
       </div>
       <div
@@ -70,6 +78,7 @@ function ModelDetail({
   fixturesById,
   progress,
   running,
+  runState,
   onToggleSelected,
 }: {
   row: EvalModelSummary;
@@ -79,6 +88,7 @@ function ModelDetail({
   fixturesById: Map<string, EvalFixture>;
   progress: Progress | null;
   running: boolean;
+  runState: string | null;
   onToggleSelected: () => void;
 }) {
   const { t, lang } = useI18n();
@@ -135,8 +145,38 @@ function ModelDetail({
         <span>{t("accuracy.model.detail.include")}</span>
       </label>
 
-      {running && selectedForRun && progress ? <ProgressBar progress={progress} /> : null}
-      {!running && selectedForRun ? (
+      {running && selectedForRun && progress ? (
+        <>
+          <span
+            className={`accuracy-run-state state-${
+              progress.done === 0
+                ? "queued"
+                : progress.done >= progress.total
+                  ? "done"
+                  : "running"
+            }`}
+          >
+            <i aria-hidden="true" />
+            {t(
+              `accuracy.models.state.${
+                progress.done === 0
+                  ? "queued"
+                  : progress.done >= progress.total
+                    ? "done"
+                    : "running"
+              }` as "accuracy.models.state.running",
+            )}
+          </span>
+          <ProgressBar progress={progress} />
+        </>
+      ) : null}
+      {!running && runState ? (
+        <span className={`accuracy-run-state state-${runState}`}>
+          <i aria-hidden="true" />
+          {t(`accuracy.models.state.${runState}` as "accuracy.models.state.running")}
+        </span>
+      ) : null}
+      {!running && selectedForRun && !runState ? (
         <p className="accuracy-model-detail-hint muted small">
           {t("accuracy.model.detail.inRun")}
         </p>
@@ -273,6 +313,7 @@ export function ModelComparison({
   best,
   scoredClips,
   totalClips,
+  externalStatus,
 }: {
   available: string[];
   installed: string[];
@@ -290,6 +331,7 @@ export function ModelComparison({
   best: string | null;
   scoredClips: number;
   totalClips: number;
+  externalStatus: AsrEvalStatus;
 }) {
   const { t } = useI18n();
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
@@ -317,6 +359,13 @@ export function ModelComparison({
     if (!selectedModel || !models.includes(selectedModel)) setSelectedModel(models[0]);
   }, [models, selectedModel]);
 
+  const benchmarkRunning = running || externalStatus.running;
+  const externalModels = externalStatus.models ?? [];
+  const externalProgress =
+    !running && externalStatus.running && externalModels.length
+      ? { done: externalStatus.completed?.length ?? 0, total: externalModels.length }
+      : null;
+  const effectiveProgress = running ? progress : externalProgress;
   const selectedRow = selectedModel ? rowsByModel.get(selectedModel) ?? placeholder(selectedModel) : null;
   const selectedDetailRows = useMemo(
     () => (selectedModel ? resultRows.filter((row) => row.model === selectedModel) : []),
@@ -343,7 +392,7 @@ export function ModelComparison({
             type="button"
             className="button ghost tiny"
             onClick={onClear}
-            disabled={running || !selected.length}
+            disabled={benchmarkRunning || !selected.length}
           >
             {t("accuracy.models.clear")}
           </button>
@@ -355,12 +404,27 @@ export function ModelComparison({
             data-testid="eval-run"
           >
             <Icon name={running ? "bolt" : "gauge"} size={16} />
-            {running ? t("accuracy.running") : t("accuracy.models.run", { count: selected.length })}
+            {benchmarkRunning
+              ? t("accuracy.running")
+              : t("accuracy.models.run", { count: selected.length })}
           </button>
         </div>
       </header>
 
-      {progress ? <ProgressBar progress={progress} testId="model-progress" /> : null}
+      {effectiveProgress ? (
+        <ProgressBar
+          progress={effectiveProgress}
+          testId="model-progress"
+          label={
+            running
+              ? undefined
+              : t("accuracy.models.progress", {
+                  done: effectiveProgress.done,
+                  total: effectiveProgress.total,
+                })
+          }
+        />
+      ) : null}
 
       <div className="accuracy-model-stage">
         <div className="accuracy-model-list">
@@ -392,6 +456,25 @@ export function ModelComparison({
                 const isSelected = selected.includes(model);
                 const isDetail = selectedModel === model;
                 const rowProgress = modelProgress[model];
+                const localState =
+                  running && isSelected
+                    ? !progress || progress.done === 0
+                      ? "queued"
+                      : progress.done >= progress.total
+                        ? "done"
+                        : "running"
+                    : null;
+                const externalState =
+                  !running && externalStatus.running
+                    ? externalStatus.current === model
+                      ? "running"
+                      : externalStatus.queued?.includes(model)
+                        ? "queued"
+                        : externalStatus.completed?.includes(model)
+                          ? "done"
+                          : null
+                    : null;
+                const runState = localState ?? externalState;
                 return (
                   <tr
                     key={model}
@@ -414,8 +497,18 @@ export function ModelComparison({
                       ) : null}
                     </td>
                     <td>
-                      <span className={`badge ${isInstalled ? "badge-muted" : "badge-warn"}`}>
-                        {isInstalled ? t("accuracy.models.installedShort") : t("accuracy.models.missing")}
+                      <span className="accuracy-model-statuses">
+                        <span className={`badge ${isInstalled ? "badge-muted" : "badge-warn"}`}>
+                          {isInstalled
+                            ? t("accuracy.models.installedShort")
+                            : t("accuracy.models.missing")}
+                        </span>
+                        {runState ? (
+                          <span className={`accuracy-run-state state-${runState}`}>
+                            <i aria-hidden="true" />
+                            {t(`accuracy.models.state.${runState}` as "accuracy.models.state.running")}
+                          </span>
+                        ) : null}
                       </span>
                     </td>
                     <td className="muted">{row.engine}</td>
@@ -456,6 +549,13 @@ export function ModelComparison({
             fixturesById={fixturesById}
             progress={modelProgress[selectedRow.model] ?? progress}
             running={running}
+            runState={(() => {
+              if (!externalStatus.running || running) return null;
+              if (externalStatus.current === selectedRow.model) return "running";
+              if (externalStatus.queued?.includes(selectedRow.model)) return "queued";
+              if (externalStatus.completed?.includes(selectedRow.model)) return "done";
+              return null;
+            })()}
             onToggleSelected={() => onToggleSelected(selectedRow.model)}
           />
         ) : null}

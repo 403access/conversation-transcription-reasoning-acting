@@ -813,6 +813,19 @@ def _ensure_eval_models(engines: EngineStatus, models: list[str]) -> None:
         )
 
 
+@router.get("/eval/asr/status")
+def asr_eval_status(request: Request) -> dict[str, Any]:
+    """Progress of an externally started benchmark, if one writes a status file."""
+    path = request.app.state.settings.data_dir / "evals" / "asr-status.json"
+    if not path.is_file():
+        return {"running": False}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"running": False}
+    return payload if isinstance(payload, dict) else {"running": False}
+
+
 @router.get("/eval/asr/fixtures")
 def asr_eval_fixtures() -> list[dict[str, Any]]:
     """Fixture metadata for the accuracy page, available before any run."""
