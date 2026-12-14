@@ -339,50 +339,64 @@ export function SessionPage() {
         </div>
       </header>
 
-      <div
-        className="level-meter-wrap"
-        role="meter"
-        aria-label={t("session.meter.level")}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(meterLevel * 100)}
-      >
-        <div className="level-meter-plot">
-          <div className="level-meter-grid" aria-hidden="true">
-            {[0, 25, 50, 75, 100].map((tick) => (
-              <span key={tick} style={{ bottom: `${tick}%` }} />
-            ))}
+      <section className="panel meter-panel">
+        <header className="panel-head">
+          <div>
+            <h2>{t("session.meter.title")}</h2>
+            <p>{t("session.meter.subtitle")}</p>
           </div>
+        </header>
+        <div className="panel-body meter-body">
           <div
-            className={`level-meter ${micActive ? "level-meter-live" : ""}`}
-            aria-hidden="true"
+            className="meter-canvas-wrap"
+            role="meter"
+            aria-label={t("session.meter.level")}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(meterLevel * 100)}
           >
-            {Array.from({ length: levelBars }).map((_, index) => {
-              const baseline = 0.18 + 0.22 * Math.abs(Math.sin(index * 1.7));
-              const height = Math.max(
-                0.08,
-                Math.min(1, baseline + meterLevel * (0.4 + (index % 5) / 8)),
-              );
-              return (
-                <span
-                  key={index}
-                  className="level-meter-bar"
-                  style={{ transform: `scaleY(${height.toFixed(3)})` }}
-                />
-              );
-            })}
+            <div className="level-meter-plot">
+              <div className="level-meter-grid" aria-hidden="true">
+                {[0, 25, 50, 75, 100].map((tick) => (
+                  <span key={tick} style={{ bottom: `${tick}%` }} />
+                ))}
+              </div>
+              <div
+                className={`level-meter ${micActive ? "level-meter-live" : ""}`}
+                aria-hidden="true"
+              >
+                {Array.from({ length: levelBars }).map((_, index) => {
+                  const baseline = 0.18 + 0.22 * Math.abs(Math.sin(index * 1.7));
+                  const height = Math.max(
+                    0.08,
+                    Math.min(1, baseline + meterLevel * (0.4 + (index % 5) / 8)),
+                  );
+                  return (
+                    <span
+                      key={index}
+                      className="level-meter-bar"
+                      style={{ transform: `scaleY(${height.toFixed(3)})` }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+            <div className="level-meter-axis" aria-hidden="true">
+              {[0, 25, 50, 75, 100].map((tick) => (
+                <span key={tick} style={{ bottom: `${tick}%` }}>
+                  <i />
+                  {tick}%
+                </span>
+              ))}
+            </div>
           </div>
+          <p className="meter-hint">
+            <Icon name="mic" size={12} />
+            <span>{t("session.meter.hint")}</span>
+            <em>{Math.round(meterLevel * 100)}%</em>
+          </p>
         </div>
-        <div className="level-meter-axis" aria-hidden="true">
-          {[0, 25, 50, 75, 100].map((tick) => (
-            <span key={tick} style={{ bottom: `${tick}%` }}>
-              <i />
-              {tick}%
-            </span>
-          ))}
-        </div>
-      </div>
-
+      </section>
       {micError ? (
         <div className="banner banner-error">
           <Icon name="alert" />
