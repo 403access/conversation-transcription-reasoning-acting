@@ -40,3 +40,58 @@ test("time range trims the transcript and resets", async ({ page, request }) => 
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
+
+test("live tab switches to horizontally stacked layout and back", async ({
+  page,
+  request,
+}) => {
+  const created = await request.post(`${CORE}/api/sessions`, {
+    data: { title: "live layout e2e" },
+  });
+  expect(created.status()).toBe(201);
+  const session = await created.json();
+
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
+  await page.goto(`/sessions/${session.id}`);
+
+  await expect(page.locator(".session-grid")).toBeVisible();
+  await expect(page.getByTestId("live-layout-stacked")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Live layout" }).click();
+  await page
+    .getByRole("option", { name: /All areas horizontally stacked/ })
+    .click();
+  const stacked = page.getByTestId("live-layout-stacked");
+  await expect(stacked).toBeVisible();
+  const panels = stacked.locator(":scope > *");
+  await expect(panels).toHaveCount(7);
+  await expect(page.locator(".session-grid")).toHaveCount(0);
+  await expect(page.getByTestId("live-waveform")).toHaveAttribute(
+    "data-orientation",
+    "vertical",
+  );
+  await expect(page.getByTestId("conversation-map")).toHaveAttribute(
+    "data-orientation",
+    "vertical",
+  );
+
+  const stackedBox = await stacked.boundingBox();
+  const first = await panels.nth(0).boundingBox();
+  const second = await panels.nth(1).boundingBox();
+  expect(stackedBox).not.toBeNull();
+  expect(first).not.toBeNull();
+  expect(second).not.toBeNull();
+  if (stackedBox && first && second) {
+    expect(second.x).toBeGreaterThan(first.x);
+    expect(Math.abs(second.y - first.y)).toBeLessThan(4);
+    expect(first.height).toBeGreaterThan(stackedBox.height - 12);
+    expect(Math.abs(second.height - first.height)).toBeLessThan(2);
+  }
+
+  await page.getByRole("button", { name: "Live layout" }).click();
+  await page.getByRole("option", { name: /Default layout/ }).click();
+  await expect(page.getByTestId("live-layout-stacked")).toHaveCount(0);
+  await expect(page.locator(".session-grid")).toBeVisible();
+
+  await request.delete(`${CORE}/api/sessions/${session.id}`);
+});

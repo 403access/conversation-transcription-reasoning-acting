@@ -1,5 +1,8 @@
 const EXPECTED_LANGUAGE_KEY = "ctra.expectedLanguage";
 const SIDEBAR_COLLAPSED_KEY = "ctra.sidebarCollapsed";
+const LIVE_LAYOUT_KEY = "ctra.liveLayout";
+
+export type LiveLayout = "default" | "stacked";
 
 /**
  * The language the pipeline should expect when transcribing. A stored value of
@@ -40,5 +43,24 @@ export function storeSidebarCollapsed(collapsed: boolean): void {
     window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? "true" : "false");
   } catch {
     // Preference persistence is best-effort; the sidebar still toggles for this visit.
+  }
+}
+
+/** Layout of the Live tab content: default panels or one horizontal row. */
+export function getLiveLayout(): LiveLayout {
+  try {
+    return window.localStorage.getItem(LIVE_LAYOUT_KEY) === "stacked"
+      ? "stacked"
+      : "default";
+  } catch {
+    return "default";
+  }
+}
+
+export function storeLiveLayout(layout: LiveLayout): void {
+  try {
+    window.localStorage.setItem(LIVE_LAYOUT_KEY, layout);
+  } catch {
+    // Preference persistence is best-effort; the layout still switches for this visit.
   }
 }

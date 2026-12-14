@@ -1,8 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useParams } from "react-router-dom";
 import { ActionsPanel } from "../components/ActionsPanel";
 import { ConnectionDot, EngineBadge, StatusBadge } from "../components/Badges";
 import { ConversationCanvas } from "../components/ConversationCanvas";
+import { Dropdown, type DropdownOption } from "../components/Dropdown";
 import { Icon } from "../components/Icon";
 import { ProcessingLog } from "../components/ProcessingLog";
 import { ReasoningPanel } from "../components/ReasoningPanel";
@@ -13,6 +21,7 @@ import { TranscriptPanel } from "../components/TranscriptPanel";
 import { api } from "../lib/api";
 import { MicStream } from "../lib/audio";
 import { useI18n } from "../lib/i18n";
+import { getLiveLayout, storeLiveLayout, type LiveLayout } from "../lib/preferences";
 import { useSession } from "../lib/useSession";
 import type { AudioPeaks } from "../lib/protocol";
 import { useWordPlayback } from "../lib/useWordPlayback";
@@ -44,10 +53,13 @@ export function SessionPage() {
   const [micBusy, setMicBusy] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
   const [tab, setTab] = useState<"live" | "recording" | "settings">("live");
+  const [liveLayout, setLiveLayout] = useState<LiveLayout>(() => getLiveLayout());
   const [focus, setFocus] = useState<TimeRangeValue | null>(null);
   const [livePeaks, setLivePeaks] = useState<AudioPeaks | null>(null);
   const [livePeaksLoading, setLivePeaksLoading] = useState(false);
   const livePeaksRef = useRef<AudioPeaks | null>(null);
+  const stackedRef = useRef<HTMLDivElement>(null);
+  const [stackedHeight, setStackedHeight] = useState<number | null>(null);
 
   useEffect(() => {
     return () => {
@@ -145,6 +157,38 @@ export function SessionPage() {
     [speak],
   );
 
+  useLayoutEffect(() => {
+    if (tab !== "live" || liveLayout !== "stacked") {
+      setStackedHeight(null);
+      return;
+    }
+    const measure = () => {
+      const element = stackedRef.current;
+      if (!element) return;
+      const top = element.getBoundingClientRect().top + window.scrollY;
+      const next = Math.max(320, Math.round(window.innerHeight - top - 56));
+      setStackedHeight((current) =>
+        current !== null && Math.abs(current - next) < 2 ? current : next,
+      );
+    };
+    measure();
+    const frame = requestAnimationFrame(measure);
+    window.addEventListener("resize", measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", measure);
+    };
+  }, [
+    tab,
+    liveLayout,
+    micError,
+    state.lastError,
+    state.session?.settings.reasoning_enabled,
+    state.engines?.asr.mock,
+    state.engines?.llm.mock,
+    state.engines?.tts?.mock,
+  ]);
+
   const timelineEnd = useMemo(
     () =>
       state.utterances.reduce(
@@ -228,6 +272,179 @@ export function SessionPage() {
     (state.engines?.tts?.mock ?? false);
   const levelBars = 32;
   const meterLevel = Math.min(1, state.level * (micActive ? 6 : 1));
+  const stackedLayout = liveLayout === "stacked";
+  const meterPanel = (
+  <section className="panel meter-panel">
+    <header className="panel-head">
+      <div>
+        <h2>{t("session.meter.title")}</h2>
+        <p>{t("session.meter.subtitle")}</p>
+      </div>
+    </header>
+    <div className="panel-body meter-body">
+      <div
+        className="meter-canvas-wrap"
+        role="meter"
+        aria-label={t("session.meter.level")}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(meterLevel * 100)}
+      >
+        <div className="level-meter-plot">
+          <div className="level-meter-grid" aria-hidden="true">
+            {[0, 25, 50, 75, 100].map((tick) => (
+              <span
+                key={tick}
+                style={stackedLayout ? { left: `${tick}%` } : { bottom: `${tick}%` }}
+              />
+            ))}
+          </div>
+          <div
+            className={`level-meter ${micActive ? "level-meter-live" : ""}`}
+            aria-hidden="true"
+          >
+            {Array.from({ length: levelBars }).map((_, index) => {
+              const baseline = 0.18 + 0.22 * Math.abs(Math.sin(index * 1.7));
+              const height = Math.max(
+                0.08,
+                Math.min(1, baseline + meterLevel * (0.4 + (index % 5) / 8)),
+              );
+              return (
+                <span
+                  key={index}
+                  className="level-meter-bar"
+                  style={{
+                    transform: stackedLayout
+                      ? `scaleX(${height.toFixed(3)})`
+                      : `scaleY(${height.toFixed(3)})`,
+                  }}
+                />
+              );
+            })}
+          </div>
+        </div>
+        <div className="level-meter-axis" aria-hidden="true">
+          {[0, 25, 50, 75, 100].map((tick) => (
+            <span
+              key={tick}
+              style={stackedLayout ? { left: `${tick}%` } : { bottom: `${tick}%` }}
+            >
+              <i />
+              {tick}%
+            </span>
+          ))}
+        </div>
+      </div>
+      <p className="meter-hint">
+        <Icon name="mic" size={12} />
+        <span>{t("session.meter.hint")}</span>
+        <em>{Math.round(meterLevel * 100)}%</em>
+      </p>
+    </div>
+  </section>
+  );
+  const liveLayoutOptions: DropdownOption[] = [
+    {
+      value: "default",
+      label: t("session.layout.default"),
+      description: t("session.layout.defaultDesc"),
+      icon: "layers",
+    },
+    {
+      value: "stacked",
+      label: t("session.layout.stacked"),
+      description: t("session.layout.stackedDesc"),
+      icon: "range",
+    },
+  ];
+  const rangePanel = (
+    <section className="panel range-panel">
+      <header className="panel-head">
+        <div>
+          <h2>{t("range.title")}</h2>
+          <p>{t("range.subtitle")}</p>
+        </div>
+        <div className="range-actions">
+          <span className={`range-count${focus ? " is-active" : ""}`}>
+            {t(focus ? "range.count" : "range.countAll", {
+              count: visibleUtterances.length,
+            })}
+          </span>
+          <button
+            type="button"
+            className="button tiny ghost"
+            onClick={() => setFocus(null)}
+            disabled={!focus}
+          >
+            <Icon name="range" size={13} />
+            {t("range.reset")}
+          </button>
+        </div>
+      </header>
+      <div className="panel-body range-body">
+        <TimeRange
+          total={timelineTotal}
+          value={activeRange}
+          onChange={setFocus}
+          orientation={stackedLayout ? "vertical" : "horizontal"}
+          labels={rangeLabels}
+          waveform={{
+            peaks: livePeaks?.peaks ?? [],
+            durationMs: livePeaks?.duration_ms ?? state.audio?.duration_ms ?? 0,
+            currentMs: wordPlayback.playheadMs ?? 0,
+            loading: livePeaksLoading,
+            label: t("range.waveform.label"),
+            loadingLabel: t("recording.waveform.loading"),
+            emptyLabel: t("range.waveform.empty"),
+            testId: "live-waveform",
+          }}
+        />
+        <p className="range-hint">
+          <Icon name="range" size={12} />
+          {t("range.hint")}
+        </p>
+      </div>
+    </section>
+  );
+  const conversationPanel = (
+    <ConversationCanvas
+      utterances={state.utterances}
+      total={timelineTotal}
+      active={micActive}
+      orientation={stackedLayout ? "vertical" : "horizontal"}
+    />
+  );
+  const transcriptPanel = (
+    <TranscriptPanel
+      sessionId={sessionId}
+      utterances={visibleUtterances}
+      totalCount={state.utterances.length}
+      range={transcriptRange}
+      speaking={state.speaking}
+      micActive={micActive}
+      connection={state.connection}
+      onPlayWord={wordPlayback.play}
+      onPlayUtterance={wordPlayback.playUtterance}
+      onStop={wordPlayback.stop}
+      playingWord={wordPlayback.playing}
+      playingUtteranceId={wordPlayback.playingUtteranceId}
+      playheadMs={wordPlayback.playheadMs}
+      playbackError={wordPlayback.error}
+      partial={state.partial}
+    />
+  );
+  const reasoningPanel = (
+    <ReasoningPanel
+      entries={state.reasoning}
+      speech={state.speech}
+      onSpeak={speakReasoning}
+      onStop={stopSpeech}
+    />
+  );
+  const actionsPanel = (
+    <ActionsPanel actions={state.actions} artifacts={state.artifacts} />
+  );
+  const processingPanel = <ProcessingLog activity={state.activity} />;
 
   return (
     <div className="page session-page">
@@ -331,6 +548,25 @@ export function SessionPage() {
               <Icon name={voiceOn ? "volume" : "volumeOff"} />
               {voiceOn ? t("common.voiceOn") : t("common.voiceOff")}
             </button>
+            {tab === "live" ? (
+              <div className="live-layout-dropdown">
+                <Dropdown
+                  label={t("session.layout.label")}
+                  menuTitle={t("session.layout.menuTitle")}
+                  prefix={t("session.layout.prefix")}
+                  value={liveLayout}
+                  options={liveLayoutOptions}
+                  onChange={(value) => {
+                    const next: LiveLayout =
+                      value === "stacked" ? "stacked" : "default";
+                    setLiveLayout(next);
+                    storeLiveLayout(next);
+                  }}
+                  triggerIcon="layers"
+                  align="end"
+                />
+              </div>
+            ) : null}
             <a className="button ghost" href={api.exportUrl(sessionId)} download>
               <Icon name="download" />
               {t("common.export")}
@@ -339,64 +575,6 @@ export function SessionPage() {
         </div>
       </header>
 
-      <section className="panel meter-panel">
-        <header className="panel-head">
-          <div>
-            <h2>{t("session.meter.title")}</h2>
-            <p>{t("session.meter.subtitle")}</p>
-          </div>
-        </header>
-        <div className="panel-body meter-body">
-          <div
-            className="meter-canvas-wrap"
-            role="meter"
-            aria-label={t("session.meter.level")}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(meterLevel * 100)}
-          >
-            <div className="level-meter-plot">
-              <div className="level-meter-grid" aria-hidden="true">
-                {[0, 25, 50, 75, 100].map((tick) => (
-                  <span key={tick} style={{ bottom: `${tick}%` }} />
-                ))}
-              </div>
-              <div
-                className={`level-meter ${micActive ? "level-meter-live" : ""}`}
-                aria-hidden="true"
-              >
-                {Array.from({ length: levelBars }).map((_, index) => {
-                  const baseline = 0.18 + 0.22 * Math.abs(Math.sin(index * 1.7));
-                  const height = Math.max(
-                    0.08,
-                    Math.min(1, baseline + meterLevel * (0.4 + (index % 5) / 8)),
-                  );
-                  return (
-                    <span
-                      key={index}
-                      className="level-meter-bar"
-                      style={{ transform: `scaleY(${height.toFixed(3)})` }}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-            <div className="level-meter-axis" aria-hidden="true">
-              {[0, 25, 50, 75, 100].map((tick) => (
-                <span key={tick} style={{ bottom: `${tick}%` }}>
-                  <i />
-                  {tick}%
-                </span>
-              ))}
-            </div>
-          </div>
-          <p className="meter-hint">
-            <Icon name="mic" size={12} />
-            <span>{t("session.meter.hint")}</span>
-            <em>{Math.round(meterLevel * 100)}%</em>
-          </p>
-        </div>
-      </section>
       {micError ? (
         <div className="banner banner-error">
           <Icon name="alert" />
@@ -455,95 +633,41 @@ export function SessionPage() {
 
       {tab === "live" ? (
         <div
-          className="session-tabpanel"
+          className={`session-tabpanel live-tabpanel live-tab-layout-${liveLayout}`}
           id="session-panel-live"
           role="tabpanel"
           aria-labelledby="session-tab-live"
         >
-          <section className="panel range-panel">
-            <header className="panel-head">
-              <div>
-                <h2>{t("range.title")}</h2>
-                <p>{t("range.subtitle")}</p>
+          {liveLayout === "stacked" ? (
+            <div
+              className="live-layout-stacked"
+              ref={stackedRef}
+              style={stackedHeight ? { height: `${stackedHeight}px` } : undefined}
+              data-testid="live-layout-stacked"
+            >
+              {meterPanel}
+              {rangePanel}
+              {conversationPanel}
+              {transcriptPanel}
+              {reasoningPanel}
+              {actionsPanel}
+              {processingPanel}
+            </div>
+          ) : (
+            <>
+              {meterPanel}
+              {rangePanel}
+              {conversationPanel}
+              <div className="session-grid">
+                <div className="session-col">{transcriptPanel}</div>
+                <div className="session-col">
+                  {reasoningPanel}
+                  {actionsPanel}
+                  {processingPanel}
+                </div>
               </div>
-              <div className="range-actions">
-                <span className={`range-count${focus ? " is-active" : ""}`}>
-                  {t(focus ? "range.count" : "range.countAll", {
-                    count: visibleUtterances.length,
-                  })}
-                </span>
-                <button
-                  type="button"
-                  className="button tiny ghost"
-                  onClick={() => setFocus(null)}
-                  disabled={!focus}
-                >
-                  <Icon name="range" size={13} />
-                  {t("range.reset")}
-                </button>
-              </div>
-            </header>
-            <div className="panel-body range-body">
-              <TimeRange
-                total={timelineTotal}
-                value={activeRange}
-                onChange={setFocus}
-                labels={rangeLabels}
-                waveform={{
-                  peaks: livePeaks?.peaks ?? [],
-                  durationMs: livePeaks?.duration_ms ?? state.audio?.duration_ms ?? 0,
-                  currentMs: wordPlayback.playheadMs ?? 0,
-                  loading: livePeaksLoading,
-                  label: t("range.waveform.label"),
-                  loadingLabel: t("recording.waveform.loading"),
-                  emptyLabel: t("range.waveform.empty"),
-                  testId: "live-waveform",
-                }}
-              />
-              <p className="range-hint">
-                <Icon name="range" size={12} />
-                {t("range.hint")}
-              </p>
-            </div>
-          </section>
-
-          <ConversationCanvas
-            utterances={state.utterances}
-            total={timelineTotal}
-            active={micActive}
-          />
-
-          <div className="session-grid">
-            <div className="session-col">
-              <TranscriptPanel
-                sessionId={sessionId}
-                utterances={visibleUtterances}
-                totalCount={state.utterances.length}
-                range={transcriptRange}
-                speaking={state.speaking}
-                micActive={micActive}
-                connection={state.connection}
-                onPlayWord={wordPlayback.play}
-                onPlayUtterance={wordPlayback.playUtterance}
-                onStop={wordPlayback.stop}
-                playingWord={wordPlayback.playing}
-                playingUtteranceId={wordPlayback.playingUtteranceId}
-                playheadMs={wordPlayback.playheadMs}
-                playbackError={wordPlayback.error}
-                partial={state.partial}
-              />
-            </div>
-            <div className="session-col">
-              <ReasoningPanel
-                entries={state.reasoning}
-                speech={state.speech}
-                onSpeak={speakReasoning}
-                onStop={stopSpeech}
-              />
-              <ActionsPanel actions={state.actions} artifacts={state.artifacts} />
-              <ProcessingLog activity={state.activity} />
-            </div>
-          </div>
+            </>
+          )}
         </div>
       ) : tab === "recording" ? (
         <div

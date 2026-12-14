@@ -284,6 +284,7 @@ export function CompactWaveform({
   spanMs,
   currentMs,
   active = false,
+  orientation = "horizontal",
   label,
   testId,
   className,
@@ -293,6 +294,7 @@ export function CompactWaveform({
   spanMs?: number;
   currentMs: number;
   active?: boolean;
+  orientation?: "horizontal" | "vertical";
   label: string;
   testId?: string;
   className?: string;
@@ -340,13 +342,61 @@ export function CompactWaveform({
     const cyan = styles.getPropertyValue("--cyan").trim() || "#67c7ff";
     const line = styles.getPropertyValue("--line").trim() || "#1c2b30";
 
+    const timeline = Math.max(1, spanMs ?? durationMs);
+    const waveformFraction = clamp(durationMs / timeline, 0, 1);
+    const fraction = clamp(currentMs / timeline, 0, 1);
+
+    if (orientation === "vertical") {
+      const mid = cssWidth / 2;
+      const plotHeight = Math.max(1, cssHeight - PAD * 2);
+      const maxBarHeight = Math.max(2, mid - 4);
+      const waveformHeight = Math.max(1, plotHeight * waveformFraction);
+      const playedY = PAD + plotHeight * fraction;
+
+      ctx.strokeStyle = withAlpha(line, 0.9);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(mid + 0.5, PAD);
+      ctx.lineTo(mid + 0.5, cssHeight - PAD);
+      ctx.stroke();
+
+      if (peaks.length) {
+        const rows = Math.max(1, Math.min(peaks.length, Math.floor(waveformHeight)));
+        const values = toColumns(peaks, rows);
+        const rowHeight = waveformHeight / rows;
+        const barHeight = Math.max(1, rowHeight - (rows > 220 ? 0 : 1));
+        for (let index = 0; index < rows; index += 1) {
+          const y = PAD + index * rowHeight;
+          const amplitude = Math.pow(clamp(values[index], 0, 1), 0.65);
+          const barWidth = Math.max(0.75, amplitude * maxBarHeight);
+          ctx.fillStyle = y < playedY ? accent : withAlpha(accent, 0.24);
+          ctx.fillRect(mid - barWidth, y, barWidth * 2, barHeight);
+        }
+      }
+
+      if (peaks.length && active) {
+        ctx.strokeStyle = withAlpha(accent, 0.9);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(2, playedY);
+        ctx.lineTo(cssWidth - 2, playedY);
+        ctx.stroke();
+
+        ctx.fillStyle = cyan;
+        ctx.shadowColor = withAlpha(accent, 0.8);
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.arc(mid, playedY, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+      return;
+    }
+
     const mid = cssHeight / 2;
     const plotWidth = Math.max(1, cssWidth - PAD * 2);
     const maxBarHeight = Math.max(2, mid - 4);
-    const timeline = Math.max(1, spanMs ?? durationMs);
-    const waveformFraction = clamp(durationMs / timeline, 0, 1);
     const waveformWidth = Math.max(1, plotWidth * waveformFraction);
-    const fraction = clamp(currentMs / timeline, 0, 1);
     const playedX = PAD + plotWidth * fraction;
 
     ctx.strokeStyle = withAlpha(line, 0.9);
@@ -386,7 +436,7 @@ export function CompactWaveform({
       ctx.fill();
       ctx.shadowBlur = 0;
     }
-  }, [peaks, durationMs, spanMs, currentMs, width, height, active]);
+  }, [peaks, durationMs, spanMs, currentMs, width, height, active, orientation]);
 
   const showEmpty = !peaks.length;
   return (
@@ -400,6 +450,7 @@ export function CompactWaveform({
       title={label}
       data-testid={testId}
       data-peaks={peaks.length}
+      data-orientation={orientation}
     >
       <canvas ref={canvasRef} className="transcript-waveform-canvas" aria-hidden="true" />
     </div>

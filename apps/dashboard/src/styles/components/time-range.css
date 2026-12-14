@@ -448,3 +448,175 @@
     bottom: 33px;
   }
 }
+
+/* --------------------------------------------------- vertical time range */
+
+.time-range.is-vertical {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38px;
+  grid-template-rows: minmax(0, 1fr);
+  column-gap: 8px;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  padding-top: 0;
+}
+
+.time-range.is-vertical .time-range-track {
+  grid-column: 1;
+  grid-row: 1;
+  height: 100%;
+  min-height: 0;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.028) 0 1px, transparent 1px 26px),
+    linear-gradient(90deg, rgba(15, 25, 29, 0.92), rgba(7, 12, 14, 0.94));
+}
+
+.time-range.is-vertical .time-range-readouts {
+  inset: 0;
+  height: auto;
+}
+
+.time-range.is-vertical .time-range-chip {
+  left: 8px;
+  right: auto;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+
+.time-range.is-vertical .time-range-chip.at-left {
+  transform: translateY(0);
+}
+
+.time-range.is-vertical .time-range-chip.at-right {
+  transform: translateY(-100%);
+}
+
+.time-range.is-vertical .time-range-chip.is-stacked {
+  left: auto;
+  right: 8px;
+  bottom: auto;
+}
+
+.time-range.is-vertical .time-range-chip::after {
+  left: -9px;
+  top: 50%;
+  bottom: auto;
+  width: 9px;
+  height: 1px;
+}
+
+.time-range.is-vertical .time-range-window {
+  left: 0;
+  right: 0;
+  bottom: auto;
+  width: auto;
+  border-left: none;
+  border-right: none;
+  border-top: 1px solid rgba(92, 242, 182, 0.5);
+  border-bottom: 1px solid rgba(103, 199, 255, 0.5);
+  background: linear-gradient(
+    180deg,
+    rgba(92, 242, 182, 0.13),
+    rgba(103, 199, 255, 0.1) 70%,
+    rgba(103, 199, 255, 0.14)
+  );
+  cursor: grab;
+}
+
+.time-range.is-vertical .time-range-window::before,
+.time-range.is-vertical .time-range-window::after {
+  top: 0;
+  bottom: 0;
+  left: auto;
+  right: auto;
+  width: 1px;
+  height: auto;
+  background: linear-gradient(180deg, rgba(92, 242, 182, 0.5), rgba(103, 199, 255, 0.45));
+}
+
+.time-range.is-vertical .time-range-window::before {
+  left: 0;
+}
+
+.time-range.is-vertical .time-range-window::after {
+  right: 0;
+}
+
+.time-range.is-vertical .time-range-handle {
+  top: auto;
+  bottom: auto;
+  left: -6px;
+  right: -6px;
+  width: auto;
+  height: 28px;
+  transform: translateY(-50%);
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  cursor: ns-resize;
+}
+
+.time-range.is-vertical .time-range-handle::before {
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #8dffd3, var(--accent), #2ebf8c);
+}
+
+.time-range.is-vertical .time-range-handle.is-end::before {
+  background: linear-gradient(90deg, #c5ebff, var(--cyan), #3d9fd6);
+}
+
+.time-range.is-vertical .time-range-handle:hover::before,
+.time-range.is-vertical .time-range-handle:focus-visible::before {
+  width: 100%;
+  height: 5px;
+}
+
+.time-range.is-vertical .time-range-handle::after {
+  width: 9px;
+  height: 13px;
+  border-left: none;
+  border-right: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.32);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.32);
+}
+
+.time-range.is-vertical .time-range-handle-pip {
+  top: 50%;
+  left: -2px;
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.time-range.is-vertical .time-range-scale {
+  grid-column: 2;
+  grid-row: 1;
+  width: 38px;
+  height: 100%;
+  margin-top: 0;
+}
+
+.time-range.is-vertical .time-range-tick {
+  top: auto;
+  left: 0;
+  right: 0;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  transform: translateY(-50%);
+}
+
+.time-range.is-vertical .time-range-tick i {
+  width: 6px;
+  height: 1px;
+}
+
+.time-range.is-vertical .time-range-tick.at-start {
+  transform: translateY(0);
+}
+
+.time-range.is-vertical .time-range-tick.at-end {
+  transform: translateY(-100%);
+}

@@ -40,7 +40,8 @@ type DragState = {
   start: number;
   duration: number;
   x: number;
-  width: number;
+  y: number;
+  extent: number;
 };
 
 const TICK_STEPS = [
@@ -66,6 +67,7 @@ function TimeRangeBase({
   value,
   onChange,
   waveform,
+  orientation = "horizontal",
   minDuration = 1000,
   step = 250,
   labels,
@@ -74,10 +76,12 @@ function TimeRangeBase({
   value: TimeRangeValue;
   onChange: (value: TimeRangeValue) => void;
   waveform: TimeRangeWaveform;
+  orientation?: "horizontal" | "vertical";
   minDuration?: number;
   step?: number;
   labels: TimeRangeLabels;
 }) {
+  const vertical = orientation === "vertical";
   const trackRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
   const [dragMode, setDragMode] = useState<DragMode | null>(null);
@@ -116,8 +120,9 @@ function TimeRangeBase({
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const track = trackRef.current;
     if (!track) return;
-    const width = track.getBoundingClientRect().width;
-    if (width <= 0) return;
+    const rect = track.getBoundingClientRect();
+    const extent = vertical ? rect.height : rect.width;
+    if (extent <= 0) return;
 
     event.preventDefault();
     event.stopPropagation();
@@ -134,7 +139,8 @@ function TimeRangeBase({
       start,
       duration,
       x: event.clientX,
-      width,
+      y: event.clientY,
+      extent,
     };
     setDragMode(mode);
   };
@@ -148,7 +154,9 @@ function TimeRangeBase({
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag) return;
-    const delta = ((event.clientX - drag.x) / drag.width) * totalMs;
+    const delta =
+      ((vertical ? event.clientY - drag.y : event.clientX - drag.x) / drag.extent) *
+      totalMs;
     const fixedEnd = drag.start + drag.duration;
 
     if (drag.mode === "move") {
@@ -211,25 +219,28 @@ function TimeRangeBase({
 
   return (
     <div
-      className={`time-range${dragMode ? ` is-dragging is-dragging-${dragMode}` : ""}`}
+      className={`time-range${vertical ? " is-vertical" : ""}${
+        dragMode ? ` is-dragging is-dragging-${dragMode}` : ""
+      }`}
       role="group"
       aria-label={labels.group}
       onPointerMove={handlePointerMove}
       onPointerUp={finishDrag}
       onPointerCancel={finishDrag}
       data-testid="time-range"
+      data-orientation={orientation}
     >
       <div className="time-range-readouts" aria-hidden="true">
         <span
           className={`time-range-chip is-start${startEdge}`}
-          style={{ left: `${startPct}%` }}
+          style={vertical ? { top: `${startPct}%` } : { left: `${startPct}%` }}
         >
           <em>{labels.startValue}</em>
           <strong>{formatClock(start)}</strong>
         </span>
         <span
           className={`time-range-chip is-end${endEdge}${narrow ? " is-stacked" : ""}`}
-          style={{ left: `${endPct}%` }}
+          style={vertical ? { top: `${endPct}%` } : { left: `${endPct}%` }}
         >
           <em>{labels.spanValue}</em>
           <strong>{formatClock(duration)}</strong>
@@ -248,6 +259,7 @@ function TimeRangeBase({
           spanMs={totalMs}
           currentMs={waveform.currentMs}
           active={waveform.currentMs > 0}
+          orientation={orientation}
           label={waveform.label}
           testId={waveform.testId ?? "live-waveform"}
         />
@@ -260,7 +272,11 @@ function TimeRangeBase({
 
         <div
           className="time-range-window"
-          style={{ left: `${startPct}%`, width: `${widthPct}%` }}
+          style={
+            vertical
+              ? { top: `${startPct}%`, height: `${widthPct}%` }
+              : { left: `${startPct}%`, width: `${widthPct}%` }
+          }
           onPointerDown={(event) => beginDrag(event, "move")}
           onLostPointerCapture={finishDrag}
         >
@@ -271,13 +287,13 @@ function TimeRangeBase({
           role="slider"
           tabIndex={0}
           aria-label={labels.startHandle}
-          aria-orientation="horizontal"
+          aria-orientation={orientation}
           aria-valuemin={0}
           aria-valuemax={Math.round(end - minDuration)}
           aria-valuenow={Math.round(start)}
           aria-valuetext={formatClock(start)}
           className="time-range-handle is-start"
-          style={{ left: `${startPct}%` }}
+          style={vertical ? { top: `${startPct}%` } : { left: `${startPct}%` }}
           onPointerDown={(event) => beginDrag(event, "start")}
           onKeyDown={(event) => handleKeyDown(event, "start")}
           onLostPointerCapture={finishDrag}
@@ -290,13 +306,13 @@ function TimeRangeBase({
           role="slider"
           tabIndex={0}
           aria-label={labels.endHandle}
-          aria-orientation="horizontal"
+          aria-orientation={orientation}
           aria-valuemin={Math.round(start + minDuration)}
           aria-valuemax={Math.round(totalMs)}
           aria-valuenow={Math.round(end)}
           aria-valuetext={`${formatClock(end)} · ${labels.spanValue} ${formatClock(duration)}`}
           className="time-range-handle is-end"
-          style={{ left: `${endPct}%` }}
+          style={vertical ? { top: `${endPct}%` } : { left: `${endPct}%` }}
           onPointerDown={(event) => beginDrag(event, "end")}
           onKeyDown={(event) => handleKeyDown(event, "end")}
           onLostPointerCapture={finishDrag}
@@ -317,7 +333,11 @@ function TimeRangeBase({
                   ? " at-end"
                   : ""
             }`}
-            style={{ left: `${(tick / totalMs) * 100}%` }}
+            style={
+              vertical
+                ? { top: `${(tick / totalMs) * 100}%` }
+                : { left: `${(tick / totalMs) * 100}%` }
+            }
           >
             <i />
             <em>{formatClock(tick)}</em>
