@@ -106,6 +106,7 @@ test("models page shows rich reasoning and supporting model metadata", async ({ 
   await expect(page.getByText("granite4.2:3b").first()).toBeVisible();
   await page.getByRole("tab", { name: /Embeddings & support/ }).click();
   await expect(page).toHaveURL(/\/models\/support$/);
+  await expect(page.locator(".model-groups")).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Embeddings, speech support & voice candidates" }),
   ).toBeVisible();

@@ -663,7 +663,7 @@ export function ModelsPage() {
             </div>
           ) : null}
 
-          {activeTab !== "overview" ? (
+          {activeTab === "stt" || activeTab === "llm" || activeTab === "tts" ? (
           <div className="model-groups">
             {activeTab === "stt" ? (
             <section className="panel model-panel">
