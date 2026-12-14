@@ -568,6 +568,7 @@ export function AccuracyPage() {
   const { t, lang } = useI18n();
   const [fixtures, setFixtures] = useState<EvalFixture[]>([]);
   const [result, setResult] = useState<AsrEvalResult | null>(null);
+  const [loading, setLoading] = useState(true);
   const [available, setAvailable] = useState<string[]>([]);
   const [installed, setInstalled] = useState<string[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -606,6 +607,7 @@ export function AccuracyPage() {
         if (cancelled) return;
         setFixtures(fixtureList);
         setResult(stored);
+        setLoading(false);
         const choices = models.asr_eval_models ?? models.asr_models ?? [];
         const installedChoices = (models.asr_installed ?? []).filter((model) =>
           choices.includes(model),
@@ -621,7 +623,10 @@ export function AccuracyPage() {
         });
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : t("accuracy.failed"));
+        if (!cancelled) {
+          setLoading(false);
+          setError(err instanceof Error ? err.message : t("accuracy.failed"));
+        }
       });
     return () => {
       cancelled = true;
@@ -1019,51 +1024,61 @@ export function AccuracyPage() {
           <span className="eyebrow">{t("accuracy.eyebrow")}</span>
           <h1>{t("accuracy.title")}</h1>
           <p className="lede">
-            {t("accuracy.lede", {
-              count: stats.clips || 49,
-              languages: stats.languages || 5,
-            })}
+            {loading
+              ? t("accuracy.lede.loading")
+              : t("accuracy.lede", {
+                  count: stats.clips,
+                  languages: stats.languages,
+                })}
           </p>
         </div>
       </header>
           {result ? (
-        <>
-          <p className="accuracy-meta muted small" data-testid="eval-meta">
-            {t("accuracy.lastRun", {
-              when: formatDateTime(result.generated_at, lang),
-              host: result.host.machine ?? result.host.platform ?? "local",
-            })}
-          </p>
+            <p className="accuracy-meta muted small" data-testid="eval-meta">
+              {t("accuracy.lastRun", {
+                when: formatDateTime(result.generated_at, lang),
+                host: result.host.machine ?? result.host.platform ?? "local",
+              })}
+            </p>
+          ) : loading ? (
+            <section className="panel accuracy-loading" data-testid="eval-loading">
+              <span className="accuracy-spinner" aria-hidden="true" />
+              <div>
+                <h2>{t("accuracy.loading.title")}</h2>
+                <p>{t("accuracy.loading.body")}</p>
+              </div>
+            </section>
+          ) : (
+            <section className="panel empty" data-testid="eval-empty">
+              <Icon name="gauge" size={22} />
+              <div>
+                <h2>{t("accuracy.empty.title")}</h2>
+                <p>{t("accuracy.empty.body")}</p>
+              </div>
+            </section>
+          )}
 
-          <ModelComparison
-            available={available}
-            installed={installed}
-            summary={result.summary}
-            resultRows={result.rows}
-            fixturesById={fixturesById}
-            selected={selected}
-            onToggleSelected={toggleModel}
-            onSelectInstalled={() => setSelected(installed)}
-            onClear={() => setSelected([])}
-            running={running}
-            progress={progress}
-            modelProgress={modelProgress}
-            onRun={() => void run()}
-            best={bestModel}
-            scoredClips={result.fixtures.length}
-            totalClips={ordered.length}
-            externalStatus={evalStatus}
-          />
-        </>
-      ) : (
-        <section className="panel empty" data-testid="eval-empty">
-          <Icon name="gauge" size={22} />
-          <div>
-            <h2>{t("accuracy.empty.title")}</h2>
-            <p>{t("accuracy.empty.body")}</p>
-          </div>
-        </section>
-      )}
+          {loading ? null : (
+            <ModelComparison
+              available={available}
+              installed={installed}
+              summary={result?.summary ?? []}
+              resultRows={result?.rows ?? []}
+              fixturesById={fixturesById}
+              selected={selected}
+              onToggleSelected={toggleModel}
+              onSelectInstalled={() => setSelected(installed)}
+              onClear={() => setSelected([])}
+              running={running}
+              progress={progress}
+              modelProgress={modelProgress}
+              onRun={() => void run()}
+              best={bestModel}
+              scoredClips={result?.fixtures.length ?? 0}
+              totalClips={ordered.length}
+              externalStatus={evalStatus}
+            />
+          )}
           </div>
 
           <div className="accuracy-analysis-only">

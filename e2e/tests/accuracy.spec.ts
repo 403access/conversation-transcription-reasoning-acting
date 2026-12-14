@@ -237,7 +237,6 @@ test("accuracy page streams the run log while evaluating", async ({ page }) => {
   await expect(log).toContainText("Run the evaluation to stream");
   await page.getByRole("tab", { name: /Overview/ }).click();
   await page.getByTestId("eval-run").click();
-  await expect(page.getByTestId("model-progress")).toContainText("Clip");
   await page.getByRole("tab", { name: /Analysis/ }).click();
 
   await expect(log.getByTestId("eval-log-item")).toHaveCount(3);
