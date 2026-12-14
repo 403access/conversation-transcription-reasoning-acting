@@ -74,6 +74,19 @@ test("live tab switches to horizontally stacked layout and back", async ({
     "data-orientation",
     "vertical",
   );
+  const conversationPanelBox = await page
+    .locator(".conversation-panel")
+    .boundingBox();
+  const conversationMapBox = await page
+    .getByTestId("conversation-map")
+    .boundingBox();
+  expect(conversationPanelBox).not.toBeNull();
+  expect(conversationMapBox).not.toBeNull();
+  if (conversationPanelBox && conversationMapBox) {
+    expect(conversationMapBox.height).toBeGreaterThan(
+      conversationPanelBox.height * 0.55,
+    );
+  }
 
   const stackedBox = await stacked.boundingBox();
   const first = await panels.nth(0).boundingBox();
