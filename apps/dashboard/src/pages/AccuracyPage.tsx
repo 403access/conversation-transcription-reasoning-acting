@@ -1075,33 +1075,9 @@ export function AccuracyPage() {
         </div>
       ) : null}
 
-      {running && progress ? (
-        <section className="panel accuracy-progress" data-testid="eval-progress">
-          <div className="accuracy-progress-head">
-            <strong>{t("accuracy.running")}</strong>
-            <span className="muted">
-              {t("accuracy.progress", { done: progress.done, total: progress.total })}
-            </span>
-          </div>
-          <div
-            className="accuracy-bar"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={progress.total}
-            aria-valuenow={progress.done}
-          >
-            <span
-              style={{
-                width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%`,
-              }}
-            />
-          </div>
-        </section>
-      ) : null}
-
-      <EvalRunLog entries={logs} fixtures={fixturesById} running={running} />
-
-      {result ? (
+      <div className="accuracy-layout">
+        <div className="accuracy-main">
+          {result ? (
         <>
           <p className="accuracy-meta muted small" data-testid="eval-meta">
             {t("accuracy.lastRun", {
@@ -1406,6 +1382,34 @@ export function AccuracyPage() {
           ) : null}
         </div>
       </section>
+        </div>
+        <aside className="accuracy-rail">
+          {running && progress ? (
+            <section className="panel accuracy-progress" data-testid="eval-progress">
+              <div className="accuracy-progress-head">
+                <strong>{t("accuracy.running")}</strong>
+                <span className="muted">
+                  {t("accuracy.progress", { done: progress.done, total: progress.total })}
+                </span>
+              </div>
+              <div
+                className="accuracy-bar"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={progress.total}
+                aria-valuenow={progress.done}
+              >
+                <span
+                  style={{
+                    width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%`,
+                  }}
+                />
+              </div>
+            </section>
+          ) : null}
+          <EvalRunLog entries={logs} fixtures={fixturesById} running={running} />
+        </aside>
+      </div>
     </div>
   );
 }

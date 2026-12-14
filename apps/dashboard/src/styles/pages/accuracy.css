@@ -1,5 +1,28 @@
 /* ASR accuracy page: catalog, filters, clip cards and the detail sidebar. */
 
+.accuracy-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 20px;
+  align-items: start;
+}
+
+.accuracy-main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.accuracy-rail {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
 .accuracy-run {
   display: flex;
   flex-direction: column;
@@ -1313,7 +1336,7 @@
 
 .accuracy-composition-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 14px;
 }
 
@@ -1369,7 +1392,7 @@
 
 .accuracy-chart-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
   gap: 12px;
   padding: 12px 18px 4px;
 }
@@ -1595,5 +1618,16 @@
 
   .accuracy-insights-head {
     flex-direction: column;
+  }
+}
+
+@media (max-width: 1180px) {
+  .accuracy-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .accuracy-rail {
+    position: static;
+    order: -1;
   }
 }
