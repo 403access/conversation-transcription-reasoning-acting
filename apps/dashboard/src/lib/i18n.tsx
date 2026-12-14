@@ -331,6 +331,8 @@ const en = {
   "processing.details.actionType": "Action type",
   "processing.details.actionStatus": "Action status",
   "processing.details.linkedReasoning": "Linked reasoning",
+  "payload.showCode": "Show code",
+  "payload.showFormatted": "Show formatted",
 
   "profiles.eyebrow": "Pipeline profiles",
   "profiles.title": "Profiles",
@@ -1344,6 +1346,8 @@ const de: Record<TranslationKey, string> = {
   "processing.details.actionType": "Aktionstyp",
   "processing.details.actionStatus": "Aktionsstatus",
   "processing.details.linkedReasoning": "Verknüpfte Analyse",
+  "payload.showCode": "Code anzeigen",
+  "payload.showFormatted": "Formatiert anzeigen",
 
   "profiles.eyebrow": "Pipeline-Profile",
   "profiles.title": "Profile",

@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useI18n } from "../lib/i18n";
 
 type ActionLike = {
   type: string;
@@ -82,6 +83,15 @@ export function PayloadValue({ value }: { value: unknown }) {
   return <span className="payload-text">{String(value)}</span>;
 }
 
+function payloadCode(value: unknown): string {
+  if (value === undefined) return "undefined";
+  try {
+    return JSON.stringify(value, null, 2) ?? String(value);
+  } catch {
+    return String(value);
+  }
+}
+
 export function PayloadBlock({
   value,
   className,
@@ -89,9 +99,41 @@ export function PayloadBlock({
   value: unknown;
   className?: string;
 }) {
+  const { t } = useI18n();
+  const [showCode, setShowCode] = useState(false);
+  const toggleable =
+    value !== null &&
+    (typeof value === "object" || Array.isArray(value));
+
   return (
-    <div className={`payload-block${className ? ` ${className}` : ""}`}>
-      <PayloadValue value={value} />
+    <div
+      className={`payload-block${className ? ` ${className}` : ""}`}
+      data-testid="payload-block"
+    >
+      {toggleable ? (
+        <div className="payload-block-bar">
+          <button
+            type="button"
+            className={`payload-toggle${showCode ? " is-active" : ""}`}
+            aria-pressed={showCode}
+            onClick={() => setShowCode((current) => !current)}
+            data-testid="payload-toggle"
+            title={
+              showCode ? t("payload.showFormatted") : t("payload.showCode")
+            }
+          >
+            <span className="payload-toggle-icon" aria-hidden="true">
+              {showCode ? "Aa" : "{ }"}
+            </span>
+            {showCode ? t("payload.showFormatted") : t("payload.showCode")}
+          </button>
+        </div>
+      ) : null}
+      {showCode ? (
+        <pre className="payload-json is-raw">{payloadCode(value)}</pre>
+      ) : (
+        <PayloadValue value={value} />
+      )}
     </div>
   );
 }

@@ -571,7 +571,19 @@ test("processing log items open their details sidebar", async ({
   await expect(sidebar).toContainText("Payload");
   await expect(sidebar).toContainText("Result");
   await expect(sidebar).toContainText("Action type");
-  await expect(sidebar.locator(".payload-fields").first()).toBeVisible();
+  const payloadSection = sidebar
+    .locator(".processing-detail-section")
+    .filter({ hasText: "Payload" })
+    .first();
+  await expect(payloadSection.locator(".payload-fields").first()).toBeVisible();
+  const codeToggle = payloadSection.getByTestId("payload-toggle");
+  await expect(codeToggle).toHaveAttribute("aria-pressed", "false");
+  await codeToggle.click();
+  await expect(codeToggle).toHaveAttribute("aria-pressed", "true");
+  await expect(payloadSection.locator(".payload-json.is-raw")).toBeVisible();
+  await expect(payloadSection.locator(".payload-fields")).toHaveCount(0);
+  await codeToggle.click();
+  await expect(payloadSection.locator(".payload-fields").first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sidebar).toHaveCount(0);
 

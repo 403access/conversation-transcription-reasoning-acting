@@ -14,7 +14,59 @@
 }
 
 .payload-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   min-width: 0;
+}
+
+.payload-block-bar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.payload-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.02);
+  color: #7f978f;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    color 120ms ease,
+    border-color 120ms ease,
+    background 120ms ease;
+}
+
+.payload-toggle:hover,
+.payload-toggle:focus-visible {
+  outline: none;
+  border-color: rgba(92, 242, 182, 0.35);
+  background: rgba(92, 242, 182, 0.05);
+  color: var(--accent);
+}
+
+.payload-toggle.is-active {
+  border-color: rgba(92, 242, 182, 0.3);
+  background: rgba(92, 242, 182, 0.07);
+  color: var(--accent);
+}
+
+.payload-toggle-icon {
+  font-size: 8px;
+  letter-spacing: -0.02em;
+}
+
+.payload-json.is-raw {
+  max-height: 320px;
+  background: rgba(4, 10, 12, 0.65);
 }
 
 .payload-action-list {
