@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { EngineBadge } from "../components/Badges";
 import { Icon } from "../components/Icon";
 import { api } from "../lib/api";
@@ -48,16 +47,6 @@ export function SettingsPage() {
           <span className="eyebrow">{t("runtime.eyebrow")}</span>
           <h1>{t("runtime.title")}</h1>
           <p className="lede">{t("runtime.lede")}</p>
-        </div>
-        <div className="page-actions">
-          <Link className="button ghost" to="/models">
-            <Icon name="chip" />
-            {t("nav.models")}
-          </Link>
-          <Link className="button ghost" to="/profiles">
-            <Icon name="layers" />
-            {t("nav.profiles")}
-          </Link>
         </div>
       </header>
 

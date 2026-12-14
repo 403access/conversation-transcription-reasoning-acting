@@ -1,5 +1,4 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { EngineBadge } from "../components/Badges";
 import { Dropdown, type DropdownOption } from "../components/Dropdown";
 import { Icon } from "../components/Icon";
@@ -559,10 +558,6 @@ export function ModelsPage() {
             <Icon name="sparkles" />
             {t("models.refresh")}
           </button>
-          <Link className="button ghost" to="/settings">
-            <Icon name="settings" />
-            {t("nav.runtime")}
-          </Link>
         </div>
       </header>
 

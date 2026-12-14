@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { ModelSelect } from "../components/ModelSelect";
 import { api } from "../lib/api";
@@ -220,10 +220,6 @@ export function ProfilesPage() {
           <p className="lede">{t("profiles.lede")}</p>
         </div>
         <div className="page-actions">
-          <Link className="button ghost" to="/resources">
-            <Icon name="range" />
-            {t("nav.resources")}
-          </Link>
           <button
             type="button"
             className={`button ${showForm ? "ghost" : "primary"}`}
