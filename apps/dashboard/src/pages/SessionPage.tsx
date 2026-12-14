@@ -191,7 +191,7 @@ export function SessionPage() {
       const element = stackedRef.current;
       if (!element) return;
       const top = element.getBoundingClientRect().top + window.scrollY;
-      const next = Math.max(320, Math.round(window.innerHeight - top - 56));
+      const next = Math.max(320, Math.round(window.innerHeight - top));
       setStackedHeight((current) =>
         current !== null && Math.abs(current - next) < 2 ? current : next,
       );

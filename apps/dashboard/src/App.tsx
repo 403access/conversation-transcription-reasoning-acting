@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Icon } from "./components/Icon";
 import { links } from "./lib/format";
 import { useI18n } from "./lib/i18n";
@@ -7,6 +7,7 @@ import { getSidebarCollapsed, storeSidebarCollapsed } from "./lib/preferences";
 
 function Shell({ children }: { children: ReactNode }) {
   const { t, lang, setLang } = useI18n();
+  const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(() => getSidebarCollapsed());
 
   const toggleLabel = collapsed ? t("sidebar.expand") : t("sidebar.collapse");
@@ -120,7 +121,13 @@ function Shell({ children }: { children: ReactNode }) {
 
         <span className="version">{t("sidebar.version")}</span>
       </aside>
-      <main className="main">{children}</main>
+      <main
+        className={`main${
+          pathname.startsWith("/sessions/") ? " main-session" : ""
+        }`}
+      >
+        {children}
+      </main>
     </div>
   );
 }

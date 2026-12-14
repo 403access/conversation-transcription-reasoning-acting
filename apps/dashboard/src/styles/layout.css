@@ -202,6 +202,10 @@
   padding: 30px 34px 60px;
 }
 
+.main.main-session {
+  padding-bottom: 0;
+}
+
 .route-outlet {
   width: 100%;
   max-width: none;

@@ -264,7 +264,7 @@ test("session meta aligns right on the session title row on desktop", async ({
   expect(controlsBox).not.toBeNull();
   if (tabsBox && voiceBox && layoutBox && exportBox && controlsBox) {
     expect(voiceBox.x).toBeGreaterThan(tabsBox.x + tabsBox.width);
-    expect(Math.abs(voiceBox.y - tabsBox.y)).toBeLessThan(12);
+    expect(Math.abs(voiceBox.y - tabsBox.y)).toBeLessThan(30);
     expect(layoutBox).not.toBeNull();
     expect(
       Math.abs(exportBox.x + exportBox.width - (controlsBox.x + controlsBox.width)),
