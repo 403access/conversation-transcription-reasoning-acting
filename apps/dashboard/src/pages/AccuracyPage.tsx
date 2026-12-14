@@ -29,6 +29,8 @@ const PROFILE_ORDER: EvalProfile[] = ["clean", "accented", "noisy"];
 const ALL = "all";
 const PAGE_SIZE = 12;
 
+type AccuracyTab = "content" | "analysis";
+
 function pageItems(current: number, total: number): Array<number | "gap"> {
   if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
   const visible = new Set([1, total, current - 1, current, current + 1]);
@@ -695,6 +697,7 @@ export function AccuracyPage() {
   const [decade, setDecade] = useState<string>(ALL);
   const [sort, setSort] = useState<SortMode>("yearDesc");
   const [page, setPage] = useState(1);
+  const [tab, setTab] = useState<AccuracyTab>("content");
   const abortRef = useRef<AbortController | null>(null);
   const logSeq = useRef(0);
 
@@ -1075,8 +1078,41 @@ export function AccuracyPage() {
         </div>
       ) : null}
 
-      <div className="accuracy-layout">
+      <div className="accuracy-tabs" role="tablist" aria-label={t("accuracy.tabs.label")}>
+        <button
+          type="button"
+          role="tab"
+          id="accuracy-tab-content"
+          aria-selected={tab === "content"}
+          aria-controls="accuracy-content"
+          className={`accuracy-tab${tab === "content" ? " is-active" : ""}`}
+          onClick={() => setTab("content")}
+        >
+          {t("accuracy.tabs.content")}
+          <span className="accuracy-tab-count">{ordered.length}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="accuracy-tab-analysis"
+          aria-selected={tab === "analysis"}
+          aria-controls="accuracy-analysis"
+          className={`accuracy-tab${tab === "analysis" ? " is-active" : ""}`}
+          onClick={() => setTab("analysis")}
+        >
+          {t("accuracy.tabs.analysis")}
+          <span className="accuracy-tab-count">{result?.models.length ?? 0}</span>
+        </button>
+      </div>
+
+      <div
+        id="accuracy-analysis"
+        role="tabpanel"
+        aria-labelledby="accuracy-tab-analysis"
+        className={`accuracy-layout accuracy-tab-${tab}`}
+      >
         <div className="accuracy-main">
+          <div className="accuracy-analysis-only">
           {result ? (
         <>
           <p className="accuracy-meta muted small" data-testid="eval-meta">
@@ -1113,13 +1149,22 @@ export function AccuracyPage() {
           </div>
         </section>
       )}
+          </div>
 
-      <AccuracyInsights
-        fixtures={fixtures}
-        rows={result?.rows ?? []}
-        summary={result?.summary ?? []}
-      />
+          <div className="accuracy-analysis-only">
+            <AccuracyInsights
+              fixtures={fixtures}
+              rows={result?.rows ?? []}
+              summary={result?.summary ?? []}
+            />
+          </div>
 
+      <div
+        id="accuracy-content"
+        role="tabpanel"
+        aria-labelledby="accuracy-tab-content"
+        className="accuracy-content-only"
+      >
       <section className="panel accuracy-catalog">
         <header className="panel-head accuracy-catalog-head">
           <div>
@@ -1382,8 +1427,9 @@ export function AccuracyPage() {
           ) : null}
         </div>
       </section>
+      </div>
         </div>
-        <aside className="accuracy-rail">
+        <aside className="accuracy-rail accuracy-analysis-only">
           {running && progress ? (
             <section className="panel accuracy-progress" data-testid="eval-progress">
               <div className="accuracy-progress-head">

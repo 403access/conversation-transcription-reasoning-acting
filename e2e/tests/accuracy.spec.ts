@@ -85,12 +85,18 @@ test("accuracy page shows the stored evaluation and audio clips", async ({ page,
   await page.goto("/accuracy");
 
   await expect(page.getByRole("heading", { name: "ASR accuracy" })).toBeVisible();
+  await page.getByRole("tab", { name: /Analysis/ }).click();
   await expect(page.getByTestId("eval-meta")).toContainText("arm64");
 
   const table = page.locator(".accuracy-table");
   await expect(table.getByText("large-v3-turbo")).toBeVisible();
   await expect(table.getByText("BEST")).toBeVisible();
 
+  await expect(page.locator(".accuracy-insights")).toBeVisible();
+  await page.locator(".accuracy-insight-control select").selectOption("speakers");
+  await expect(page.getByText("WER by Speakers")).toBeVisible();
+
+  await page.getByRole("tab", { name: /Content/ }).click();
   const cards = page.locator(".accuracy-card");
   const firstPage = Math.min(catalog.length, 12);
   await expect(cards).toHaveCount(firstPage);
@@ -112,9 +118,6 @@ test("accuracy page shows the stored evaluation and audio clips", async ({ page,
     "src",
     /\/api\/eval\/asr\/fixtures\/clean-interrogation\/thumbnail$/,
   );
-  await expect(page.locator(".accuracy-insights")).toBeVisible();
-  await page.locator(".accuracy-insight-control select").selectOption("speakers");
-  await expect(page.getByText("WER by Speakers")).toBeVisible();
 
 
   await kansas.click();
@@ -218,6 +221,7 @@ test("accuracy page streams the run log while evaluating", async ({ page }) => {
   });
 
   await page.goto("/accuracy");
+  await page.getByRole("tab", { name: /Analysis/ }).click();
   const log = page.getByTestId("eval-log");
   await expect(log).toContainText("Run log");
   await expect(log).toContainText("Run the evaluation to stream");
@@ -238,6 +242,8 @@ test("accuracy page renders in German", async ({ page, request }) => {
 
   await page.goto("/accuracy");
   await expect(page.getByRole("heading", { name: "ASR-Genauigkeit" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Inhalt" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Analyse" })).toBeVisible();
   await expect(page.locator(".accuracy-card")).toHaveCount(Math.min(catalog.length, 12));
   await expect(page.getByRole("navigation", { name: "Katalogseiten" })).toBeVisible();
 });

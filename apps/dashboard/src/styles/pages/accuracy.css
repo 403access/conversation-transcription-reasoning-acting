@@ -1,5 +1,63 @@
 /* ASR accuracy page: catalog, filters, clip cards and the detail sidebar. */
 
+.accuracy-tabs {
+  display: flex;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(2, 7, 9, 0.4);
+}
+
+.accuracy-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease, box-shadow 120ms ease;
+}
+
+.accuracy-tab:hover {
+  color: var(--text);
+}
+
+.accuracy-tab.is-active {
+  color: var(--text);
+  background: rgba(92, 242, 182, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(92, 242, 182, 0.25);
+}
+
+.accuracy-tab-count {
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #6f8782;
+  font-size: 9px;
+}
+
+.accuracy-tab.is-active .accuracy-tab-count {
+  background: rgba(92, 242, 182, 0.12);
+  color: #8ff0c8;
+}
+
+.accuracy-layout.accuracy-tab-content {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.accuracy-tab-content .accuracy-analysis-only,
+.accuracy-tab-analysis .accuracy-content-only {
+  display: none;
+}
+
 .accuracy-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;

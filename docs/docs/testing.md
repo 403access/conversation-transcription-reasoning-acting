@@ -67,9 +67,10 @@ the native Apple Speech engine; models without stored scores appear as
 the stored run by language, speaker count, content kind, profile, decade or
 clip length: WER and p95 bars, a model × parameter heatmap, a WER-versus-length
 scatter and an accuracy-versus-latency bubble chart, plus catalog composition
-bars for all 500 clips. On desktop widths the page is two columns: the
-results, charts and catalog on the left, and the live run log in a sticky
-right rail; below 1180 px the rail moves above the results.
+bars for all 500 clips. The page has **Content** and **Analysis** tabs. Content is the filterable
+500-clip catalog; Analysis holds the model comparison, breakdown charts and
+live run log, with results on the left and the run log in a sticky right rail.
+Below 1180 px the rail moves above the results.
 
 The bulk corpora keep the repository small: their manifest entries and
 references are committed, but the WAVs live under
