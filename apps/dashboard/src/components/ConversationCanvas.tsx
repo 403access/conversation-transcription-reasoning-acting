@@ -234,8 +234,8 @@ function ConversationCanvasBase({
     const accentColor = styles.getPropertyValue("--accent").trim() || "#5cf2b6";
 
     if (vertical) {
-      const left = cssWidth < 420 ? 40 : 48;
-      const right = 14;
+      const left = showTimeLabels ? (cssWidth < 420 ? 40 : 48) : 8;
+      const right = showTimeLabels ? 14 : 10;
       const top = 34;
       const bottom = 18;
       const plotWidth = Math.max(1, cssWidth - left - right);
@@ -454,7 +454,7 @@ function ConversationCanvasBase({
     }
 
     const top = 14;
-    const bottom = 30;
+    const bottom = showTimeLabels ? 30 : 10;
     const gutter = cssWidth < 520 ? 34 : 48;
     const right = 16;
     const plotWidth = Math.max(1, cssWidth - gutter - right);
