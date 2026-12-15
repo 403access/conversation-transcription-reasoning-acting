@@ -67,8 +67,9 @@ Part of [T-09 · Ensemble ASR](./index.md). Detailed design:
       commands.
 - [x] State whether G0 passes for each pool and which pools should proceed to
       runtime work (updated after deletion/insertion and language-calibrated
-      voting: quality 9.21%, balanced 9.46%, low-latency 10.98%, all 9.11%,
-      Vosk neutral 9.79%, German pool 4.77% on 253 German fixtures).
+      voting: quality 9.21%, balanced 9.99%, low-latency 11.61%, all 9.17%,
+      Vosk 9.86%, German realtime Apple pool 4.94% and accuracy-first German
+      4.82% on 253 German fixtures).
 - [x] Link the report from `docs/docs/ensemble.md` and the Accuracy docs.
 
 ## Acceptance criteria

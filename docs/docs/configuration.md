@@ -151,7 +151,7 @@ The model directory defaults to
 `<data>/models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01`
 (`CTRA_COHERE_MODEL_DIR` overrides it). On the 253-clip German slice it
 measured 7.71% WER standalone and provides the complementary candidate for the
-opt-in German ensemble pool reaching **4.77% German WER** (see
+opt-in German realtime ensemble pool reaching **4.94% German WER** (see
 [Ensemble transcription](/ensemble)). It is never auto-selected, supports 14
 languages, and does not download at runtime.
 

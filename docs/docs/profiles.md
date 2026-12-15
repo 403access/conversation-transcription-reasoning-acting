@@ -26,6 +26,7 @@ for and how aggressively it reasons.
 | `qwen-local` | Realtime | `base` | `qwen3.5:4b` | Auto | Modern Apache-2.0 live loop |
 | `low-latency` | Realtime | `tiny` | `qwen3.5:2b` | Auto | Fast demos, slow CPUs |
 | `german-office` | Realtime | `small` | `llama3.2:3b` | **de** | German meetings (legacy baseline) |
+| `german-realtime` | Realtime | Apple Speech + Cohere/turbo/Parakeet/medium ensemble | `granite4.2:3b` | **de** | German real-time ensemble (4.94% measured WER) |
 | `granite-german` | Realtime | `small` | `granite4.2:3b` | **de** | German-first Apache-2.0 office stack |
 | `parakeet` | Realtime | Parakeet TDT v3 | `llama3.2:3b` | Auto | Fast, accurate English on CPU |
 | `apple-speech` | Realtime | Apple Speech | `llama3.2:3b` | **en** | Fastest native English on macOS 27+ |
@@ -225,6 +226,7 @@ new sessions.
 | Scenario | Recommended profile |
 | --- | --- |
 | German team stand-up | `german-office` |
+| German accuracy-first / sub-5% realtime ensemble | `german-realtime` |
 | Multilingual stand-up on a Gemma stack | `gemma-local` |
 | Live note-taking on a laptop | `balanced` |
 | Demo on a machine without models | `offline-demo` |

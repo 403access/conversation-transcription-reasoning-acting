@@ -17,6 +17,7 @@ from ctra.profiles.digest import PROFILE as DIGEST
 from ctra.profiles.gemma_local import PROFILE as GEMMA_LOCAL
 from ctra.profiles.gemma_quality import PROFILE as GEMMA_QUALITY
 from ctra.profiles.german_office import PROFILE as GERMAN_OFFICE
+from ctra.profiles.german_realtime import PROFILE as GERMAN_REALTIME
 from ctra.profiles.granite_german import PROFILE as GRANITE_GERMAN
 from ctra.profiles.low_latency import PROFILE as LOW_LATENCY
 from ctra.profiles.offline_demo import PROFILE as OFFLINE_DEMO
@@ -44,6 +45,7 @@ PROFILES: tuple[Profile, ...] = (
     APPLE_SPEECH,
     LOW_LATENCY,
     GERMAN_OFFICE,
+    GERMAN_REALTIME,
     PARAKEET,
     GEMMA_LOCAL,
     QUALITY_REVIEW,

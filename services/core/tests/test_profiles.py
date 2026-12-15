@@ -64,6 +64,7 @@ def test_all_profiles_are_registered_and_localized() -> None:
         "apple-speech",
         "low-latency",
         "german-office",
+        "german-realtime",
         "parakeet",
         "gemma-local",
         "quality-review",
@@ -157,3 +158,16 @@ def test_digest_reasons_every_fourth_utterance() -> None:
     assert profile.pipeline == "digest"
     assert profile.auto_reason is True
     assert profile.reason_every == 4
+
+
+def test_german_realtime_profile_uses_apple_primary_ensemble() -> None:
+    profile = get_profile("german-realtime")
+    assert profile is not None
+    assert profile.asr_engine == "apple-speech"
+    assert profile.asr_language == "de"
+    assert profile.asr_ensemble == (
+        "cohere-transcribe-14-lang",
+        "large-v3-turbo",
+        "parakeet-tdt-0.6b-v3",
+        "medium",
+    )

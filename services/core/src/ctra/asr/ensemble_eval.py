@@ -11,7 +11,13 @@ from collections.abc import Iterable, Sequence
 from typing import Any
 
 from ctra.asr.catalog import COHERE_MODEL, VOSK_MODEL
-from ctra.asr.fusion import GERMAN_ENSEMBLE_POOL, FusionCandidate, fuse_candidates, model_weight
+from ctra.asr.fusion import (
+    GERMAN_ENSEMBLE_POOL,
+    GERMAN_REALTIME_ENSEMBLE_POOL,
+    FusionCandidate,
+    fuse_candidates,
+    model_weight,
+)
 from ctra.benchmark import word_error_rate, words
 
 ENSEMBLE_POOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -19,6 +25,7 @@ ENSEMBLE_POOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("balanced", ("medium", "parakeet-tdt-0.6b-v3", "apple-speech")),
     ("low-latency", ("small", "parakeet-tdt-0.6b-v3", "apple-speech")),
     ("english-vosk", ("large-v3", "parakeet-tdt-0.6b-v3", VOSK_MODEL)),
+    ("german-realtime", GERMAN_REALTIME_ENSEMBLE_POOL),
     ("german", GERMAN_ENSEMBLE_POOL),
     ("all", ()),
 )
@@ -28,6 +35,7 @@ DEFAULT_POOL_IDS = (
     "balanced",
     "low-latency",
     "english-vosk",
+    "german-realtime",
     "german",
 )
 
@@ -334,7 +342,7 @@ def ensemble_report(
         members = _pool_members(pool, available)
         if pool_id == "english-vosk" and VOSK_MODEL not in available:
             continue
-        if pool_id == "german" and COHERE_MODEL not in available:
+        if pool_id in {"german", "german-realtime"} and COHERE_MODEL not in available:
             continue
         if pool_id != "all" and len(members) < 2:
             continue

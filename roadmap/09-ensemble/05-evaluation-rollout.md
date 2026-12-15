@@ -59,10 +59,12 @@ Part of [T-09 · Ensemble ASR](./index.md). Detailed design:
 ### ENS-5.4 · Rollout and decision record — 🚧
 
 - [ ] Apply gates G0–G3 per candidate pool and write the decision record
-      (G0 documented: quality 9.21%, balanced 9.46%, low-latency 10.98% and
-      all-model 9.11% beat best single overall; the German pool reaches 4.77%
-      on 253 German fixtures with Cohere, meeting the ≤5% target; G2/G3 live
-      latency/memory measurements and a full non-German Cohere run pending).
+      (G0 documented: quality 9.21%, balanced 9.99%, low-latency 11.61% and
+      all-model 9.17% beat best single overall; the Apple-Speech-primary
+      `german-realtime` pool reaches 4.94% on 253 German fixtures with every
+      member RTF > 1 and ships as an opt-in profile, while accuracy-first
+      German reaches 4.82%; G2/G3 live latency/memory measurements and a full
+      non-German Cohere run remain pending).
 - [ ] Ship only passing profiles as opt-in defaults-off; document resource
       requirements and expected gains. Supported via session/profile `asr_ensemble`
       setting; no built-in ensemble profile has been added yet.

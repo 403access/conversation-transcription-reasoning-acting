@@ -249,8 +249,9 @@ async def test_disabling_ensemble_releases_extra_lease(tmp_path: Path) -> None:
 
 
 def test_german_language_weights_and_punctuation_tokenisation() -> None:
-    assert model_weight("apple-speech", "de") == 1.4
-    assert model_weight("apple-speech", "de-DE") == 1.4
+    assert model_weight("apple-speech", "de") == 0.85
+    assert model_weight("apple-speech", "de-DE") == 0.85
+    assert model_weight("cohere-transcribe-14-lang", "de") == 1.45
     assert model_weight("apple-speech", "en") == 0.60
     result = fuse_candidates(
         [

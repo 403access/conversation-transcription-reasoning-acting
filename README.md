@@ -123,6 +123,7 @@ session's Settings panel to use the optional CPU-only Parakeet model, or
 | `qwen-local` | Realtime | base + qwen3.5:4b | Modern Apache-2.0 multilingual live loop |
 | `low-latency` | Realtime | tiny + qwen3.5:2b | Fast demos, slow CPUs |
 | `german-office` | Realtime | small, German + llama3.2:3b | German meetings (legacy baseline) |
+| `german-realtime` | Realtime | Apple Speech primary + Cohere/turbo/Parakeet/medium ensemble, German + granite4.2:3b | German sub-5% realtime ensemble (4.94% measured WER) |
 | `granite-german` | Realtime | small, German + granite4.2:3b | German-first Apache-2.0 office stack |
 | `parakeet` | Realtime | Parakeet TDT v3 + llama3.2:3b | Fast, accurate English on CPU |
 | `apple-speech` | Realtime | Apple Speech + llama3.2:3b | Fastest native English on macOS 27+ |

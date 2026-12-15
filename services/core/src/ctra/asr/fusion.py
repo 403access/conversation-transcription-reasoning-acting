@@ -28,12 +28,25 @@ DEFAULT_MODEL_WEIGHTS: dict[str, float] = {
 # languages fall back to the global weights above.
 LANGUAGE_MODEL_WEIGHTS: dict[str, dict[str, float]] = {
     "de": {
-        "apple-speech": 1.4,
-        "cohere-transcribe-14-lang": 0.65,
+        "apple-speech": 0.85,
+        "cohere-transcribe-14-lang": 1.45,
+        "large-v3-turbo": 0.68,
+        "parakeet-tdt-0.6b-v3": 1.0,
+        "medium": 0.85,
     },
 }
 
-# Preferred German pool: measured 4.77% WER on the 253-clip German slice.
+# Apple Speech primary fast pool: measured 4.94% WER on the 253-clip German
+# slice; every member has an RTF > 1 on the stored benchmark.
+GERMAN_REALTIME_ENSEMBLE_POOL: tuple[str, ...] = (
+    "apple-speech",
+    "cohere-transcribe-14-lang",
+    "large-v3-turbo",
+    "parakeet-tdt-0.6b-v3",
+    "medium",
+)
+
+# Accuracy-first German pool: measured 4.82% WER on the same slice.
 GERMAN_ENSEMBLE_POOL: tuple[str, ...] = (
     "large-v3",
     "large-v3-turbo",

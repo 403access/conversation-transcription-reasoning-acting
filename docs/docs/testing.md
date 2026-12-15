@@ -151,10 +151,11 @@ real 500-clip Vosk benchmark (`vosk-results.json`; Vosk small English measured
 German Cohere benchmark (`cohere-german-results.json`, 7.71% German WER
 standalone) and fusion regression tests for insertion pruning, deletion voting
 and word-token/punctuation handling. The improved fusion reports 9.21% quality,
-9.46% balanced, 10.98% low-latency and 9.11% all-model ROVER WER (500 clips)
-versus 9.79%, 11.55%, 14.77% and 9.79% best single; the German pool
-(`large-v3` + turbo + Apple + Cohere) reaches **4.77% German WER** on 253
-German fixtures, meeting the ≤5% target. Reproduce the German Cohere run with
+9.99% balanced, 11.61% low-latency and 9.17% all-model ROVER WER (500 clips);
+the Apple Speech-primary `german-realtime` pool reaches **4.94% German WER**
+on 253 German fixtures (best single 7.00%), meeting the ≤5% target while all
+members have RTF > 1. The accuracy-first German pool reaches 4.82%. Reproduce
+the German Cohere run with
 `eval_asr.py --models cohere-transcribe-14-lang --language de --no-save`.
 
 The original 57 fixtures are committed as 16 kHz mono WAVs and `.txt`

@@ -36,11 +36,11 @@
         "apple-speech"
       ],
       "primary": "medium",
-      "wer": 0.0946,
+      "wer": 0.0999,
       "best_single": 0.1155,
       "best_single_model": "medium",
       "oracle": 0.085,
-      "gain": 0.0209,
+      "gain": 0.0156,
       "clips": 500
     },
     "low-latency": {
@@ -50,11 +50,11 @@
         "apple-speech"
       ],
       "primary": "small",
-      "wer": 0.1098,
+      "wer": 0.1161,
       "best_single": 0.1477,
       "best_single_model": "small",
       "oracle": 0.0906,
-      "gain": 0.0379,
+      "gain": 0.0316,
       "clips": 500
     },
     "english-vosk": {
@@ -64,12 +64,28 @@
         "vosk-model-small-en-us-0.15"
       ],
       "primary": "large-v3",
-      "wer": 0.0979,
+      "wer": 0.0986,
       "best_single": 0.0979,
       "best_single_model": "large-v3",
       "oracle": 0.0868,
-      "gain": 0.0,
+      "gain": -0.0007,
       "clips": 500
+    },
+    "german-realtime": {
+      "models": [
+        "apple-speech",
+        "cohere-transcribe-14-lang",
+        "large-v3-turbo",
+        "parakeet-tdt-0.6b-v3",
+        "medium"
+      ],
+      "primary": "apple-speech",
+      "wer": 0.0494,
+      "best_single": 0.07,
+      "best_single_model": "large-v3-turbo",
+      "oracle": 0.038,
+      "gain": 0.0206,
+      "clips": 253
     },
     "german": {
       "models": [
@@ -79,11 +95,11 @@
         "cohere-transcribe-14-lang"
       ],
       "primary": "large-v3",
-      "wer": 0.0477,
+      "wer": 0.0482,
       "best_single": 0.0688,
       "best_single_model": "large-v3",
       "oracle": 0.0363,
-      "gain": 0.0211,
+      "gain": 0.0206,
       "clips": 253
     },
     "all": {
@@ -101,11 +117,11 @@
         "vosk-model-small-en-us-0.15"
       ],
       "primary": "tiny",
-      "wer": 0.0911,
+      "wer": 0.0917,
       "best_single": 0.0979,
       "best_single_model": "large-v3",
       "oracle": 0.0727,
-      "gain": 0.0068,
+      "gain": 0.0062,
       "clips": 500
     }
   },

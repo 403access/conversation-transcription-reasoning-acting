@@ -24,8 +24,8 @@ memory and accuracy trade-off is good enough**?
 Short answer: technically yes. With word-token alignment, weighted deletion
 votes, insertion-confidence pruning and language-calibrated weights, the
 quality, balanced and low-latency pools beat their best single models on the
-tracked 500-clip catalog, and the opt-in **German pool reaches 4.77% WER** on
-the 253 German fixtures (target ≤5%). Vosk adds no gain and some small language
+tracked 500-clip catalog, and the opt-in **Apple-Speech-primary German realtime
+pool reaches 4.94% WER** on the 253 German fixtures (target ≤5%). Vosk adds no gain and some small language
 slices still regress, so the feature stays opt-in and evidence-gated rather
 than a default.
 
@@ -44,7 +44,9 @@ than a default.
   candidates contribute no vote and are reported with an error.
 - `fuse_candidates` (`ctra/asr/fusion.py`) is a deterministic pure weighted
   ROVER implementation: word-token alignment (with punctuation kept for
-  display), inverse-WER model weights with German-calibrated overrides,
+  display), inverse-WER model weights with German-calibrated overrides
+  (`apple-speech=0.85`, `cohere-transcribe-14-lang=1.45`,
+  `large-v3-turbo=0.68`, `parakeet-tdt-0.6b-v3=1.0`, `medium=0.85`),
   weighted deletion votes, insertion-confidence pruning at 50% support,
   primary-first tie-breaking, and a fallback to a successful candidate when the
   primary is empty or failed. If every candidate fails, the utterance error
@@ -69,17 +71,25 @@ export CTRA_ASR_ENSEMBLE=parakeet-tdt-0.6b-v3,apple-speech
 export CTRA_ASR_ENSEMBLE_TIMEOUT_S=30
 ```
 
-German target pool (requires the optional Cohere model via `make models-cohere`):
+German realtime pool (Apple Speech primary; requires `make native-build`,
+`sherpa-onnx`, and `make models-cohere`):
 
 ```bash
-export CTRA_ASR_MODEL=large-v3
+export CTRA_ASR_ENGINE=apple-speech
+export CTRA_ASR_MODEL=apple-speech
 export CTRA_ASR_LANGUAGE=de
-export CTRA_ASR_ENSEMBLE=large-v3-turbo,apple-speech,cohere-transcribe-14-lang
+export CTRA_ASR_ENSEMBLE=cohere-transcribe-14-lang,large-v3-turbo,parakeet-tdt-0.6b-v3,medium
 ```
 
-When the session/utterance language is German (`de`), fusion applies calibrated
-overrides (`apple-speech=1.4`, `cohere-transcribe-14-lang=0.65`); other
-languages use the global inverse-WER weights.
+This is also shipped as the opt-in **`german-realtime`** profile. All members
+have RTF > 1 on the stored benchmark (Apple 40.9×, Cohere 4.8×, Parakeet
+21.3×, turbo 1.4×, medium 1.7×), though parallel wall-clock is bounded by
+turbo/medium p95 (~4 s per utterance) and live parallel memory/latency still
+need measurement. The accuracy-first German pool
+(`large-v3` + turbo + Apple + Cohere) measures 4.82% but is not real time.
+
+When the session/utterance language is German (`de`), fusion applies the
+calibrated overrides above; other languages use global inverse-WER weights.
 
 The primary model is always `asr_model` (or the `asr_engine` model); it stays
 first for tie-breaking. Unknown/unavailable candidates are skipped with a
@@ -156,21 +166,22 @@ rows (Cohere was evaluated on the German slice); full-coverage pools cover 500.
 | Pool | Best single | ROVER | Oracle | Gain | Clips | Overall G0 (≥0.5 pt gain) |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | quality: `large-v3` + turbo + Parakeet | 9.79% | **9.21%** | 8.00% | +0.58 pt | 500 | ✅ passes overall |
-| balanced: `medium` + Parakeet + Apple | 11.55% | **9.46%** | 8.50% | +2.09 pt | 500 | ✅ passes overall |
-| low-latency: `small` + Parakeet + Apple | 14.77% | **10.98%** | 9.06% | +3.79 pt | 500 | ✅ passes overall |
-| **german:** `large-v3` + turbo + Apple + Cohere | 6.88% | **4.77%** | 3.63% | **+2.11 pt** | 253 | ✅ German target ≤5% |
-| `large-v3` + Parakeet + Vosk | 9.79% | 9.79% | 8.68% | 0.00 pt | 500 | ❌ no gain (Vosk ignored) |
-| all models (full-coverage) | 9.79% | 9.11% | 7.27% | +0.68 pt | 500 | ✅ passes overall |
+| balanced: `medium` + Parakeet + Apple | 11.55% | **9.99%** | 8.50% | +1.56 pt | 500 | ✅ passes overall |
+| low-latency: `small` + Parakeet + Apple | 14.77% | **11.61%** | 9.06% | +3.16 pt | 500 | ✅ passes overall |
+| **german-realtime:** Apple + Cohere + turbo + Parakeet + medium | 7.00% | **4.94%** | 3.80% | **+2.06 pt** | 253 | ✅ German target ≤5% |
+| german: `large-v3` + turbo + Apple + Cohere | 6.88% | **4.82%** | 3.63% | +2.06 pt | 253 | ✅ accuracy-first ≤5% |
+| `large-v3` + Parakeet + Vosk | 9.79% | 9.86% | 8.68% | −0.07 pt | 500 | ❌ fails (Vosk neutral/regresses) |
+| all models (full-coverage) | 9.79% | 9.17% | 7.27% | +0.62 pt | 500 | ✅ passes overall |
 
 Conclusion: the improved fusion turns the earlier regressions into gains for
-all full-coverage pools and the German pool meets the **≤5% German WER target
-at 4.77%** (vs 6.88% best single). Low-latency gains +3.79 pt vs `small` and
-balanced reaches 9.46%. Vosk no longer hurts because low-support insertions are
-pruned, but it adds no gain so gate G1 still fails for that model pack. Slice
-caveats remain: a few small language slices (for example Japanese, Chinese,
-Dutch, Polish) still regress versus the best single model in their slice; do
-not treat overall WER as a guarantee for every language. The raw results are in
-`ensemble-simulation.json`.
+the full-coverage pools and the **Apple-Speech-primary `german-realtime` pool
+meets the ≤5% German WER target at 4.94%** (vs 7.00% best single `turbo`,
+oracle 3.80%); the accuracy-first German pool reaches 4.82% but is slower.
+Vosk no longer pollutes but adds no gain so gate G1 still fails for that model
+pack. Slice caveats remain: a few small language slices (for example Japanese,
+Chinese, Dutch, Polish) still regress versus the best single model in their
+slice; do not treat overall WER as a guarantee for every language. The raw
+results are in `ensemble-simulation.json`.
 
 The same comparison is available interactively on the Accuracy page's
 **Ensemble** tab: choose preset pools or a custom candidate list/primary,
@@ -233,11 +244,13 @@ language (`de` for German) and never auto-downloads.
 On the 253-clip German slice it measured **7.71% WER** standalone (p95 2.77 s,
 RTF 4.8×, 0 failures), archived in
 [`reports/asr-accuracy/2026-12-15/cohere-german-results.json`](https://github.com/403access/conversation-transcription-reasoning-acting/blob/main/reports/asr-accuracy/2026-12-15/cohere-german-results.json).
-It was not evaluated on the non-German 247 clips. Fusing it with
-`large-v3` + `large-v3-turbo` + Apple Speech and German-calibrated weights gives
-**4.77% German WER** — the opt-in target ≤5% result. It is available as an
-ensemble candidate in `/api/models` and the Accuracy Ensemble tab (`german`
-preset); when absent the runtime skips it with a note.
+It was not evaluated on the non-German 247 clips. Fusing it with the Apple
+Speech-primary fast pool (`apple-speech` + Cohere + `large-v3-turbo` +
+`parakeet-tdt-0.6b-v3` + `medium`) and German-calibrated weights gives
+**4.94% German WER** — the opt-in Apple realtime target ≤5% result. It is
+available as an ensemble candidate in `/api/models`, the `german-realtime`
+profile, and the Accuracy Ensemble tab (`german-realtime` and `german` presets);
+when absent the runtime skips it with a note.
 
 ## Implemented architecture
 
