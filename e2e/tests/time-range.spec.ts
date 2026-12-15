@@ -621,6 +621,9 @@ test("processing log items open their details sidebar", async ({
   await expect(reasoningSidebar).toBeVisible();
   await expect(reasoningSidebar).toContainText("Reasoning details");
   await expect(reasoningSidebar).toContainText("Reasoning result");
+  await expect(reasoningSidebar).toContainText("System prompt");
+  await expect(reasoningSidebar).toContainText("Model input");
+  await expect(reasoningSidebar).toContainText("Live transcript");
   await expect(reasoningSidebar).toContainText("Engine");
   await expect(reasoningSidebar).toContainText("Model");
   await expect(

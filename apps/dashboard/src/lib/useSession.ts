@@ -20,6 +20,9 @@ export type ReasoningEntry = {
   model: string;
   trigger: string | null;
   prompt: string | null;
+  systemPrompt: string | null;
+  input: string | null;
+  createdAt: string | null;
   latency_ms: number | null;
   promptTokens: number | null;
   completionTokens: number | null;
@@ -152,6 +155,9 @@ function toEntry(record: ReasoningRecord): ReasoningEntry {
     model: record.model,
     trigger: record.trigger,
     prompt: record.prompt,
+    systemPrompt: record.system_prompt ?? null,
+    input: record.input ?? null,
+    createdAt: record.created_at ?? null,
     latency_ms: record.latency_ms,
     promptTokens: record.prompt_tokens ?? null,
     completionTokens: record.completion_tokens ?? null,
@@ -329,6 +335,9 @@ function reducer(state: SessionState, action: Action): SessionState {
             model: event.model,
             trigger: event.trigger,
             prompt: null,
+            systemPrompt: event.system_prompt ?? null,
+            input: event.input ?? null,
+            createdAt: null,
             latency_ms: null,
             promptTokens: null,
             completionTokens: null,
@@ -366,6 +375,9 @@ function reducer(state: SessionState, action: Action): SessionState {
                 status: "done",
                 trigger: event.reasoning.trigger,
                 prompt: event.reasoning.prompt,
+                systemPrompt: event.reasoning.system_prompt ?? null,
+                input: event.reasoning.input ?? null,
+                createdAt: event.reasoning.created_at ?? null,
                 latency_ms: event.reasoning.latency_ms,
                 promptTokens: event.reasoning.prompt_tokens ?? null,
                 completionTokens: event.reasoning.completion_tokens ?? null,

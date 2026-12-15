@@ -47,6 +47,8 @@ CREATE TABLE IF NOT EXISTS reasoning (
   prompt_tokens INTEGER,
   completion_tokens INTEGER,
   total_tokens INTEGER,
+  system_prompt TEXT,
+  input TEXT,
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_reasoning_session ON reasoning(session_id, created_at);
@@ -144,6 +146,9 @@ class Store:
         for column in ("prompt_tokens", "completion_tokens", "total_tokens"):
             if column not in reasoning_columns:
                 self._conn.execute(f"ALTER TABLE reasoning ADD COLUMN {column} INTEGER")
+        for column in ("system_prompt", "input"):
+            if column not in reasoning_columns:
+                self._conn.execute(f"ALTER TABLE reasoning ADD COLUMN {column} TEXT")
 
         action_columns = {
             row["name"] for row in self._conn.execute("PRAGMA table_info(actions)").fetchall()
@@ -303,6 +308,8 @@ class Store:
         prompt_tokens: int | None = None,
         completion_tokens: int | None = None,
         total_tokens: int | None = None,
+        system_prompt: str | None = None,
+        input: str | None = None,
     ) -> dict[str, Any]:
         row = {
             "id": reasoning_id or new_id("r_"),
@@ -316,13 +323,16 @@ class Store:
             "prompt_tokens": prompt_tokens,
             "completion_tokens": completion_tokens,
             "total_tokens": total_tokens,
+            "system_prompt": system_prompt,
+            "input": input,
             "created_at": utc_now(),
         }
         with self._lock:
             self._conn.execute(
                 "INSERT INTO reasoning (id, session_id, trigger, prompt, text, engine, model, "
-                "latency_ms, prompt_tokens, completion_tokens, total_tokens, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "latency_ms, prompt_tokens, completion_tokens, total_tokens, system_prompt, "
+                "input, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     row["id"],
                     session_id,
@@ -335,6 +345,8 @@ class Store:
                     prompt_tokens,
                     completion_tokens,
                     total_tokens,
+                    system_prompt,
+                    input,
                     row["created_at"],
                 ),
             )

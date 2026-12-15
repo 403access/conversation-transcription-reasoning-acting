@@ -331,6 +331,8 @@ export type ReasoningRecord = {
   prompt_tokens?: number | null;
   completion_tokens?: number | null;
   total_tokens?: number | null;
+  system_prompt?: string | null;
+  input?: string | null;
   created_at: string;
 };
 
@@ -671,7 +673,15 @@ export type ServerEvent =
       start_ms: number;
       end_ms: number;
     }
-  | { type: "reasoning.start"; id: string; trigger: string | null; engine: string; model: string }
+  | {
+      type: "reasoning.start";
+      id: string;
+      trigger: string | null;
+      engine: string;
+      model: string;
+      system_prompt?: string | null;
+      input?: string | null;
+    }
   | { type: "reasoning.delta"; id: string; text: string }
   | {
       type: "reasoning.final";

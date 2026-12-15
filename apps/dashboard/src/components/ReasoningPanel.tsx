@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from "react";
+import { formatDateTime } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import type { ActionRecord } from "../lib/protocol";
 import type { ReasoningEntry, SpeechView } from "../lib/useSession";
@@ -27,7 +28,7 @@ function ReasoningPanelBase({
   onStop: () => void;
   actions?: ActionRecord[];
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const endRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -285,6 +286,22 @@ function ReasoningPanelBase({
                   )}
                 </div>
               </section>
+              {selected.systemPrompt ? (
+                <section className="processing-detail-section">
+                  <span className="eyebrow">
+                    {t("reasoning.details.systemPrompt")}
+                  </span>
+                  <div className="processing-detail-text">
+                    {selected.systemPrompt}
+                  </div>
+                </section>
+              ) : null}
+              {selected.input ? (
+                <section className="processing-detail-section">
+                  <span className="eyebrow">{t("reasoning.details.input")}</span>
+                  <div className="processing-detail-text">{selected.input}</div>
+                </section>
+              ) : null}
               {selected.prompt ? (
                 <section className="processing-detail-section">
                   <span className="eyebrow">{t("reasoning.details.prompt")}</span>
@@ -333,6 +350,12 @@ function ReasoningPanelBase({
                     <th scope="row">{t("reasoning.details.model")}</th>
                     <td>{selected.model}</td>
                   </tr>
+                  {selected.createdAt ? (
+                    <tr>
+                      <th scope="row">{t("reasoning.details.created")}</th>
+                      <td>{formatDateTime(selected.createdAt, lang)}</td>
+                    </tr>
+                  ) : null}
                   {selected.trigger ? (
                     <tr>
                       <th scope="row">{t("reasoning.details.trigger")}</th>

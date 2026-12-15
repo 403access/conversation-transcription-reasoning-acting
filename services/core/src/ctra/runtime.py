@@ -1351,15 +1351,6 @@ class SessionRuntime:
 
             reasoning_id = new_id("r_")
             started = time.perf_counter()
-            await self.broadcast(
-                {
-                    "type": "reasoning.start",
-                    "id": reasoning_id,
-                    "trigger": trigger,
-                    "engine": self.reasoner.engine,
-                    "model": self.reasoner.model,
-                }
-            )
 
             transcript = "\n".join(
                 f"[{utterance['start_ms'] / 1000:.1f}s] {utterance['text']}"
@@ -1373,10 +1364,22 @@ class SessionRuntime:
             if prompt:
                 user_content += f"Operator question: {prompt}\n\n"
             user_content += "What matters now, and what should happen next?"
+            system_prompt = self.settings.system_prompt
             messages = [
-                {"role": "system", "content": self.settings.system_prompt},
+                {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_content},
             ]
+            await self.broadcast(
+                {
+                    "type": "reasoning.start",
+                    "id": reasoning_id,
+                    "trigger": trigger,
+                    "engine": self.reasoner.engine,
+                    "model": self.reasoner.model,
+                    "system_prompt": system_prompt,
+                    "input": user_content,
+                }
+            )
 
             chunks: list[str] = []
             speech_stream: _SpeechStream | None = None
@@ -1458,6 +1461,8 @@ class SessionRuntime:
                     prompt_tokens=prompt_tokens,
                     completion_tokens=completion_tokens,
                     total_tokens=total_tokens,
+                    system_prompt=system_prompt,
+                    input=user_content,
                 )
             except sqlite3.IntegrityError:
                 if speech_stream is not None:

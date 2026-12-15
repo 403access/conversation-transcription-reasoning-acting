@@ -281,6 +281,9 @@ const en = {
   "reasoning.details.totalTokens": "Total tokens",
   "reasoning.details.id": "Reasoning ID",
   "reasoning.details.noResult": "No reasoning text yet.",
+  "reasoning.details.systemPrompt": "System prompt",
+  "reasoning.details.input": "Model input",
+  "reasoning.details.created": "Created",
 
   "actions.title": "Actions & artifacts",
   "actions.subtitle": "Executed locally in the session store",
@@ -1333,6 +1336,9 @@ const de: Record<TranslationKey, string> = {
   "reasoning.details.totalTokens": "Gesamt-Token",
   "reasoning.details.id": "Analyse-ID",
   "reasoning.details.noResult": "Noch kein Analyse-Text vorhanden.",
+  "reasoning.details.systemPrompt": "System-Prompt",
+  "reasoning.details.input": "Modell-Eingabe",
+  "reasoning.details.created": "Erstellt",
 
   "actions.title": "Aktionen & Artefakte",
   "actions.subtitle": "Lokal im Sitzungsspeicher ausgeführt",
