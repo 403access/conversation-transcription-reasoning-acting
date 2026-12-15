@@ -1,0 +1,340 @@
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
+import { createPortal } from "react-dom";
+import type { LayoutProfile } from "../lib/preferences";
+import { useI18n } from "../lib/i18n";
+import { Icon } from "./Icon";
+
+type MenuPosition = { left: number; top: number; width: number };
+const MENU_GAP = 8;
+const VIEWPORT_PADDING = 10;
+const MENU_WIDTH = 280;
+
+export function LayoutProfilesControl({
+  profiles,
+  activeProfileId,
+  onSelect,
+  onCreate,
+}: {
+  profiles: LayoutProfile[];
+  activeProfileId: string | null;
+  onSelect: (id: string) => void;
+  onCreate: (name: string) => void;
+}) {
+  const { t } = useI18n();
+  const menuId = useId();
+  const titleId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<MenuPosition | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [profileName, setProfileName] = useState("");
+  const hasProfiles = profiles.length > 0;
+  const activeProfile =
+    profiles.find((profile) => profile.id === activeProfileId) ?? null;
+
+  const closeMenu = useCallback((restoreFocus = false) => {
+    setOpen(false);
+    setPosition(null);
+    if (restoreFocus) triggerRef.current?.focus();
+  }, []);
+
+  const positionMenu = useCallback(() => {
+    const trigger = triggerRef.current;
+    const menu = menuRef.current;
+    if (!trigger || !menu) return;
+    const rect = trigger.getBoundingClientRect();
+    const width = Math.min(
+      Math.max(rect.width, MENU_WIDTH),
+      window.innerWidth - VIEWPORT_PADDING * 2,
+    );
+    const menuRect = menu.getBoundingClientRect();
+    const spaceBelow =
+      window.innerHeight - rect.bottom - MENU_GAP - VIEWPORT_PADDING;
+    const spaceAbove = rect.top - MENU_GAP - VIEWPORT_PADDING;
+    const opensUp = menuRect.height > spaceBelow && spaceAbove > spaceBelow;
+    const preferredTop = opensUp
+      ? rect.top - MENU_GAP - menuRect.height
+      : rect.bottom + MENU_GAP;
+    const maxTop = Math.max(
+      VIEWPORT_PADDING,
+      window.innerHeight - VIEWPORT_PADDING - menuRect.height,
+    );
+    const top = Math.min(Math.max(VIEWPORT_PADDING, preferredTop), maxTop);
+    const preferredLeft = rect.right - width;
+    setPosition({
+      left: Math.min(
+        Math.max(VIEWPORT_PADDING, preferredLeft),
+        window.innerWidth - width - VIEWPORT_PADDING,
+      ),
+      top,
+      width,
+    });
+  }, []);
+
+  const openMenu = () => {
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (rect) {
+      const width = Math.min(
+        Math.max(rect.width, MENU_WIDTH),
+        window.innerWidth - VIEWPORT_PADDING * 2,
+      );
+      setPosition({
+        left: Math.min(
+          Math.max(VIEWPORT_PADDING, rect.right - width),
+          window.innerWidth - width - VIEWPORT_PADDING,
+        ),
+        top: rect.bottom + MENU_GAP,
+        width,
+      });
+    }
+    setOpen(true);
+  };
+
+  const openModal = () => {
+    closeMenu();
+    setProfileName("");
+    setModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setModalOpen(false);
+    setProfileName("");
+  };
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    positionMenu();
+  }, [open, positionMenu, profiles.length]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (
+        triggerRef.current?.contains(target) ||
+        menuRef.current?.contains(target)
+      ) {
+        return;
+      }
+      closeMenu();
+    };
+    const onViewportChange = () => positionMenu();
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("resize", onViewportChange);
+    window.addEventListener("scroll", onViewportChange, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("resize", onViewportChange);
+      window.removeEventListener("scroll", onViewportChange, true);
+    };
+  }, [closeMenu, open, positionMenu]);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    inputRef.current?.focus();
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") closeModal();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [modalOpen]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const trimmed = profileName.trim();
+    if (!trimmed) return;
+    onCreate(trimmed);
+    closeModal();
+  };
+
+  const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (!hasProfiles) return;
+    if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      if (open) closeMenu();
+      else openMenu();
+    } else if (event.key === "Escape" && open) {
+      event.preventDefault();
+      closeMenu();
+    }
+  };
+
+  const modal = modalOpen
+    ? createPortal(
+        <>
+          <button
+            type="button"
+            className="session-details-backdrop"
+            aria-hidden="true"
+            tabIndex={-1}
+            onClick={closeModal}
+          />
+          <div
+            className="layout-profile-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            data-testid="layout-profile-modal"
+          >
+            <span className="eyebrow">{t("layoutProfiles.eyebrow")}</span>
+            <h2 id={titleId}>{t("layoutProfiles.saveTitle")}</h2>
+            <p>{t("layoutProfiles.saveHint")}</p>
+            <form onSubmit={submit}>
+              <label className="layout-profile-field">
+                <span>{t("layoutProfiles.name")}</span>
+                <input
+                  ref={inputRef}
+                  value={profileName}
+                  onChange={(event) => setProfileName(event.target.value)}
+                  placeholder={t("layoutProfiles.namePlaceholder")}
+                  maxLength={60}
+                  spellCheck={false}
+                  data-testid="layout-profile-name"
+                />
+              </label>
+              <div className="layout-profile-modal-actions">
+                <button
+                  type="button"
+                  className="button ghost tiny"
+                  onClick={closeModal}
+                >
+                  {t("layoutProfiles.cancel")}
+                </button>
+                <button
+                  type="submit"
+                  className="button primary tiny"
+                  disabled={!profileName.trim()}
+                  data-testid="layout-profile-submit"
+                >
+                  {t("layoutProfiles.saveConfirm")}
+                </button>
+              </div>
+            </form>
+          </div>
+        </>,
+        document.body,
+      )
+    : null;
+
+  if (!hasProfiles) {
+    return (
+      <>
+        <button
+          type="button"
+          className="button ghost layout-profile-trigger"
+          onClick={openModal}
+          data-testid="layout-profile-trigger"
+        >
+          <Icon name="plus" size={14} />
+          {t("layoutProfiles.save")}
+        </button>
+        {modal}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={`dropdown-trigger layout-profile-trigger${open ? " is-open" : ""}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        aria-label={t("layoutProfiles.triggerLabel")}
+        onClick={() => (open ? closeMenu() : openMenu())}
+        onKeyDown={handleTriggerKeyDown}
+        data-testid="layout-profile-trigger"
+      >
+        <Icon name="layers" size={13} className="dropdown-trigger-icon" />
+        <span className="dropdown-value">
+          {activeProfile?.name ?? t("layoutProfiles.trigger")}
+        </span>
+        <Icon name="chevron" size={14} className="dropdown-chevron" />
+      </button>
+      {open
+        ? createPortal(
+            <div
+              ref={menuRef}
+              id={menuId}
+              className="dropdown-menu layout-profile-menu"
+              style={{
+                left: position?.left ?? 0,
+                top: position?.top ?? 0,
+                width: position?.width ?? MENU_WIDTH,
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  closeMenu(true);
+                }
+              }}
+            >
+              <span className="dropdown-menu-title">
+                {t("layoutProfiles.menuTitle")}
+              </span>
+              <div
+                className="dropdown-options"
+                role="listbox"
+                aria-label={t("layoutProfiles.triggerLabel")}
+                style={{ gridTemplateColumns: "minmax(0, 1fr)" }}
+              >
+                {profiles.map((profile) => {
+                  const selected = profile.id === activeProfileId;
+                  return (
+                    <button
+                      key={profile.id}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      className={`dropdown-option${selected ? " is-selected" : ""}`}
+                      onClick={() => {
+                        onSelect(profile.id);
+                        closeMenu(true);
+                      }}
+                    >
+                      <span className="dropdown-option-icon">
+                        <Icon name="layers" size={14} />
+                      </span>
+                      <span className="dropdown-option-body">
+                        <span className="dropdown-option-label">
+                          {profile.name}
+                        </span>
+                      </span>
+                      <span className="dropdown-option-check">
+                        {selected ? <Icon name="check" size={14} /> : null}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="dropdown-footer">
+                <button
+                  type="button"
+                  className="dropdown-reset"
+                  onClick={openModal}
+                  data-testid="layout-profile-save-new"
+                >
+                  {t("layoutProfiles.saveNew")}
+                </button>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
+      {modal}
+    </>
+  );
+}

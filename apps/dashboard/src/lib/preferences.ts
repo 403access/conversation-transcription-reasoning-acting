@@ -1,9 +1,7 @@
 const EXPECTED_LANGUAGE_KEY = "ctra.expectedLanguage";
 const SIDEBAR_COLLAPSED_KEY = "ctra.sidebarCollapsed";
-const LIVE_LAYOUT_KEY = "ctra.liveLayout";
-const LIVE_AREAS_KEY = "ctra.liveAreas";
-const LIVE_STYLE_KEY = "ctra.liveStyle";
-const LIVE_MERGED_KEY = "ctra.liveMerged";
+const LAYOUT_PROFILES_KEY = "ctra.layoutProfiles";
+const ACTIVE_LAYOUT_PROFILE_KEY = "ctra.activeLayoutProfile";
 
 export type LiveLayout = "default" | "stacked";
 export type LiveStyle = "default" | "flat";
@@ -19,6 +17,19 @@ export const LIVE_AREA_IDS = [
 ] as const;
 
 export type LiveArea = (typeof LIVE_AREA_IDS)[number];
+
+export type PaneSizesByGroup = Record<string, Record<string, number>>;
+
+export type LayoutProfile = {
+  id: string;
+  name: string;
+  createdAt: string;
+  layout: LiveLayout;
+  style: LiveStyle;
+  merged: boolean;
+  areas: LiveArea[];
+  paneSizes: PaneSizesByGroup;
+};
 
 /**
  * The language the pipeline should expect when transcribing. A stored value of
@@ -62,79 +73,93 @@ export function storeSidebarCollapsed(collapsed: boolean): void {
   }
 }
 
-/** Layout of the Live tab content: default panels or one horizontal row. */
-export function getLiveLayout(): LiveLayout {
-  try {
-    return window.localStorage.getItem(LIVE_LAYOUT_KEY) === "stacked"
-      ? "stacked"
-      : "default";
-  } catch {
-    return "default";
+function normalizePaneSizes(value: unknown): PaneSizesByGroup {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const result: PaneSizesByGroup = {};
+  for (const [group, sizes] of Object.entries(value)) {
+    if (!sizes || typeof sizes !== "object" || Array.isArray(sizes)) continue;
+    const clean: Record<string, number> = {};
+    for (const [paneId, size] of Object.entries(sizes)) {
+      if (
+        typeof size === "number" &&
+        Number.isFinite(size) &&
+        size > 0
+      ) {
+        clean[paneId] = size;
+      }
+    }
+    if (Object.keys(clean).length) result[group] = clean;
   }
+  return result;
 }
 
-export function storeLiveLayout(layout: LiveLayout): void {
-  try {
-    window.localStorage.setItem(LIVE_LAYOUT_KEY, layout);
-  } catch {
-    // Preference persistence is best-effort; the layout still switches for this visit.
+function normalizeProfile(value: unknown): LayoutProfile | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.id !== "string" || typeof record.name !== "string") {
+    return null;
   }
+  const layout: LiveLayout =
+    record.layout === "stacked" ? "stacked" : "default";
+  const style: LiveStyle = record.style === "flat" ? "flat" : "default";
+  const rawAreas = record.areas;
+  const areas = Array.isArray(rawAreas)
+    ? LIVE_AREA_IDS.filter((id) => rawAreas.includes(id))
+    : [...LIVE_AREA_IDS];
+  return {
+    id: record.id,
+    name: record.name,
+    createdAt:
+      typeof record.createdAt === "string"
+        ? record.createdAt
+        : new Date().toISOString(),
+    layout,
+    style,
+    merged: record.merged === true,
+    areas: areas.length ? areas : [...LIVE_AREA_IDS],
+    paneSizes: normalizePaneSizes(record.paneSizes),
+  };
 }
 
-/** Areas shown in the Live tab. Unknown or missing ids fall back to all areas. */
-export function getLiveAreas(): LiveArea[] {
+/** User-saved Live layout profiles. Nothing is auto-persisted without saving one. */
+export function getLayoutProfiles(): LayoutProfile[] {
   try {
-    const raw = window.localStorage.getItem(LIVE_AREAS_KEY);
-    if (!raw) return [...LIVE_AREA_IDS];
+    const raw = window.localStorage.getItem(LAYOUT_PROFILES_KEY);
+    if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [...LIVE_AREA_IDS];
-    const valid = LIVE_AREA_IDS.filter((id) => parsed.includes(id));
-    return valid.length ? valid : [...LIVE_AREA_IDS];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map(normalizeProfile)
+      .filter((profile): profile is LayoutProfile => profile !== null);
   } catch {
-    return [...LIVE_AREA_IDS];
+    return [];
   }
 }
 
-export function storeLiveAreas(areas: LiveArea[]): void {
+export function storeLayoutProfiles(profiles: LayoutProfile[]): void {
   try {
-    window.localStorage.setItem(LIVE_AREAS_KEY, JSON.stringify(areas));
+    window.localStorage.setItem(LAYOUT_PROFILES_KEY, JSON.stringify(profiles));
   } catch {
-    // Preference persistence is best-effort; the selection still works for this visit.
+    // Profile persistence is best-effort; profiles still work for this visit.
   }
 }
 
-/** Visual style of the Live tab areas: rounded cards or joined rectangles. */
-export function getLiveStyle(): LiveStyle {
+export function getActiveLayoutProfileId(): string | null {
   try {
-    return window.localStorage.getItem(LIVE_STYLE_KEY) === "flat"
-      ? "flat"
-      : "default";
+    return window.localStorage.getItem(ACTIVE_LAYOUT_PROFILE_KEY);
   } catch {
-    return "default";
+    return null;
   }
 }
 
-export function storeLiveStyle(style: LiveStyle): void {
+export function storeActiveLayoutProfileId(id: string | null): void {
   try {
-    window.localStorage.setItem(LIVE_STYLE_KEY, style);
+    if (id) {
+      window.localStorage.setItem(ACTIVE_LAYOUT_PROFILE_KEY, id);
+    } else {
+      window.localStorage.removeItem(ACTIVE_LAYOUT_PROFILE_KEY);
+    }
   } catch {
-    // Preference persistence is best-effort; the style still switches for this visit.
-  }
-}
-
-/** Whether the meter, time range and conversation map share one merged panel. */
-export function getLiveMerged(): boolean {
-  try {
-    return window.localStorage.getItem(LIVE_MERGED_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
-export function storeLiveMerged(merged: boolean): void {
-  try {
-    window.localStorage.setItem(LIVE_MERGED_KEY, merged ? "true" : "false");
-  } catch {
-    // Preference persistence is best-effort; the toggle still works for this visit.
+    // Profile persistence is best-effort; the selection still works for this visit.
   }
 }

@@ -13,6 +13,7 @@ import { ConversationCanvas } from "../components/ConversationCanvas";
 import { DetailTable } from "../components/DetailTable";
 import { Dropdown, type DropdownOption } from "../components/Dropdown";
 import { Icon } from "../components/Icon";
+import { LayoutProfilesControl } from "../components/LayoutProfilesControl";
 import { LiveAreaPreview } from "../components/LiveAreaPreview";
 import {
   MultiDropdown,
@@ -33,17 +34,15 @@ import { MicStream } from "../lib/audio";
 import { useI18n } from "../lib/i18n";
 import {
   LIVE_AREA_IDS,
-  getLiveAreas,
-  getLiveLayout,
-  getLiveMerged,
-  getLiveStyle,
-  storeLiveAreas,
-  storeLiveLayout,
-  storeLiveMerged,
-  storeLiveStyle,
+  getActiveLayoutProfileId,
+  getLayoutProfiles,
+  storeActiveLayoutProfileId,
+  storeLayoutProfiles,
+  type LayoutProfile,
   type LiveArea,
   type LiveLayout,
   type LiveStyle,
+  type PaneSizesByGroup,
 } from "../lib/preferences";
 import { useSession } from "../lib/useSession";
 import type { AudioPeaks } from "../lib/protocol";
@@ -76,10 +75,32 @@ export function SessionPage() {
   const [micBusy, setMicBusy] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
   const [tab, setTab] = useState<"live" | "recording" | "settings">("live");
-  const [liveLayout, setLiveLayout] = useState<LiveLayout>(() => getLiveLayout());
-  const [liveStyle, setLiveStyle] = useState<LiveStyle>(() => getLiveStyle());
-  const [liveMerged, setLiveMerged] = useState<boolean>(() => getLiveMerged());
-  const [visibleAreas, setVisibleAreas] = useState<LiveArea[]>(() => getLiveAreas());
+  const [layoutProfiles, setLayoutProfiles] = useState<LayoutProfile[]>(() =>
+    getLayoutProfiles(),
+  );
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(() => {
+    const id = getActiveLayoutProfileId();
+    return id && getLayoutProfiles().some((profile) => profile.id === id)
+      ? id
+      : null;
+  });
+  const initialProfile =
+    layoutProfiles.find((profile) => profile.id === activeProfileId) ?? null;
+  const [liveLayout, setLiveLayout] = useState<LiveLayout>(
+    () => initialProfile?.layout ?? "default",
+  );
+  const [liveStyle, setLiveStyle] = useState<LiveStyle>(
+    () => initialProfile?.style ?? "default",
+  );
+  const [liveMerged, setLiveMerged] = useState<boolean>(
+    () => initialProfile?.merged ?? false,
+  );
+  const [visibleAreas, setVisibleAreas] = useState<LiveArea[]>(() =>
+    initialProfile?.areas?.length ? initialProfile.areas : [...LIVE_AREA_IDS],
+  );
+  const [paneSizes, setPaneSizes] = useState<PaneSizesByGroup>(
+    () => initialProfile?.paneSizes ?? {},
+  );
   const [focus, setFocus] = useState<TimeRangeValue | null>(null);
   const [livePeaks, setLivePeaks] = useState<AudioPeaks | null>(null);
   const [livePeaksLoading, setLivePeaksLoading] = useState(false);
@@ -388,14 +409,61 @@ export function SessionPage() {
           total: LIVE_AREA_IDS.length,
         });
   const updateVisibleAreas = (values: string[]) => {
-    const next = LIVE_AREA_IDS.filter((id) => values.includes(id));
-    setVisibleAreas(next);
-    storeLiveAreas(next);
+    setVisibleAreas(LIVE_AREA_IDS.filter((id) => values.includes(id)));
   };
   const showAllAreas = () => {
-    const next = [...LIVE_AREA_IDS];
-    setVisibleAreas(next);
-    storeLiveAreas(next);
+    setVisibleAreas([...LIVE_AREA_IDS]);
+  };
+  const selectLayoutProfile = (id: string) => {
+    const profile = layoutProfiles.find((item) => item.id === id);
+    if (!profile) return;
+    setLiveLayout(profile.layout);
+    setLiveStyle(profile.style);
+    setLiveMerged(profile.merged);
+    setVisibleAreas(
+      profile.areas.length ? [...profile.areas] : [...LIVE_AREA_IDS],
+    );
+    setPaneSizes(profile.paneSizes ?? {});
+    setActiveProfileId(profile.id);
+    storeActiveLayoutProfileId(profile.id);
+  };
+  const saveLayoutProfile = (name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const existing = layoutProfiles.find(
+      (profile) => profile.name.toLowerCase() === trimmed.toLowerCase(),
+    );
+    const id =
+      existing?.id ??
+      `lp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    const profile: LayoutProfile = {
+      id,
+      name: trimmed,
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
+      layout: liveLayout,
+      style: liveStyle,
+      merged: liveMerged,
+      areas: [...visibleAreas],
+      paneSizes,
+    };
+    const next = existing
+      ? layoutProfiles.map((item) => (item.id === id ? profile : item))
+      : [...layoutProfiles, profile];
+    setLayoutProfiles(next);
+    storeLayoutProfiles(next);
+    setActiveProfileId(id);
+    storeActiveLayoutProfileId(id);
+  };
+  const bindPaneSizes = (
+    key: string,
+    orientation: "horizontal" | "vertical",
+  ) => {
+    const group = `${key}:${orientation}`;
+    return {
+      sizes: paneSizes[group] ?? {},
+      onSizesChange: (next: Record<string, number>) =>
+        setPaneSizes((current) => ({ ...current, [group]: next })),
+    };
   };
   const meterPanel = (
   <section className="panel meter-panel">
@@ -677,6 +745,10 @@ export function SessionPage() {
           className="merged-timeline-panes"
           orientation={stackedLayout ? "horizontal" : "vertical"}
           minSize={80}
+          {...bindPaneSizes(
+            "live-merged",
+            stackedLayout ? "horizontal" : "vertical",
+          )}
           panes={mergedPanes}
         />
       </div>
@@ -698,6 +770,7 @@ export function SessionPage() {
       className="session-col"
       orientation="vertical"
       minSize={90}
+      {...bindPaneSizes("live-right-column", "vertical")}
       panes={rightColumnPanes}
     />
   );
@@ -724,6 +797,7 @@ export function SessionPage() {
       className={`session-grid${showTranscript && showRightColumn ? "" : " is-single"}`}
       orientation="horizontal"
       minSize={240}
+      {...bindPaneSizes("live-grid", "horizontal")}
       panes={gridPanes}
     />
   ) : null;
@@ -917,6 +991,16 @@ export function SessionPage() {
           </div>
           <div className="session-controls-right">
               {tab === "live" ? (
+                <div className="layout-profile-control">
+                  <LayoutProfilesControl
+                    profiles={layoutProfiles}
+                    activeProfileId={activeProfileId}
+                    onSelect={selectLayoutProfile}
+                    onCreate={saveLayoutProfile}
+                  />
+                </div>
+              ) : null}
+              {tab === "live" ? (
                 <div className="live-layout-dropdown">
                   <Dropdown
                     label={t("session.layout.label")}
@@ -925,10 +1009,7 @@ export function SessionPage() {
                     value={liveLayout}
                     options={liveLayoutOptions}
                     onChange={(value) => {
-                      const next: LiveLayout =
-                        value === "stacked" ? "stacked" : "default";
-                      setLiveLayout(next);
-                      storeLiveLayout(next);
+                      setLiveLayout(value === "stacked" ? "stacked" : "default");
                     }}
                     triggerIcon="layers"
                     align="end"
@@ -962,9 +1043,7 @@ export function SessionPage() {
                     value={liveStyle}
                     options={liveStyleOptions}
                     onChange={(value) => {
-                      const next: LiveStyle = value === "flat" ? "flat" : "default";
-                      setLiveStyle(next);
-                      storeLiveStyle(next);
+                      setLiveStyle(value === "flat" ? "flat" : "default");
                     }}
                     triggerIcon="layers"
                     align="end"
@@ -978,11 +1057,7 @@ export function SessionPage() {
                   aria-pressed={liveMerged}
                   title={t("session.merge.hint")}
                   data-testid="merge-timeline-toggle"
-                  onClick={() => {
-                    const next = !liveMerged;
-                    setLiveMerged(next);
-                    storeLiveMerged(next);
-                  }}
+                  onClick={() => setLiveMerged((current) => !current)}
                 >
                   <Icon name="flow" />
                   {t("session.merge.label")}
@@ -1062,6 +1137,7 @@ export function SessionPage() {
               className="live-layout-stacked"
               orientation="horizontal"
               minSize={240}
+              {...bindPaneSizes("live-stacked", "horizontal")}
               panes={stackedPanes}
               rootRef={stackedRef}
               style={stackedHeight ? { height: `${stackedHeight}px` } : undefined}
@@ -1072,6 +1148,7 @@ export function SessionPage() {
               className="live-layout-default"
               orientation="vertical"
               minSize={100}
+              {...bindPaneSizes("live-default-root", "vertical")}
               panes={rootPanes}
             />
           )}

@@ -109,7 +109,7 @@ test("live tab switches to horizontally stacked layout and back", async ({
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
 
-test("live area dropdown toggles visible panels and persists", async ({
+test("live area dropdown toggles visible panels", async ({
   page,
   request,
 }) => {
@@ -169,9 +169,6 @@ test("live area dropdown toggles visible panels and persists", async ({
   await page.getByRole("button", { name: "Show all areas" }).click();
   await expect(page.getByRole("option")).toHaveCount(7);
   await page.keyboard.press("Escape");
-  await expect(page.getByTestId("live-layout-stacked").locator(":scope > *")).toHaveCount(7);
-
-  await page.reload();
   await expect(page.getByTestId("live-layout-stacked").locator(":scope > *")).toHaveCount(7);
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
@@ -235,9 +232,6 @@ test("live layout style removes gaps and uses rectangular borders", async ({
   if (firstBox && secondBox) {
     expect(firstBox.x + firstBox.width - secondBox.x).toBeCloseTo(1, 0);
   }
-
-  await page.reload();
-  await expect(page.locator(".live-tabpanel")).toHaveClass(/live-style-flat/);
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
@@ -529,6 +523,7 @@ test("live area splitters resize panes in default and stacked layouts", async ({
     }
   }
 
+
   const meterSplitter = page.locator(
     '.live-layout-default > .resizable-pane[data-pane-id="meter"] > .pane-splitter',
   );
@@ -730,6 +725,133 @@ test("processing log items open their details sidebar", async ({
   await expect(reasoningSidebar.locator(".processing-detail-group")).toHaveCount(4);
   await page.keyboard.press("Escape");
   await expect(reasoningSidebar).toHaveCount(0);
+
+  await request.delete(`${CORE}/api/sessions/${session.id}`);
+});
+
+test("layout profiles persist only explicitly saved arrangements", async ({
+  page,
+  request,
+}) => {
+  const created = await request.post(`${CORE}/api/sessions`, {
+    data: { title: "layout profiles e2e" },
+  });
+  expect(created.status()).toBe(201);
+  const session = await created.json();
+
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/sessions/${session.id}`);
+
+  await page.getByRole("button", { name: "Live layout" }).click();
+  await page
+    .getByRole("option", { name: /All areas horizontally stacked/ })
+    .click();
+  await expect(page.getByTestId("live-layout-stacked")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("live-layout-stacked")).toHaveCount(0);
+  await expect(page.locator(".session-grid")).toBeVisible();
+
+  const gridPanes = page.locator(".session-grid > .resizable-pane");
+  await gridPanes.nth(0).scrollIntoViewIfNeeded();
+  const gridSplitter = page.locator(
+    '.session-grid > .resizable-pane[data-pane-id="transcript"] > .pane-splitter',
+  );
+  await gridSplitter.scrollIntoViewIfNeeded();
+  const gridSplitterBox = await gridSplitter.boundingBox();
+  expect(gridSplitterBox).not.toBeNull();
+  if (gridSplitterBox) {
+    await page.mouse.move(
+      gridSplitterBox.x + gridSplitterBox.width / 2,
+      gridSplitterBox.y + gridSplitterBox.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      gridSplitterBox.x + gridSplitterBox.width / 2 + 60,
+      gridSplitterBox.y + gridSplitterBox.height / 2,
+      { steps: 4 },
+    );
+    await page.mouse.up();
+  }
+  const savedGridWidth = (await gridPanes.nth(0).boundingBox())?.width ?? 0;
+
+  await page.getByRole("button", { name: "Layout style" }).click();
+  await page.getByRole("option", { name: /Rectangular joined/ }).click();
+
+  const profileTrigger = page.getByTestId("layout-profile-trigger");
+  await expect(profileTrigger).toHaveClass(/button/);
+  await expect(profileTrigger).not.toHaveClass(/dropdown-trigger/);
+  await profileTrigger.click();
+  await expect(page.getByTestId("layout-profile-modal")).toBeVisible();
+  await page.getByTestId("layout-profile-name").fill("Wide transcript");
+  await page.getByTestId("layout-profile-submit").click();
+  await expect(profileTrigger).toHaveClass(/dropdown-trigger/);
+  await expect(profileTrigger).toContainText("Wide transcript");
+
+  await page.getByRole("button", { name: "Live layout" }).click();
+  await page
+    .getByRole("option", { name: /All areas horizontally stacked/ })
+    .click();
+  await page.getByRole("button", { name: "Visible areas" }).click();
+  await page.getByRole("option", { name: /Conversation map/ }).click();
+  await page.keyboard.press("Escape");
+  const stackedSplitter = page.locator(
+    '.live-layout-stacked > .resizable-pane[data-pane-id="meter"] > .pane-splitter',
+  );
+  await stackedSplitter.scrollIntoViewIfNeeded();
+  const stackedSplitterBox = await stackedSplitter.boundingBox();
+  expect(stackedSplitterBox).not.toBeNull();
+  if (stackedSplitterBox) {
+    await page.mouse.move(
+      stackedSplitterBox.x + stackedSplitterBox.width / 2,
+      stackedSplitterBox.y + stackedSplitterBox.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      stackedSplitterBox.x + stackedSplitterBox.width / 2 + 50,
+      stackedSplitterBox.y + stackedSplitterBox.height / 2,
+      { steps: 4 },
+    );
+    await page.mouse.up();
+  }
+  const savedStackedMeterWidth =
+    (await page
+      .locator('.live-layout-stacked > .resizable-pane[data-pane-id="meter"]')
+      .boundingBox())?.width ?? 0;
+
+  await profileTrigger.click();
+  await page.getByTestId("layout-profile-save-new").click();
+  await page.getByTestId("layout-profile-name").fill("Stacked review");
+  await page.getByTestId("layout-profile-submit").click();
+  await expect(profileTrigger).toContainText("Stacked review");
+
+  await page.reload();
+  await expect(page.getByTestId("live-layout-stacked")).toBeVisible();
+  await expect(page.locator(".conversation-panel")).toHaveCount(0);
+  await expect(page.getByTestId("layout-profile-trigger")).toContainText(
+    "Stacked review",
+  );
+  const restoredStackedMeter = await page
+    .locator('.live-layout-stacked > .resizable-pane[data-pane-id="meter"]')
+    .boundingBox();
+  expect(restoredStackedMeter).not.toBeNull();
+  if (restoredStackedMeter) {
+    expect(Math.abs(restoredStackedMeter.width - savedStackedMeterWidth)).toBeLessThan(3);
+  }
+
+  await page.getByTestId("layout-profile-trigger").click();
+  await page.getByRole("option", { name: "Wide transcript" }).click();
+  await expect(page.locator(".session-grid")).toBeVisible();
+  await expect(page.locator(".conversation-panel")).toBeVisible();
+  await expect(page.locator(".live-tabpanel")).toHaveClass(/live-style-flat/);
+  const restoredGrid = await page
+    .locator(".session-grid > .resizable-pane")
+    .nth(0)
+    .boundingBox();
+  expect(restoredGrid).not.toBeNull();
+  if (restoredGrid) {
+    expect(Math.abs(restoredGrid.width - savedGridWidth)).toBeLessThan(3);
+  }
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });

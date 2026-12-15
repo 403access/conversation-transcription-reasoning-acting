@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -41,6 +40,8 @@ export function ResizableGroup({
   orientation,
   panes,
   minSize = 120,
+  sizes: controlledSizes,
+  onSizesChange,
   style,
   testId,
   rootRef,
@@ -49,20 +50,17 @@ export function ResizableGroup({
   orientation: "horizontal" | "vertical";
   panes: ResizablePaneItem[];
   minSize?: number;
+  sizes?: Record<string, number>;
+  onSizesChange?: (sizes: Record<string, number>) => void;
   style?: CSSProperties;
   testId?: string;
   rootRef?: Ref<HTMLDivElement>;
 }) {
-  const [sizes, setSizes] = useState<Record<string, number>>({});
+  const [internalSizes, setInternalSizes] = useState<Record<string, number>>({});
+  const sizes = controlledSizes ?? internalSizes;
   const [resizing, setResizing] = useState(false);
   const paneRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const dragRef = useRef<DragState | null>(null);
-
-  useEffect(() => {
-    dragRef.current = null;
-    setResizing(false);
-    setSizes({});
-  }, [orientation]);
 
   const measure = (pane: ResizablePaneItem, fallbackIndex: number) => {
     const element = paneRefs.current[pane.id];
@@ -76,11 +74,16 @@ export function ResizableGroup({
   };
 
   const applySize = (a: string, b: string, sizeA: number, sizeB: number) => {
-    setSizes((current) => ({
-      ...current,
+    const next = {
+      ...sizes,
       [a]: Math.round(sizeA),
       [b]: Math.round(sizeB),
-    }));
+    };
+    if (onSizesChange) {
+      onSizesChange(next);
+    } else {
+      setInternalSizes(next);
+    }
   };
 
   const beginDrag = (
