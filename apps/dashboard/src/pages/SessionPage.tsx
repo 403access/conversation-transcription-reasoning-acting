@@ -10,6 +10,7 @@ import { Link, useParams } from "react-router-dom";
 import { ActionsPanel } from "../components/ActionsPanel";
 import { ConnectionDot, EngineBadge, StatusBadge } from "../components/Badges";
 import { ConversationCanvas } from "../components/ConversationCanvas";
+import { DetailTable } from "../components/DetailTable";
 import { Dropdown, type DropdownOption } from "../components/Dropdown";
 import { Icon } from "../components/Icon";
 import { LiveAreaPreview } from "../components/LiveAreaPreview";
@@ -1140,42 +1141,72 @@ export function SessionPage() {
               </button>
             </header>
             <div className="session-details-body">
-              <div className="session-details-row">
-                <span className="session-details-label">
-                  {t("session.details.status")}
-                </span>
-                <StatusBadge status={state.status} />
-              </div>
-              <div className="session-details-row">
-                <span className="session-details-label">
-                  {t("session.details.connection")}
-                </span>
-                <ConnectionDot connection={state.connection} />
-              </div>
-              <section className="session-details-section">
-                <span className="eyebrow">{t("session.details.engines")}</span>
-                <div className="session-details-badges">
-                  <EngineBadge label={t("common.stt")} engine={state.engines?.asr} />
-                  <EngineBadge label={t("common.llm")} engine={state.engines?.llm} />
-                  <EngineBadge label={t("common.tts")} engine={state.engines?.tts} />
-                </div>
-              </section>
-              <dl className="session-details-facts">
-                <div>
-                  <dt>{t("session.details.clients")}</dt>
-                  <dd>{t("session.clients", { count: state.clients })}</dd>
-                </div>
-                <div>
-                  <dt>{t("session.details.profile")}</dt>
-                  <dd>{state.session?.settings.profile ?? "custom"}</dd>
-                </div>
-                <div>
-                  <dt>{t("session.details.sessionId")}</dt>
-                  <dd>
-                    <code>{sessionId}</code>
-                  </dd>
-                </div>
-              </dl>
+              <DetailTable
+                groups={[
+                  {
+                    label: t("session.details.group.connection"),
+                    rows: [
+                      {
+                        label: t("session.details.status"),
+                        value: <StatusBadge status={state.status} />,
+                      },
+                      {
+                        label: t("session.details.connection"),
+                        value: <ConnectionDot connection={state.connection} />,
+                      },
+                    ],
+                  },
+                  {
+                    label: t("session.details.group.engines"),
+                    rows: [
+                      {
+                        label: t("common.stt"),
+                        value: (
+                          <EngineBadge
+                            label={t("common.stt")}
+                            engine={state.engines?.asr}
+                          />
+                        ),
+                      },
+                      {
+                        label: t("common.llm"),
+                        value: (
+                          <EngineBadge
+                            label={t("common.llm")}
+                            engine={state.engines?.llm}
+                          />
+                        ),
+                      },
+                      {
+                        label: t("common.tts"),
+                        value: (
+                          <EngineBadge
+                            label={t("common.tts")}
+                            engine={state.engines?.tts}
+                          />
+                        ),
+                      },
+                    ],
+                  },
+                  {
+                    label: t("session.details.group.session"),
+                    rows: [
+                      {
+                        label: t("session.details.clients"),
+                        value: t("session.clients", { count: state.clients }),
+                      },
+                      {
+                        label: t("session.details.profile"),
+                        value: state.session?.settings.profile ?? "custom",
+                      },
+                      {
+                        label: t("session.details.sessionId"),
+                        value: <code>{sessionId}</code>,
+                      },
+                    ],
+                  },
+                ]}
+              />
               <div className="session-details-actions">
                 <a
                   className="button ghost"

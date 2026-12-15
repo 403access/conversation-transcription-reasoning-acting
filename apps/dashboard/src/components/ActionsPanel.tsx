@@ -3,6 +3,7 @@ import { artifactTitle, formatDateTime } from "../lib/format";
 import { useI18n, type TranslationKey } from "../lib/i18n";
 import type { ActionRecord, Artifact } from "../lib/protocol";
 import type { ReasoningEntry } from "../lib/useSession";
+import { DetailTable, type DetailTableGroup } from "./DetailTable";
 import { Icon } from "./Icon";
 import { actionPayloadSummary, PayloadBlock, StructuredText } from "./PayloadView";
 
@@ -58,6 +59,82 @@ function ActionsPanelBase({
     selectedAction?.reasoning_id
       ? reasoning.find((item) => item.id === selectedAction.reasoning_id) ?? null
       : null;
+  const actionDetailGroups: DetailTableGroup[] = selectedAction
+    ? [
+        {
+          label: t("actions.details.group.action"),
+          rows: [
+            {
+              label: t("actions.details.type"),
+              value: selectedAction.type,
+            },
+            {
+              label: t("actions.details.created"),
+              value: formatDateTime(selectedAction.created_at, lang),
+            },
+            ...(selectedAction.latency_ms != null
+              ? [
+                  {
+                    label: t("actions.details.latency"),
+                    value: `${selectedAction.latency_ms} ms`,
+                  },
+                ]
+              : []),
+          ],
+        },
+        {
+          label: t("actions.details.group.links"),
+          rows: [
+            ...(selectedAction.reasoning_id
+              ? [
+                  {
+                    label: t("actions.details.reasoningId"),
+                    value: <code>{selectedAction.reasoning_id}</code>,
+                  },
+                ]
+              : []),
+            {
+              label: t("actions.details.actionId"),
+              value: <code>{selectedAction.id}</code>,
+            },
+          ],
+        },
+      ]
+    : [];
+  const artifactDetailGroups: DetailTableGroup[] = selectedArtifact
+    ? [
+        {
+          label: t("actions.details.group.artifact"),
+          rows: [
+            {
+              label: t("actions.details.kind"),
+              value: selectedArtifact.kind,
+            },
+            {
+              label: t("actions.details.created"),
+              value: formatDateTime(selectedArtifact.created_at, lang),
+            },
+          ],
+        },
+        {
+          label: t("actions.details.group.links"),
+          rows: [
+            ...(selectedArtifact.action_id
+              ? [
+                  {
+                    label: t("actions.details.actionId"),
+                    value: <code>{selectedArtifact.action_id}</code>,
+                  },
+                ]
+              : []),
+            {
+              label: t("actions.details.artifactId"),
+              value: <code>{selectedArtifact.id}</code>,
+            },
+          ],
+        },
+      ]
+    : [];
 
   useEffect(() => {
     if (!selected) return;
@@ -274,38 +351,7 @@ function ActionsPanelBase({
                   </div>
                 </section>
               ) : null}
-              <table className="processing-detail-table">
-                <tbody>
-                  <tr>
-                    <th scope="row">{t("actions.details.type")}</th>
-                    <td>{selectedAction.type}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">{t("actions.details.created")}</th>
-                    <td>{formatDateTime(selectedAction.created_at, lang)}</td>
-                  </tr>
-                  {selectedAction.latency_ms != null ? (
-                    <tr>
-                      <th scope="row">{t("actions.details.latency")}</th>
-                      <td>{selectedAction.latency_ms} ms</td>
-                    </tr>
-                  ) : null}
-                  {selectedAction.reasoning_id ? (
-                    <tr>
-                      <th scope="row">{t("actions.details.reasoningId")}</th>
-                      <td>
-                        <code>{selectedAction.reasoning_id}</code>
-                      </td>
-                    </tr>
-                  ) : null}
-                  <tr>
-                    <th scope="row">{t("actions.details.actionId")}</th>
-                    <td>
-                      <code>{selectedAction.id}</code>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <DetailTable groups={actionDetailGroups} />
             </div>
           </aside>
         </>
@@ -384,32 +430,7 @@ function ActionsPanelBase({
                   </div>
                 </section>
               ) : null}
-              <table className="processing-detail-table">
-                <tbody>
-                  <tr>
-                    <th scope="row">{t("actions.details.kind")}</th>
-                    <td>{selectedArtifact.kind}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">{t("actions.details.created")}</th>
-                    <td>{formatDateTime(selectedArtifact.created_at, lang)}</td>
-                  </tr>
-                  {selectedArtifact.action_id ? (
-                    <tr>
-                      <th scope="row">{t("actions.details.actionId")}</th>
-                      <td>
-                        <code>{selectedArtifact.action_id}</code>
-                      </td>
-                    </tr>
-                  ) : null}
-                  <tr>
-                    <th scope="row">{t("actions.details.artifactId")}</th>
-                    <td>
-                      <code>{selectedArtifact.id}</code>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <DetailTable groups={artifactDetailGroups} />
             </div>
           </aside>
         </>

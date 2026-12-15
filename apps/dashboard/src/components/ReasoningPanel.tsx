@@ -3,6 +3,7 @@ import { formatDateTime } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import type { ActionRecord } from "../lib/protocol";
 import type { ReasoningEntry, SpeechView } from "../lib/useSession";
+import { DetailTable, type DetailTableGroup } from "./DetailTable";
 import { Icon } from "./Icon";
 import { actionPayloadSummary, StructuredText } from "./PayloadView";
 
@@ -63,6 +64,110 @@ function ReasoningPanelBase({
       : null;
   const selectedTtsLatency =
     selected && speech.trigger === selected.id ? speech.latencyMs : null;
+  const reasoningDetailGroups: DetailTableGroup[] = selected
+    ? [
+        {
+          label: t("reasoning.details.group.model"),
+          rows: [
+            {
+              label: t("reasoning.details.engine"),
+              value: selected.engine,
+            },
+            {
+              label: t("reasoning.details.model"),
+              value: selected.model,
+            },
+            ...(selected.trigger
+              ? [
+                  {
+                    label: t("reasoning.details.trigger"),
+                    value: selected.trigger,
+                  },
+                ]
+              : []),
+            {
+              label: t("reasoning.details.pendingActions"),
+              value: selected.pendingActions,
+            },
+          ],
+        },
+        {
+          label: t("reasoning.details.group.performance"),
+          rows: [
+            ...(selected.latency_ms != null
+              ? [
+                  {
+                    label: t("reasoning.details.duration"),
+                    value: `${selected.latency_ms} ms`,
+                  },
+                ]
+              : []),
+            ...(selectedTokensPerSecond
+              ? [
+                  {
+                    label: t("reasoning.details.throughput"),
+                    value: `${selectedTokensPerSecond} tok/s`,
+                  },
+                ]
+              : []),
+            ...(selectedTtsLatency != null
+              ? [
+                  {
+                    label: t("reasoning.details.ttsLatency"),
+                    value: `${selectedTtsLatency} ms`,
+                  },
+                ]
+              : []),
+          ],
+        },
+        {
+          label: t("reasoning.details.group.tokens"),
+          rows: [
+            ...(selected.promptTokens != null
+              ? [
+                  {
+                    label: t("reasoning.details.promptTokens"),
+                    value: selected.promptTokens,
+                  },
+                ]
+              : []),
+            ...(selected.completionTokens != null
+              ? [
+                  {
+                    label: t("reasoning.details.completionTokens"),
+                    value: selected.completionTokens,
+                  },
+                ]
+              : []),
+            ...(selected.totalTokens != null
+              ? [
+                  {
+                    label: t("reasoning.details.totalTokens"),
+                    value: selected.totalTokens,
+                  },
+                ]
+              : []),
+          ],
+        },
+        {
+          label: t("reasoning.details.group.metadata"),
+          rows: [
+            ...(selected.createdAt
+              ? [
+                  {
+                    label: t("reasoning.details.created"),
+                    value: formatDateTime(selected.createdAt, lang),
+                  },
+                ]
+              : []),
+            {
+              label: t("reasoning.details.id"),
+              value: <code>{selected.id}</code>,
+            },
+          ],
+        },
+      ]
+    : [];
   const speechActive = speech.status === "synthesizing" || speech.status === "playing";
   const speechTiming =
     speech.latencyMs != null
@@ -346,80 +451,7 @@ function ReasoningPanelBase({
                   </ul>
                 </section>
               ) : null}
-              <table className="processing-detail-table">
-                <tbody>
-                  <tr>
-                    <th scope="row">{t("reasoning.details.engine")}</th>
-                    <td>{selected.engine}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">{t("reasoning.details.model")}</th>
-                    <td>{selected.model}</td>
-                  </tr>
-                  {selected.createdAt ? (
-                    <tr>
-                      <th scope="row">{t("reasoning.details.created")}</th>
-                      <td>{formatDateTime(selected.createdAt, lang)}</td>
-                    </tr>
-                  ) : null}
-                  {selected.trigger ? (
-                    <tr>
-                      <th scope="row">{t("reasoning.details.trigger")}</th>
-                      <td>{selected.trigger}</td>
-                    </tr>
-                  ) : null}
-                  <tr>
-                    <th scope="row">{t("reasoning.details.pendingActions")}</th>
-                    <td>{selected.pendingActions}</td>
-                  </tr>
-                  {selected.latency_ms != null ? (
-                    <tr>
-                      <th scope="row">{t("reasoning.details.duration")}</th>
-                      <td>{selected.latency_ms} ms</td>
-                    </tr>
-                  ) : null}
-                  {selectedTokensPerSecond ? (
-                    <tr>
-                      <th scope="row">{t("reasoning.details.throughput")}</th>
-                      <td>{selectedTokensPerSecond} tok/s</td>
-                    </tr>
-                  ) : null}
-                  {selectedTtsLatency != null ? (
-                    <tr>
-                      <th scope="row">{t("reasoning.details.ttsLatency")}</th>
-                      <td>{selectedTtsLatency} ms</td>
-                    </tr>
-                  ) : null}
-                  {selected.promptTokens != null ? (
-                    <tr>
-                      <th scope="row">
-                        {t("reasoning.details.promptTokens")}
-                      </th>
-                      <td>{selected.promptTokens}</td>
-                    </tr>
-                  ) : null}
-                  {selected.completionTokens != null ? (
-                    <tr>
-                      <th scope="row">
-                        {t("reasoning.details.completionTokens")}
-                      </th>
-                      <td>{selected.completionTokens}</td>
-                    </tr>
-                  ) : null}
-                  {selected.totalTokens != null ? (
-                    <tr>
-                      <th scope="row">{t("reasoning.details.totalTokens")}</th>
-                      <td>{selected.totalTokens}</td>
-                    </tr>
-                  ) : null}
-                  <tr>
-                    <th scope="row">{t("reasoning.details.id")}</th>
-                    <td>
-                      <code>{selected.id}</code>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <DetailTable groups={reasoningDetailGroups} />
             </div>
           </aside>
         </>

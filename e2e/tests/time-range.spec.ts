@@ -299,6 +299,7 @@ test("session details button opens sidebar with session info", async ({
   await expect(sidebar).toContainText("connected");
   await expect(sidebar).toContainText("STT");
   await expect(sidebar).toContainText("balanced");
+  await expect(sidebar.locator(".processing-detail-group")).toHaveCount(3);
   const exportLink = sidebar.getByRole("link", { name: "Export" });
   await expect(exportLink).toBeVisible();
   await expect(exportLink).toHaveAttribute("href", /\/api\/sessions\/.*\/export$/);
@@ -606,6 +607,7 @@ test("processing log items open their details sidebar", async ({
   const detailTable = sidebar.locator("table.processing-detail-table");
   await expect(detailTable).toBeVisible();
   await expect(detailTable.locator('th[scope="row"]').first()).toBeVisible();
+  await expect(detailTable.locator(".processing-detail-group")).toHaveCount(4);
   await page.keyboard.press("Escape");
   await expect(sidebar).toHaveCount(0);
 
@@ -651,6 +653,7 @@ test("processing log items open their details sidebar", async ({
   await expect(actionSidebar).toContainText("Payload");
   await expect(actionSidebar).toContainText("Action type");
   await expect(actionSidebar.locator("table.processing-detail-table")).toBeVisible();
+  await expect(actionSidebar.locator(".processing-detail-group")).toHaveCount(2);
   await page.keyboard.press("Escape");
   await expect(actionSidebar).toHaveCount(0);
 
@@ -688,6 +691,7 @@ test("processing log items open their details sidebar", async ({
   await expect(
     reasoningSidebar.locator("table.processing-detail-table"),
   ).toBeVisible();
+  await expect(reasoningSidebar.locator(".processing-detail-group")).toHaveCount(4);
   await page.keyboard.press("Escape");
   await expect(reasoningSidebar).toHaveCount(0);
 

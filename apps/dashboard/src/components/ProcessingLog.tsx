@@ -7,6 +7,7 @@ import type {
   ActivityKind,
   ReasoningEntry,
 } from "../lib/useSession";
+import { DetailTable, type DetailTableGroup } from "./DetailTable";
 import { Icon } from "./Icon";
 import { PayloadBlock, StructuredText } from "./PayloadView";
 
@@ -91,6 +92,226 @@ function ProcessingLogBase({
   const linkedArtifacts = action
     ? artifacts.filter((item) => item.action_id === action.id)
     : [];
+  const detailGroups: DetailTableGroup[] = [];
+  if (selected) {
+    detailGroups.push({
+      label: t("processing.details.group.event"),
+      rows: [
+        {
+          label: t("processing.details.kind"),
+          value: t(KIND_KEYS[selected.kind]),
+        },
+        {
+          label: t("processing.details.time"),
+          value: formatTimestamp(selected.at, lang),
+        },
+        {
+          label: t("processing.details.id"),
+          value: <code>{selected.id}</code>,
+        },
+      ],
+    });
+    if (utterance) {
+      detailGroups.push({
+        label: t("processing.details.group.audio"),
+        rows: [
+          {
+            label: t("processing.details.start"),
+            value: formatClock(utterance.start_ms),
+          },
+          {
+            label: t("processing.details.end"),
+            value: formatClock(utterance.end_ms),
+          },
+          {
+            label: t("processing.details.audioDuration"),
+            value: `${(
+              (utterance.end_ms - utterance.start_ms) /
+              1000
+            ).toFixed(1)} s`,
+          },
+        ],
+      });
+      const recognitionRows: DetailTableGroup["rows"] = [
+        {
+          label: t("processing.details.words"),
+          value: utterance.text.split(/\s+/).filter(Boolean).length,
+        },
+      ];
+      if (utterance.language) {
+        recognitionRows.push({
+          label: t("processing.details.language"),
+          value: utterance.language,
+        });
+      }
+      if (utterance.speaker) {
+        recognitionRows.push({
+          label: t("processing.details.speaker"),
+          value: utterance.speaker,
+        });
+      }
+      detailGroups.push({
+        label: t("processing.details.group.recognition"),
+        rows: recognitionRows,
+      });
+    }
+    if (reasoningEntry) {
+      detailGroups.push({
+        label: t("processing.details.group.model"),
+        rows: [
+          {
+            label: t("processing.details.engine"),
+            value: reasoningEntry.engine,
+          },
+          {
+            label: t("processing.details.model"),
+            value: reasoningEntry.model,
+          },
+          ...(reasoningEntry.trigger
+            ? [
+                {
+                  label: t("processing.details.trigger"),
+                  value: reasoningEntry.trigger,
+                },
+              ]
+            : []),
+          {
+            label: t("processing.details.pendingActions"),
+            value: reasoningEntry.pendingActions,
+          },
+        ],
+      });
+    }
+    if (action) {
+      detailGroups.push({
+        label: t("processing.details.group.action"),
+        rows: [
+          {
+            label: t("processing.details.actionType"),
+            value: action.type,
+          },
+          {
+            label: t("processing.details.actionStatus"),
+            value: action.status,
+          },
+          ...(action.reasoning_id
+            ? [
+                {
+                  label: t("processing.details.linkedReasoning"),
+                  value: <code>{action.reasoning_id}</code>,
+                },
+              ]
+            : []),
+        ],
+      });
+    }
+    if (selected.kind === "tts") {
+      const voiceRows: DetailTableGroup["rows"] = [];
+      if (selected.engine) {
+        voiceRows.push({
+          label: t("processing.details.engine"),
+          value: selected.engine,
+        });
+      }
+      if (selected.model) {
+        voiceRows.push({
+          label: t("processing.details.model"),
+          value: selected.model,
+        });
+      }
+      if (selected.voice) {
+        voiceRows.push({
+          label: t("processing.details.voice"),
+          value: selected.voice,
+        });
+      }
+      if (selected.language) {
+        voiceRows.push({
+          label: t("processing.details.language"),
+          value: selected.language,
+        });
+      }
+      if (selected.trigger) {
+        voiceRows.push({
+          label: t("processing.details.trigger"),
+          value: selected.trigger,
+        });
+      }
+      if (selected.source) {
+        voiceRows.push({
+          label: t("processing.details.source"),
+          value: selected.source,
+        });
+      }
+      detailGroups.push({
+        label: t("processing.details.group.voice"),
+        rows: voiceRows,
+      });
+      const audioRows: DetailTableGroup["rows"] = [];
+      if (selected.durationMs != null) {
+        audioRows.push({
+          label: t("processing.details.audioDuration"),
+          value: formatDuration(selected.durationMs),
+        });
+      }
+      if (selected.chars != null) {
+        audioRows.push({
+          label: t("processing.details.chars"),
+          value: selected.chars,
+        });
+      }
+      if (selected.words != null) {
+        audioRows.push({
+          label: t("processing.details.words"),
+          value: selected.words,
+        });
+      }
+      if (selected.realtimeFactor != null) {
+        audioRows.push({
+          label: t("processing.details.realtimeFactor"),
+          value: `${selected.realtimeFactor}×`,
+        });
+      }
+      detailGroups.push({
+        label: t("processing.details.group.audio"),
+        rows: audioRows,
+      });
+    }
+    const metricRows: DetailTableGroup["rows"] = [];
+    if (selected.latencyMs != null) {
+      metricRows.push({
+        label: t("processing.details.duration"),
+        value: formatDuration(selected.latencyMs),
+      });
+    }
+    detailGroups.push({
+      label: t("processing.details.group.metrics"),
+      rows: metricRows,
+    });
+    const tokenRows: DetailTableGroup["rows"] = [];
+    if (selected.promptTokens != null) {
+      tokenRows.push({
+        label: t("processing.details.promptTokens"),
+        value: selected.promptTokens,
+      });
+    }
+    if (selected.completionTokens != null) {
+      tokenRows.push({
+        label: t("processing.details.completionTokens"),
+        value: selected.completionTokens,
+      });
+    }
+    if (selected.totalTokens != null) {
+      tokenRows.push({
+        label: t("processing.details.totalTokens"),
+        value: selected.totalTokens,
+      });
+    }
+    detailGroups.push({
+      label: t("processing.details.group.tokens"),
+      rows: tokenRows,
+    });
+  }
 
   useEffect(() => {
     if (!selectedId) return;
@@ -353,190 +574,7 @@ function ProcessingLogBase({
                 </section>
               ) : null}
 
-              <table className="processing-detail-table">
-                <tbody>
-                <tr>
-                  <th scope="row">{t("processing.details.kind")}</th>
-                  <td>{t(KIND_KEYS[selected.kind])}</td>
-                </tr>
-                <tr>
-                  <th scope="row">{t("processing.details.time")}</th>
-                  <td>{formatTimestamp(selected.at, lang)}</td>
-                </tr>
-                {utterance ? (
-                  <>
-                    <tr>
-                      <th scope="row">{t("processing.details.start")}</th>
-                      <td>{formatClock(utterance.start_ms)}</td>
-                    </tr>
-                    <tr>
-                      <th scope="row">{t("processing.details.end")}</th>
-                      <td>{formatClock(utterance.end_ms)}</td>
-                    </tr>
-                    <tr>
-                      <th scope="row">{t("processing.details.audioDuration")}</th>
-                      <td>
-                        {((utterance.end_ms - utterance.start_ms) / 1000).toFixed(1)} s
-                      </td>
-                    </tr>
-                    <tr>
-                      <th scope="row">{t("processing.details.words")}</th>
-                      <td>
-                        {utterance.text.split(/\s+/).filter(Boolean).length}
-                      </td>
-                    </tr>
-                    {utterance.language ? (
-                      <tr>
-                        <th scope="row">{t("processing.details.language")}</th>
-                        <td>{utterance.language}</td>
-                      </tr>
-                    ) : null}
-                    {utterance.speaker ? (
-                      <tr>
-                        <th scope="row">{t("processing.details.speaker")}</th>
-                        <td>{utterance.speaker}</td>
-                      </tr>
-                    ) : null}
-                  </>
-                ) : null}
-                {reasoningEntry ? (
-                  <>
-                    <tr>
-                      <th scope="row">{t("processing.details.engine")}</th>
-                      <td>{reasoningEntry.engine}</td>
-                    </tr>
-                    <tr>
-                      <th scope="row">{t("processing.details.model")}</th>
-                      <td>{reasoningEntry.model}</td>
-                    </tr>
-                    {reasoningEntry.trigger ? (
-                      <tr>
-                        <th scope="row">{t("processing.details.trigger")}</th>
-                        <td>{reasoningEntry.trigger}</td>
-                      </tr>
-                    ) : null}
-                    <tr>
-                      <th scope="row">{t("processing.details.pendingActions")}</th>
-                      <td>{reasoningEntry.pendingActions}</td>
-                    </tr>
-                  </>
-                ) : null}
-                {action ? (
-                  <>
-                    <tr>
-                      <th scope="row">{t("processing.details.actionType")}</th>
-                      <td>{action.type}</td>
-                    </tr>
-                    <tr>
-                      <th scope="row">{t("processing.details.actionStatus")}</th>
-                      <td>{action.status}</td>
-                    </tr>
-                    {action.reasoning_id ? (
-                      <tr>
-                        <th scope="row">{t("processing.details.linkedReasoning")}</th>
-                        <td>
-                          <code>{action.reasoning_id}</code>
-                        </td>
-                      </tr>
-                    ) : null}
-                  </>
-                ) : null}
-                {selected.kind === "tts" ? (
-                  <>
-                    {selected.engine ? (
-                      <tr>
-                        <th scope="row">{t("processing.details.engine")}</th>
-                        <td>{selected.engine}</td>
-                      </tr>
-                    ) : null}
-                    {selected.model ? (
-                      <tr>
-                        <th scope="row">{t("processing.details.model")}</th>
-                        <td>{selected.model}</td>
-                      </tr>
-                    ) : null}
-                    {selected.voice ? (
-                      <tr>
-                        <th scope="row">{t("processing.details.voice")}</th>
-                        <td>{selected.voice}</td>
-                      </tr>
-                    ) : null}
-                    {selected.language ? (
-                      <tr>
-                        <th scope="row">{t("processing.details.language")}</th>
-                        <td>{selected.language}</td>
-                      </tr>
-                    ) : null}
-                    {selected.trigger ? (
-                      <tr>
-                        <th scope="row">{t("processing.details.trigger")}</th>
-                        <td>{selected.trigger}</td>
-                      </tr>
-                    ) : null}
-                    {selected.source ? (
-                      <tr>
-                        <th scope="row">{t("processing.details.source")}</th>
-                        <td>{selected.source}</td>
-                      </tr>
-                    ) : null}
-                    {selected.durationMs != null ? (
-                      <tr>
-                        <th scope="row">{t("processing.details.audioDuration")}</th>
-                        <td>{formatDuration(selected.durationMs)}</td>
-                      </tr>
-                    ) : null}
-                    {selected.chars != null ? (
-                      <tr>
-                        <th scope="row">{t("processing.details.chars")}</th>
-                        <td>{selected.chars}</td>
-                      </tr>
-                    ) : null}
-                    {selected.words != null ? (
-                      <tr>
-                        <th scope="row">{t("processing.details.words")}</th>
-                        <td>{selected.words}</td>
-                      </tr>
-                    ) : null}
-                    {selected.realtimeFactor != null ? (
-                      <tr>
-                        <th scope="row">{t("processing.details.realtimeFactor")}</th>
-                        <td>{selected.realtimeFactor}×</td>
-                      </tr>
-                    ) : null}
-                  </>
-                ) : null}
-                {selected.latencyMs != null ? (
-                  <tr>
-                    <th scope="row">{t("processing.details.duration")}</th>
-                    <td>{formatDuration(selected.latencyMs)}</td>
-                  </tr>
-                ) : null}
-                {selected.promptTokens != null ? (
-                  <tr>
-                    <th scope="row">{t("processing.details.promptTokens")}</th>
-                    <td>{selected.promptTokens}</td>
-                  </tr>
-                ) : null}
-                {selected.completionTokens != null ? (
-                  <tr>
-                    <th scope="row">{t("processing.details.completionTokens")}</th>
-                    <td>{selected.completionTokens}</td>
-                  </tr>
-                ) : null}
-                {selected.totalTokens != null ? (
-                  <tr>
-                    <th scope="row">{t("processing.details.totalTokens")}</th>
-                    <td>{selected.totalTokens}</td>
-                  </tr>
-                ) : null}
-                <tr>
-                  <th scope="row">{t("processing.details.id")}</th>
-                  <td>
-                    <code>{selected.id}</code>
-                  </td>
-                </tr>
-              </tbody>
-              </table>
+              <DetailTable groups={detailGroups} />
             </div>
           </aside>
         </>
