@@ -35,6 +35,7 @@ def test_pinned_language_prefers_apple_when_helper_exists(
     monkeypatch.setattr(engines, "_module_available", lambda name: True)
     monkeypatch.setattr(engines, "model_available", lambda path: True)
     monkeypatch.setattr(engines, "apple_binary", lambda: Path("/tmp/ctra-asr"))
+    monkeypatch.setattr(engines.sys, "platform", "darwin")
 
     status = status_for(tmp_path, asr_language="en")
 
@@ -48,6 +49,7 @@ def test_explicit_whisper_preference_wins_over_apple(
     monkeypatch.setattr(engines, "_module_available", lambda name: True)
     monkeypatch.setattr(engines, "model_available", lambda path: True)
     monkeypatch.setattr(engines, "apple_binary", lambda: Path("/tmp/ctra-asr"))
+    monkeypatch.setattr(engines.sys, "platform", "darwin")
 
     status = status_for(tmp_path, asr_language="en", asr_prefer="faster-whisper")
 
