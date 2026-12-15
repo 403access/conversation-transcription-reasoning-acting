@@ -1,22 +1,42 @@
-import { memo, useEffect, useRef } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { useI18n } from "../lib/i18n";
+import type { ActionRecord } from "../lib/protocol";
 import type { ReasoningEntry, SpeechView } from "../lib/useSession";
 import { Icon } from "./Icon";
-import { StructuredText } from "./PayloadView";
+import { actionPayloadSummary, StructuredText } from "./PayloadView";
+
+const ACTION_STATUS_KEYS: Record<string, string> = {
+  executed: "action.status.executed",
+  rejected: "action.status.rejected",
+  proposed: "action.status.proposed",
+  todo: "action.status.todo",
+  doing: "action.status.doing",
+  done: "action.status.done",
+};
 
 function ReasoningPanelBase({
   entries,
   speech,
   onSpeak,
   onStop,
+  actions = [],
 }: {
   entries: ReasoningEntry[];
   speech: SpeechView;
   onSpeak: (reasoningId: string, text: string) => void;
   onStop: () => void;
+  actions?: ActionRecord[];
 }) {
   const { t } = useI18n();
   const endRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = selectedId
+    ? entries.find((entry) => entry.id === selectedId) ?? null
+    : null;
+  const linkedActions = selected
+    ? actions.filter((action) => action.reasoning_id === selected.id)
+    : [];
   const speechActive = speech.status === "synthesizing" || speech.status === "playing";
   const speechTiming =
     speech.latencyMs != null
@@ -45,131 +65,327 @@ function ReasoningPanelBase({
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [entries.length]);
 
+  useEffect(() => {
+    if (!selectedId) return;
+    closeRef.current?.focus({ preventScroll: true });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelectedId(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedId]);
+
+  const openDetails = (entry: ReasoningEntry) => setSelectedId(entry.id);
+
   return (
-    <section className="panel reasoning-panel">
-      <header className="panel-head">
-        <div>
-          <h2>{t("reasoning.title")}</h2>
-          <p>{t("reasoning.subtitle")}</p>
-        </div>
-        <div className="reasoning-tools">
-          {speechActive ? (
-            <span
-              className={`speech-indicator speech-${speech.status}`}
-              data-testid="speech-indicator"
-              data-status={speech.status}
-              data-text={speech.text}
-              data-language={speech.language ?? ""}
-              data-engine={speech.engine}
-              data-latency={speech.latencyMs ?? ""}
-              data-duration={speech.durationMs ?? ""}
-              title={speechTitle}
-            >
-              <span className="speech-dot" />
-              {speechLabel}
-            </span>
-          ) : null}
-          {speech.status === "playing" ? (
-            <button
-              type="button"
-              className="icon-button tiny"
-              onClick={onStop}
-              aria-label={t("reasoning.stop")}
-              title={t("reasoning.stop")}
-              data-testid="stop-speech"
-            >
-              <Icon name="stop" size={12} />
-            </button>
-          ) : null}
-          <span className="badge badge-muted">{entries.length}</span>
-        </div>
-      </header>
-      <div className="panel-body reasoning-body">
-        {entries.length === 0 ? (
-          <div className="empty compact">
-            <h3>{t("reasoning.empty.title")}</h3>
-            <p>{t("reasoning.empty.body")}</p>
+    <>
+      <section className="panel reasoning-panel">
+        <header className="panel-head">
+          <div>
+            <h2>{t("reasoning.title")}</h2>
+            <p>{t("reasoning.subtitle")}</p>
           </div>
-        ) : (
-          <ol className="reasoning-list">
-            {entries.map((entry) => {
-              const speaking = speech.trigger === entry.id && speechActive;
-              const tokensPerSecond =
-                entry.completionTokens != null && entry.latency_ms
-                  ? (entry.completionTokens / (entry.latency_ms / 1000)).toFixed(1)
-                  : null;
-              const tokenBreakdown =
-                entry.promptTokens != null || entry.completionTokens != null
-                  ? t("reasoning.tokenBreakdown", {
-                      prompt: entry.promptTokens ?? 0,
-                      completion: entry.completionTokens ?? 0,
-                    })
-                  : undefined;
-              const ttsLatency =
-                speech.trigger === entry.id && speech.latencyMs != null
-                  ? speech.latencyMs
-                  : null;
-              return (
-                <li
-                  key={entry.id}
-                  className={`reasoning-entry ${entry.status === "streaming" ? "is-streaming" : ""} ${speaking ? "is-speaking" : ""}`.trim()}
-                  data-testid="reasoning-entry"
+          <div className="reasoning-tools">
+            {speechActive ? (
+              <span
+                className={`speech-indicator speech-${speech.status}`}
+                data-testid="speech-indicator"
+                data-status={speech.status}
+                data-text={speech.text}
+                data-language={speech.language ?? ""}
+                data-engine={speech.engine}
+                data-latency={speech.latencyMs ?? ""}
+                data-duration={speech.durationMs ?? ""}
+                title={speechTitle}
+              >
+                <span className="speech-dot" />
+                {speechLabel}
+              </span>
+            ) : null}
+            {speech.status === "playing" ? (
+              <button
+                type="button"
+                className="icon-button tiny"
+                onClick={onStop}
+                aria-label={t("reasoning.stop")}
+                title={t("reasoning.stop")}
+                data-testid="stop-speech"
+              >
+                <Icon name="stop" size={12} />
+              </button>
+            ) : null}
+            <span className="badge badge-muted">{entries.length}</span>
+          </div>
+        </header>
+        <div className="panel-body reasoning-body">
+          {entries.length === 0 ? (
+            <div className="empty compact">
+              <h3>{t("reasoning.empty.title")}</h3>
+              <p>{t("reasoning.empty.body")}</p>
+            </div>
+          ) : (
+            <ol className="reasoning-list">
+              {entries.map((entry) => {
+                const speaking = speech.trigger === entry.id && speechActive;
+                const tokensPerSecond =
+                  entry.completionTokens != null && entry.latency_ms
+                    ? (entry.completionTokens / (entry.latency_ms / 1000)).toFixed(1)
+                    : null;
+                const tokenBreakdown =
+                  entry.promptTokens != null || entry.completionTokens != null
+                    ? t("reasoning.tokenBreakdown", {
+                        prompt: entry.promptTokens ?? 0,
+                        completion: entry.completionTokens ?? 0,
+                      })
+                    : undefined;
+                const ttsLatency =
+                  speech.trigger === entry.id && speech.latencyMs != null
+                    ? speech.latencyMs
+                    : null;
+                return (
+                  <li
+                    key={entry.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-haspopup="dialog"
+                    aria-label={t("reasoning.openDetails", {
+                      model: `${entry.engine}/${entry.model}`,
+                    })}
+                    className={`reasoning-entry ${entry.status === "streaming" ? "is-streaming" : ""} ${speaking ? "is-speaking" : ""} ${
+                      selectedId === entry.id ? "is-selected" : ""
+                    }`.trim()}
+                    data-testid="reasoning-entry"
+                    onClick={() => openDetails(entry)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        openDetails(entry);
+                      }
+                    }}
+                  >
+                    <div className="entry-meta">
+                      <span className="badge badge-accent">
+                        {entry.engine}/{entry.model}
+                      </span>
+                      {entry.latency_ms != null ? (
+                        <span className="muted">
+                          {t("reasoning.latency", { ms: entry.latency_ms })}
+                        </span>
+                      ) : (
+                        <span className="muted">{t("reasoning.streaming")}</span>
+                      )}
+                      {entry.totalTokens != null ? (
+                        <span className="muted" title={tokenBreakdown}>
+                          {t("reasoning.tokens", { count: entry.totalTokens })}
+                        </span>
+                      ) : null}
+                      {tokensPerSecond ? (
+                        <span className="muted">
+                          {t("reasoning.tps", { value: tokensPerSecond })}
+                        </span>
+                      ) : null}
+                      {ttsLatency != null ? (
+                        <span className="muted">
+                          {t("reasoning.tts", { ms: ttsLatency })}
+                        </span>
+                      ) : null}
+                      {entry.pendingActions > 0 ? (
+                        <span className="muted">
+                          {t("reasoning.actions", { count: entry.pendingActions })}
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        className={`icon-button tiny ${speaking ? "is-speaking" : ""}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onSpeak(entry.id, entry.text);
+                        }}
+                        onKeyDown={(event) => event.stopPropagation()}
+                        disabled={entry.status === "streaming"}
+                        aria-label={t("reasoning.speak")}
+                        title={t("reasoning.speak")}
+                        data-testid="speak-reasoning"
+                      >
+                        <Icon name="volume" size={13} />
+                      </button>
+                    </div>
+                    <div className="entry-text">
+                      {entry.text ? <StructuredText text={entry.text} /> : "…"}
+                      {entry.status === "streaming" ? <span className="caret" /> : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          <div ref={endRef} />
+        </div>
+      </section>
+
+      {selected ? (
+        <>
+          <button
+            type="button"
+            className="session-details-backdrop"
+            aria-hidden="true"
+            tabIndex={-1}
+            onClick={() => setSelectedId(null)}
+          />
+          <aside
+            id="reasoning-details-sidebar"
+            className="session-details-sidebar"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reasoning-details-title"
+            data-testid="reasoning-detail-sidebar"
+          >
+            <header className="session-details-head">
+              <div>
+                <span className="eyebrow">{t("reasoning.details.eyebrow")}</span>
+                <h2 id="reasoning-details-title">
+                  {selected.engine}/{selected.model}
+                </h2>
+              </div>
+              <button
+                ref={closeRef}
+                type="button"
+                className="icon-button"
+                onClick={() => setSelectedId(null)}
+                aria-label={t("reasoning.details.close")}
+                title={t("reasoning.details.close")}
+              >
+                <Icon name="close" size={15} />
+              </button>
+            </header>
+            <div className="session-details-body">
+              <div className="session-details-row">
+                <span className="session-details-label">
+                  {t("reasoning.details.status")}
+                </span>
+                <span
+                  className={`badge ${
+                    selected.status === "streaming"
+                      ? "badge-warn"
+                      : "badge-accent"
+                  }`}
                 >
-                  <div className="entry-meta">
-                    <span className="badge badge-accent">
-                      {entry.engine}/{entry.model}
-                    </span>
-                    {entry.latency_ms != null ? (
-                      <span className="muted">
-                        {t("reasoning.latency", { ms: entry.latency_ms })}
-                      </span>
-                    ) : (
-                      <span className="muted">{t("reasoning.streaming")}</span>
-                    )}
-                    {entry.totalTokens != null ? (
-                      <span className="muted" title={tokenBreakdown}>
-                        {t("reasoning.tokens", { count: entry.totalTokens })}
-                      </span>
-                    ) : null}
-                    {tokensPerSecond ? (
-                      <span className="muted">
-                        {t("reasoning.tps", { value: tokensPerSecond })}
-                      </span>
-                    ) : null}
-                    {ttsLatency != null ? (
-                      <span className="muted">
-                        {t("reasoning.tts", { ms: ttsLatency })}
-                      </span>
-                    ) : null}
-                    {entry.pendingActions > 0 ? (
-                      <span className="muted">
-                        {t("reasoning.actions", { count: entry.pendingActions })}
-                      </span>
-                    ) : null}
-                    <button
-                      type="button"
-                      className={`icon-button tiny ${speaking ? "is-speaking" : ""}`}
-                      onClick={() => onSpeak(entry.id, entry.text)}
-                      disabled={entry.status === "streaming"}
-                      aria-label={t("reasoning.speak")}
-                      title={t("reasoning.speak")}
-                      data-testid="speak-reasoning"
-                    >
-                      <Icon name="volume" size={13} />
-                    </button>
-                  </div>
-                  <div className="entry-text">
-                    {entry.text ? <StructuredText text={entry.text} /> : "…"}
-                    {entry.status === "streaming" ? <span className="caret" /> : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-        <div ref={endRef} />
-      </div>
-    </section>
+                  {selected.status === "streaming"
+                    ? t("reasoning.details.streaming")
+                    : t("reasoning.details.done")}
+                </span>
+              </div>
+              <section className="processing-detail-section">
+                <span className="eyebrow">{t("reasoning.details.result")}</span>
+                <div className="processing-detail-text">
+                  {selected.text ? (
+                    <StructuredText text={selected.text} />
+                  ) : (
+                    t("reasoning.details.noResult")
+                  )}
+                </div>
+              </section>
+              {selected.prompt ? (
+                <section className="processing-detail-section">
+                  <span className="eyebrow">{t("reasoning.details.prompt")}</span>
+                  <p className="processing-detail-text">{selected.prompt}</p>
+                </section>
+              ) : null}
+              {linkedActions.length ? (
+                <section className="processing-detail-section">
+                  <span className="eyebrow">
+                    {t("reasoning.details.linkedActions")}
+                  </span>
+                  <ul className="processing-related-list">
+                    {linkedActions.map((action) => (
+                      <li key={action.id} className="processing-related-item">
+                        <div className="reasoning-linked-action">
+                          <code>{action.type}</code>
+                          {actionPayloadSummary(action) ? (
+                            <span>{actionPayloadSummary(action)}</span>
+                          ) : null}
+                        </div>
+                        <span className={`pill pill-${action.status}`}>
+                          {ACTION_STATUS_KEYS[action.status]
+                            ? t(
+                                ACTION_STATUS_KEYS[action.status] as
+                                  | "action.status.executed"
+                                  | "action.status.rejected"
+                                  | "action.status.proposed"
+                                  | "action.status.todo"
+                                  | "action.status.doing"
+                                  | "action.status.done",
+                              )
+                            : action.status}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+              <table className="processing-detail-table">
+                <tbody>
+                  <tr>
+                    <th scope="row">{t("reasoning.details.engine")}</th>
+                    <td>{selected.engine}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">{t("reasoning.details.model")}</th>
+                    <td>{selected.model}</td>
+                  </tr>
+                  {selected.trigger ? (
+                    <tr>
+                      <th scope="row">{t("reasoning.details.trigger")}</th>
+                      <td>{selected.trigger}</td>
+                    </tr>
+                  ) : null}
+                  <tr>
+                    <th scope="row">{t("reasoning.details.pendingActions")}</th>
+                    <td>{selected.pendingActions}</td>
+                  </tr>
+                  {selected.latency_ms != null ? (
+                    <tr>
+                      <th scope="row">{t("reasoning.details.duration")}</th>
+                      <td>
+                        {(selected.latency_ms / 1000).toFixed(1)} s
+                      </td>
+                    </tr>
+                  ) : null}
+                  {selected.promptTokens != null ? (
+                    <tr>
+                      <th scope="row">
+                        {t("reasoning.details.promptTokens")}
+                      </th>
+                      <td>{selected.promptTokens}</td>
+                    </tr>
+                  ) : null}
+                  {selected.completionTokens != null ? (
+                    <tr>
+                      <th scope="row">
+                        {t("reasoning.details.completionTokens")}
+                      </th>
+                      <td>{selected.completionTokens}</td>
+                    </tr>
+                  ) : null}
+                  {selected.totalTokens != null ? (
+                    <tr>
+                      <th scope="row">{t("reasoning.details.totalTokens")}</th>
+                      <td>{selected.totalTokens}</td>
+                    </tr>
+                  ) : null}
+                  <tr>
+                    <th scope="row">{t("reasoning.details.id")}</th>
+                    <td>
+                      <code>{selected.id}</code>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </aside>
+        </>
+      ) : null}
+    </>
   );
 }
 

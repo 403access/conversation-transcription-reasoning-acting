@@ -572,6 +572,7 @@ export function SessionPage() {
       speech={state.speech}
       onSpeak={speakReasoning}
       onStop={stopSpeech}
+      actions={state.actions}
     />
   );
   const actionsPanel = (

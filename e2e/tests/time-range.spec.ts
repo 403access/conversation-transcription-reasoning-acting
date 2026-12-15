@@ -616,5 +616,18 @@ test("processing log items open their details sidebar", async ({
   await page.keyboard.press("Escape");
   await expect(actionSidebar).toHaveCount(0);
 
+  await page.getByTestId("reasoning-entry").first().click();
+  const reasoningSidebar = page.getByTestId("reasoning-detail-sidebar");
+  await expect(reasoningSidebar).toBeVisible();
+  await expect(reasoningSidebar).toContainText("Reasoning details");
+  await expect(reasoningSidebar).toContainText("Reasoning result");
+  await expect(reasoningSidebar).toContainText("Engine");
+  await expect(reasoningSidebar).toContainText("Model");
+  await expect(
+    reasoningSidebar.locator("table.processing-detail-table"),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(reasoningSidebar).toHaveCount(0);
+
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
