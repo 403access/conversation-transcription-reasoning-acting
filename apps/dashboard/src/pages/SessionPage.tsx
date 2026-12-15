@@ -436,6 +436,53 @@ export function SessionPage() {
     setActiveProfileId(null);
     storeActiveLayoutProfileId(null);
   };
+  const renameLayoutProfile = (id: string, name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const current = layoutProfiles.find((profile) => profile.id === id);
+    if (!current) return;
+    if (
+      layoutProfiles.some(
+        (profile) =>
+          profile.id !== id &&
+          profile.name.toLowerCase() === trimmed.toLowerCase(),
+      )
+    ) {
+      return;
+    }
+    const next = layoutProfiles.map((profile) =>
+      profile.id === id ? { ...profile, name: trimmed } : profile,
+    );
+    setLayoutProfiles(next);
+    storeLayoutProfiles(next);
+  };
+  const deleteLayoutProfile = (id: string) => {
+    const next = layoutProfiles.filter((profile) => profile.id !== id);
+    setLayoutProfiles(next);
+    storeLayoutProfiles(next);
+    if (activeProfileId === id) {
+      resetLayoutView();
+    }
+  };
+  const overwriteLayoutProfile = (id: string) => {
+    if (!layoutProfiles.some((profile) => profile.id === id)) return;
+    const next = layoutProfiles.map((profile) =>
+      profile.id === id
+        ? {
+            ...profile,
+            layout: liveLayout,
+            style: liveStyle,
+            merged: liveMerged,
+            areas: [...visibleAreas],
+            paneSizes,
+          }
+        : profile,
+    );
+    setLayoutProfiles(next);
+    storeLayoutProfiles(next);
+    setActiveProfileId(id);
+    storeActiveLayoutProfileId(id);
+  };
   const saveLayoutProfile = (name: string) => {
     const trimmed = name.trim();
     if (!trimmed) return;
@@ -1007,6 +1054,9 @@ export function SessionPage() {
                     onSelect={selectLayoutProfile}
                     onReset={resetLayoutView}
                     onCreate={saveLayoutProfile}
+                    onRename={renameLayoutProfile}
+                    onDelete={deleteLayoutProfile}
+                    onOverwrite={overwriteLayoutProfile}
                   />
                 </div>
               ) : null}

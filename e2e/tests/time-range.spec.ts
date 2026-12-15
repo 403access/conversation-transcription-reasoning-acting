@@ -962,3 +962,69 @@ test("layout profiles persist only explicitly saved arrangements", async ({
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
+
+test("layout profiles can be overwritten, renamed and deleted", async ({
+  page,
+  request,
+}) => {
+  const created = await request.post(`${CORE}/api/sessions`, {
+    data: { title: "layout profile editing e2e" },
+  });
+  expect(created.status()).toBe(201);
+  const session = await created.json();
+
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/sessions/${session.id}`);
+
+  const profileTrigger = page.getByTestId("layout-profile-trigger");
+  await profileTrigger.click();
+  await page.getByTestId("layout-profile-name").fill("Alpha");
+  await page.getByTestId("layout-profile-submit").click();
+  await expect(profileTrigger).toContainText("Alpha");
+  await expect(profileTrigger).toHaveClass(/dropdown-trigger/);
+
+  await page.getByRole("button", { name: "Layout style" }).click();
+  await page.getByRole("option", { name: /Rectangular joined/ }).click();
+  await expect(page.locator(".live-tabpanel")).toHaveClass(/live-style-flat/);
+
+  await profileTrigger.click();
+  await page
+    .getByRole("button", { name: "Overwrite Alpha with current layout" })
+    .click();
+  await expect(profileTrigger).toContainText("Alpha");
+  await page.reload();
+  await expect(profileTrigger).toContainText("Alpha");
+  await expect(page.locator(".live-tabpanel")).toHaveClass(/live-style-flat/);
+
+  await profileTrigger.click();
+  await page.getByRole("button", { name: "Rename Alpha" }).click();
+  await expect(page.getByTestId("layout-profile-modal")).toContainText(
+    "Rename layout profile",
+  );
+  await page.getByTestId("layout-profile-name").fill("Beta");
+  await page.getByTestId("layout-profile-submit").click();
+  await expect(profileTrigger).toContainText("Beta");
+  await page.reload();
+  await expect(profileTrigger).toContainText("Beta");
+  await expect(page.locator(".live-tabpanel")).toHaveClass(/live-style-flat/);
+
+  await profileTrigger.click();
+  await page.getByRole("button", { name: "Delete Beta" }).click();
+  await expect(page.getByTestId("layout-profile-modal")).toContainText(
+    "Delete layout profile",
+  );
+  await page.getByTestId("layout-profile-delete-confirm").click();
+  await expect(profileTrigger).toHaveClass(/button/);
+  await expect(profileTrigger).not.toHaveClass(/dropdown-trigger/);
+  await expect(profileTrigger).toContainText("Save layout");
+  await expect(page.locator(".live-tabpanel")).not.toHaveClass(/live-style-flat/);
+
+  await page.reload();
+  await expect(page.getByTestId("layout-profile-trigger")).toContainText(
+    "Save layout",
+  );
+  await expect(page.locator(".live-tabpanel")).not.toHaveClass(/live-style-flat/);
+
+  await request.delete(`${CORE}/api/sessions/${session.id}`);
+});

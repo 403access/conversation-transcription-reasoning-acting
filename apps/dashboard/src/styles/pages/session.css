@@ -555,6 +555,72 @@
   font-size: 12px;
 }
 
+.layout-profile-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding-right: 3px;
+}
+
+.layout-profile-row.is-selected {
+  border-color: rgba(92, 242, 182, 0.24);
+  background: rgba(92, 242, 182, 0.07);
+}
+
+.layout-profile-row .dropdown-option {
+  flex: 1;
+  min-width: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.layout-profile-row .dropdown-option:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.layout-profile-row .dropdown-option.is-selected {
+  border-color: transparent;
+  background: transparent;
+}
+
+.layout-profile-row-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+}
+
+.layout-profile-row-action {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #6f8782;
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+}
+
+.layout-profile-row-action:hover,
+.layout-profile-row-action:focus-visible {
+  color: var(--accent);
+  border-color: rgba(92, 242, 182, 0.32);
+  background: rgba(92, 242, 182, 0.09);
+}
+
+.layout-profile-row-action.is-danger:hover,
+.layout-profile-row-action.is-danger:focus-visible {
+  color: var(--danger);
+  border-color: rgba(255, 128, 128, 0.36);
+  background: rgba(255, 128, 128, 0.1);
+}
+
 .layout-profile-modal {
   position: fixed;
   top: 50%;
@@ -624,6 +690,17 @@
 
 .layout-profile-field input:focus {
   border-color: rgba(92, 242, 182, 0.42);
+}
+
+.layout-profile-modal .layout-profile-note {
+  margin-top: -6px;
+  color: #7f9892;
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.layout-profile-modal .layout-profile-note.is-error {
+  color: var(--danger);
 }
 
 .layout-profile-modal-actions {

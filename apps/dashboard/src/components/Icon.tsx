@@ -38,7 +38,9 @@ export type IconName =
   | "bolt"
   | "gauge"
   | "search"
-  | "info";
+  | "info"
+  | "edit"
+  | "save";
 
 const paths: Record<IconName, ReactNode> = {
   mic: (
@@ -244,6 +246,19 @@ const paths: Record<IconName, ReactNode> = {
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5" />
       <path d="M12 8h.01" />
+    </>
+  ),
+  edit: (
+    <>
+      <path d="M4 20h4L19 9l-4-4L4 16z" />
+      <path d="M13.5 6.5l4 4" />
+    </>
+  ),
+  save: (
+    <>
+      <path d="M5 3h11l3 3v15H5z" />
+      <path d="M8 3v6h8V3" />
+      <path d="M8 13h8v6H8z" />
     </>
   ),
 };
