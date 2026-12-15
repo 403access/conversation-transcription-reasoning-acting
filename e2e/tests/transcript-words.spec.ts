@@ -129,6 +129,18 @@ test("each transcript row has a play button and waveform for its audio slice", a
   await expect(page.getByTestId("transcript-detail-sidebar")).toHaveCount(0);
 
   await rows.first().locator(".transcript-time").click();
+  expect(
+    await page.locator(".transcript-body").evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.paddingLeft, style.paddingRight].join("|");
+    }),
+  ).toBe("0px|0px");
+  expect(
+    await page.locator(".transcript-line").first().evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.paddingRight, style.borderRadius].join("|");
+    }),
+  ).toBe("0px|0px");
   const detail = page.getByTestId("transcript-detail-sidebar");
   await expect(detail).toBeVisible();
   await expect(detail).toContainText("Transcript details");
