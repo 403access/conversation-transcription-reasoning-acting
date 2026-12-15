@@ -84,8 +84,8 @@ from ctra.recordings import (
     recording_size,
     recordings_usage,
     remove_recording,
-    waveform_peaks,
     wav_header,
+    waveform_peaks,
 )
 from ctra.resources import (
     asr_catalog_entry,
