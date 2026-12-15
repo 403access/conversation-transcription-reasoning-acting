@@ -56,8 +56,9 @@ Part of [T-09 · Ensemble ASR](./index.md). Detailed design:
 
 - [x] Implement word normalisation and alignment from E-1 in runtime code
       behind a pure function.
-- [x] Apply configured weights/tie-breaks; keep fusion CPU cost bounded for
-      long utterances (offline simulation over 500 clips completes in seconds).
+- [x] Apply configured weights/tie-breaks plus weighted deletion votes and
+      insertion-confidence pruning; keep fusion CPU cost bounded for long
+      utterances (offline simulation over 500 clips completes in seconds).
 - [x] Fall back to a successful candidate when the primary is empty/failed and
       fail visibly when all candidates fail.
 - [x] Add deterministic unit tests with hand-crafted candidate sets covering

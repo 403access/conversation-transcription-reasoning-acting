@@ -21,11 +21,11 @@
         "parakeet-tdt-0.6b-v3"
       ],
       "primary": "large-v3",
-      "wer": 0.1015,
+      "wer": 0.0929,
       "best_single": 0.0979,
       "best_single_model": "large-v3",
       "oracle": 0.08,
-      "gain": -0.0036,
+      "gain": 0.005,
       "clips": 500
     },
     "balanced": {
@@ -35,11 +35,11 @@
         "apple-speech"
       ],
       "primary": "medium",
-      "wer": 0.1125,
+      "wer": 0.0988,
       "best_single": 0.1155,
       "best_single_model": "medium",
       "oracle": 0.085,
-      "gain": 0.003,
+      "gain": 0.0167,
       "clips": 500
     },
     "low-latency": {
@@ -49,11 +49,11 @@
         "apple-speech"
       ],
       "primary": "small",
-      "wer": 0.1295,
+      "wer": 0.1183,
       "best_single": 0.1477,
       "best_single_model": "small",
       "oracle": 0.0906,
-      "gain": 0.0182,
+      "gain": 0.0294,
       "clips": 500
     },
     "english-vosk": {
@@ -63,11 +63,11 @@
         "vosk-model-small-en-us-0.15"
       ],
       "primary": "large-v3",
-      "wer": 0.2005,
+      "wer": 0.0979,
       "best_single": 0.0979,
       "best_single_model": "large-v3",
       "oracle": 0.0868,
-      "gain": -0.1026,
+      "gain": 0.0,
       "clips": 500
     },
     "all": {
@@ -85,11 +85,11 @@
         "vosk-model-small-en-us-0.15"
       ],
       "primary": "tiny",
-      "wer": 0.3178,
+      "wer": 0.0937,
       "best_single": 0.0979,
       "best_single_model": "large-v3",
       "oracle": 0.0727,
-      "gain": -0.2199,
+      "gain": 0.0042,
       "clips": 500
     }
   },

@@ -146,7 +146,10 @@ stored transcripts through the same fusion function without loading models;
 `GET/POST /api/eval/asr/ensemble` powers the Accuracy page's Ensemble tab. The
 15 Dec 2026 report is under `reports/asr-accuracy/2026-12-15/`, including the
 real 500-clip Vosk benchmark (`vosk-results.json`; Vosk small English measured
-81.8% WER overall / 33.5% on English clips, so gate G1 fails).
+81.8% WER overall / 33.5% on English clips, so gate G1 fails) and fusion
+regression tests for insertion pruning and deletion voting. The improved fusion
+reports 9.29% quality, 9.88% balanced and 11.83% low-latency ROVER WER (500
+clips) versus 9.79%, 11.55% and 14.77% best single respectively.
 
 The original 57 fixtures are committed as 16 kHz mono WAVs and `.txt`
 references, so they run offline out of the box. The 200 bulk entries commit

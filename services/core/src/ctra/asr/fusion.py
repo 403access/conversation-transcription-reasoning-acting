@@ -24,6 +24,12 @@ DEFAULT_MODEL_WEIGHTS: dict[str, float] = {
 }
 
 
+# A slot inserted by candidates that is absent from the primary still needs at
+# least half of the valid candidates' total weight to survive. Without this,
+# weak models inject spurious words into every fused utterance.
+INSERTION_CONFIDENCE = 0.5
+
+
 def model_weight(model: str) -> float:
     return DEFAULT_MODEL_WEIGHTS.get(model, 0.5)
 
@@ -111,8 +117,12 @@ def fuse_candidates(
     """Vote word-by-word across successful candidates.
 
     Candidates are aligned incrementally against the current consensus. Each
-    slot keeps the weighted vote per token; the highest weight wins and ties
-    prefer the primary model's text, then the earlier candidate.
+    slot keeps weighted votes for tokens plus a deletion vote (``None``) when a
+    later candidate omits the slot's word. The highest non-deletion weight
+    wins; deletion wins only when strictly heavier than the best token, and
+    inserted slots absent from the primary need at least half the total valid
+    candidate weight (``INSERTION_CONFIDENCE``) to survive. Ties prefer the
+    primary model's text, then earlier candidates.
     """
     serialized = tuple(
         {
@@ -140,26 +150,32 @@ def fuse_candidates(
     primary = next((c for c in ordered if primary_model and c.model == primary_model), ordered[0])
     primary_valid = primary_model is None or primary.model == primary_model
     primary_tokens = _tokens(primary.text)
-    slots: list[dict[str, float]] = []
+    slots: list[dict[str | None, float]] = []
     displays: list[dict[str, str]] = []
+    is_primary_slot: list[bool] = []
     for key, display in primary_tokens:
         slots.append({key: primary.weight})
         displays.append({key: display})
+        is_primary_slot.append(True)
+    total_weight = sum(candidate.weight for candidate in ordered)
 
     for candidate in ordered[1:]:
         tokens = _tokens(candidate.text)
-        consensus = [max(slot.items(), key=lambda item: item[1])[0] for slot in slots]
+        consensus: list[str] = []
+        for slot in slots:
+            non_deleted = [(key, weight) for key, weight in slot.items() if key is not None]
+            consensus.append(max(non_deleted, key=lambda item: item[1])[0] if non_deleted else "")
         ops = _align(consensus, [key for key, _ in tokens])
-        # Simpler forward rebuild using aligned slots:
-        new_slots: list[dict[str, float]] = []
+        new_slots: list[dict[str | None, float]] = []
         new_displays: list[dict[str, str]] = []
+        new_primary: list[bool] = []
         cursor = 0
         for op, ref_idx, hyp_idx in ops:
             if op in {"M", "S", "D"} and ref_idx is not None:
                 while cursor < ref_idx:
-                    key = consensus[cursor]
-                    new_slots.append({key: slots[cursor][key]})
-                    new_displays.append({key: displays[cursor][key]})
+                    new_slots.append(dict(slots[cursor]))
+                    new_displays.append(dict(displays[cursor]))
+                    new_primary.append(is_primary_slot[cursor])
                     cursor += 1
                 slot = dict(slots[ref_idx])
                 disp = dict(displays[ref_idx])
@@ -167,23 +183,38 @@ def fuse_candidates(
                     key, display = tokens[hyp_idx]
                     slot[key] = slot.get(key, 0.0) + candidate.weight
                     disp.setdefault(key, display)
+                elif op == "D":
+                    slot[None] = slot.get(None, 0.0) + candidate.weight
                 new_slots.append(slot)
                 new_displays.append(disp)
+                new_primary.append(is_primary_slot[ref_idx])
                 cursor = ref_idx + 1
             elif op == "I" and hyp_idx is not None:
                 key, display = tokens[hyp_idx]
                 new_slots.append({key: candidate.weight})
                 new_displays.append({key: display})
+                new_primary.append(False)
         while cursor < len(slots):
-            key = consensus[cursor]
-            new_slots.append({key: slots[cursor][key]})
-            new_displays.append({key: displays[cursor][key]})
+            new_slots.append(dict(slots[cursor]))
+            new_displays.append(dict(displays[cursor]))
+            new_primary.append(is_primary_slot[cursor])
             cursor += 1
-        slots, displays = new_slots, new_displays
+        slots, displays, is_primary_slot = new_slots, new_displays, new_primary
 
     output_tokens: list[str] = []
-    for slot, disp in zip(slots, displays, strict=True):
-        winner = max(slot.items(), key=lambda item: item[1])[0]
+    for slot, disp, primary_slot in zip(slots, displays, is_primary_slot, strict=True):
+        non_deleted = [(key, weight) for key, weight in slot.items() if key is not None]
+        if not non_deleted:
+            continue
+        winner, winner_weight = max(non_deleted, key=lambda item: item[1])
+        if slot.get(None, 0.0) > winner_weight:
+            continue
+        if (
+            not primary_slot
+            and total_weight > 0
+            and winner_weight < INSERTION_CONFIDENCE * total_weight
+        ):
+            continue
         output_tokens.append(disp.get(winner, winner))
     text = _join(output_tokens)
     return FusionResult(

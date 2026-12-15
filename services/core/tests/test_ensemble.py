@@ -246,3 +246,47 @@ async def test_disabling_ensemble_releases_extra_lease(tmp_path: Path) -> None:
     assert stats["small"]["refcount"] == 1
     assert stats["tiny"]["refcount"] == 0
     await hub.close_all()
+
+
+def test_fusion_prunes_low_support_insertions_but_keeps_consensus_insertions() -> None:
+    pruned = fuse_candidates(
+        [
+            FusionCandidate("large-v3", "hello world", weight=1.0),
+            FusionCandidate("small", "hello tiny world", weight=0.6),
+            FusionCandidate("parakeet-tdt-0.6b-v3", "hello world", weight=0.65),
+        ],
+        primary_model="large-v3",
+    )
+    assert pruned.text == "hello world"
+
+    consensus = fuse_candidates(
+        [
+            FusionCandidate("large-v3", "hello world", weight=1.0),
+            FusionCandidate("small", "hello big world", weight=0.6),
+            FusionCandidate("parakeet-tdt-0.6b-v3", "hello big world", weight=0.65),
+        ],
+        primary_model="large-v3",
+    )
+    assert consensus.text == "hello big world"
+
+
+def test_fusion_votes_deletions_and_keeps_tied_words() -> None:
+    deleted = fuse_candidates(
+        [
+            FusionCandidate("large-v3", "hello very world", weight=1.0),
+            FusionCandidate("small", "hello world", weight=0.7),
+            FusionCandidate("parakeet-tdt-0.6b-v3", "hello world", weight=0.7),
+        ],
+        primary_model="large-v3",
+    )
+    assert deleted.text == "hello world"
+
+    tied = fuse_candidates(
+        [
+            FusionCandidate("large-v3", "hello very world", weight=1.0),
+            FusionCandidate("small", "hello world", weight=0.6),
+            FusionCandidate("parakeet-tdt-0.6b-v3", "hello world", weight=0.4),
+        ],
+        primary_model="large-v3",
+    )
+    assert tied.text == "hello very world"

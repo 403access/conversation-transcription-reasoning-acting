@@ -21,10 +21,12 @@ including traditional non-Whisper engines such as Vosk/Kaldi — fuse their
 outputs, and improve transcript quality **only when the measured latency,
 memory and accuracy trade-off is good enough**?
 
-Short answer: technically yes, and the low-latency pool improves on its best
-single model on the tracked 500-clip catalog. Quality-first Whisper pools are
-correlated and do not beat `large-v3` with this weighted-ROVER prototype, so the
-feature stays opt-in and evidence-gated rather than a default.
+Short answer: technically yes. With weighted deletion voting and
+insertion-confidence pruning, the quality, balanced and low-latency pools beat
+their best single models on the tracked 500-clip catalog (overall WER), with
+low-latency gaining the most. Vosk adds no gain and some small language slices
+still regress, so the feature stays opt-in and evidence-gated rather than a
+default.
 
 ## Current state
 
@@ -41,6 +43,7 @@ feature stays opt-in and evidence-gated rather than a default.
   candidates contribute no vote and are reported with an error.
 - `fuse_candidates` (`ctra/asr/fusion.py`) is a deterministic pure weighted
   ROVER implementation: normalised token alignment, inverse-WER model weights,
+  weighted deletion votes, insertion-confidence pruning at 50% support,
   primary-first tie-breaking, and a fallback to a successful candidate when the
   primary is empty or failed. If every candidate fails, the utterance error
   path is unchanged and visible.
@@ -126,18 +129,27 @@ uv run --project services/core python services/core/scripts/eval_ensemble.py \
   --json reports/asr-accuracy/2026-12-15/ensemble-simulation.json
 ```
 
-| Pool | Best single | ROVER | Oracle | Gain | Clips | Gate G0 (≥0.5 pt gain) |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| quality: `large-v3` + turbo + Parakeet | 9.79% | 10.15% | 8.00% | −0.36 pt | 500 | ❌ fails (regression) |
-| balanced: `medium` + Parakeet + Apple | 11.55% | 11.25% | 8.50% | +0.30 pt | 500 | ❌ marginal |
-| low-latency: `small` + Parakeet + Apple | 14.77% | 12.95% | 9.06% | +1.82 pt | 500 | ✅ passes |
-| `large-v3` + Parakeet + Vosk | 9.79% | 20.05% | 8.68% | −10.26 pt | 500 | ❌ fails (Vosk insertions pollute votes) |
-| all models | 9.79% | 31.78% | 7.27% | −21.99 pt | 500 | ❌ fails (weak `.en`/Vosk models) |
+This run uses the improved fusion: deletion votes remove words omitted by the
+weighted majority, and inserted words absent from the primary require at least
+50% of total candidate weight (`INSERTION_CONFIDENCE = 0.5`) to survive.
 
-Conclusion: only the low-latency pool should be recommended as an opt-in
-ensemble default until the fusion algorithm improves. Quality-first Whisper
-ensembles currently hurt, and mixing every weak model into one pool pollutes
-votes. The raw results are in `ensemble-simulation.json`.
+| Pool | Best single | ROVER | Oracle | Gain | Clips | Overall G0 (≥0.5 pt gain) |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| quality: `large-v3` + turbo + Parakeet | 9.79% | **9.29%** | 8.00% | +0.50 pt | 500 | ✅ passes overall |
+| balanced: `medium` + Parakeet + Apple | 11.55% | **9.88%** | 8.50% | +1.67 pt | 500 | ✅ passes overall |
+| low-latency: `small` + Parakeet + Apple | 14.77% | **11.83%** | 9.06% | +2.94 pt | 500 | ✅ passes overall |
+| `large-v3` + Parakeet + Vosk | 9.79% | 9.79% | 8.68% | 0.00 pt | 500 | ❌ no gain (Vosk ignored) |
+| all models | 9.79% | 9.37% | 7.27% | +0.42 pt | 500 | ❌ below target (still beats single) |
+
+Conclusion: the improved fusion turns the earlier regressions into gains for
+the three Whisper/Parakeet/Apple pools. The low-latency pool has the largest
+gain (+2.94 pt vs `small`) and balanced reaches 9.88%, close to `large-v3`'s
+9.79% with much lower latency. Vosk no longer hurts because low-support
+insertions are pruned, but it adds no gain so gate G1 still fails for that model
+pack. Slice caveats remain: overall G0 margins pass, but a few small language
+slices (for example Japanese, Chinese, Dutch, Polish) still regress versus the
+best single model in their slice; do not treat the overall WER as a guarantee
+for every language. The raw results are in `ensemble-simulation.json`.
 
 The same comparison is available interactively on the Accuracy page's
 **Ensemble** tab: choose preset pools or a custom candidate list/primary,
@@ -173,12 +185,13 @@ with raw rows archived at
 
 Even restricted to English clips, Vosk is 33.5% WER against 12.1% for
 `large-v3` and 14.6% for Parakeet; across all 500 clips it only beats
-`large-v3` on 1 clip (6 ties). Fusing `large-v3` + Parakeet + Vosk with its
-measured inverse-WER weight (0.12) still produces **20.05%** WER versus 9.79%
-for `large-v3` alone because low-weight insertions inflate the consensus. Gate
-G1 fails for this pack: keep the adapter as an optional diagnostic/experimental
-voter, do not recommend it in ensemble profiles, and use it as a motivating
-case for insertion-threshold fusion improvements.
+`large-v3` on 1 clip (6 ties). With insertion-confidence pruning and its
+measured inverse-WER weight (0.12), the `large-v3` + Parakeet + Vosk pool
+returns to **9.79%** — no regression versus `large-v3`, but no gain either
+(effectively ignored). Gate G1 fails for this pack: keep the adapter as an
+optional diagnostic/experimental voter, do not recommend it in ensemble
+profiles, and note that the earlier 20.05% regression motivated the
+insertion-threshold improvement.
 
 Other traditional options considered, but not integrated:
 
@@ -217,8 +230,13 @@ Other traditional options considered, but not integrated:
 - Normalise candidate text into word/punctuation tokens, ignoring case and
   apostrophe/hyphen joins in votes while preserving display punctuation.
 - Align words across candidates with deterministic edit-distance alignment
-  against the evolving consensus, accumulate weighted votes per slot, and break
-  ties by primary-first order then weight.
+  against the evolving consensus, accumulate weighted token votes plus weighted
+  deletion votes per slot, and break ties by primary-first order then weight.
+  Deletion wins only when strictly heavier than the best token; ties keep the
+  word.
+- Inserted slots absent from the primary need at least 50% of total valid
+  candidate weight (`INSERTION_CONFIDENCE`) to survive, so single weak
+  candidates cannot inject spurious words.
 - Weights come from the 500-clip benchmark via `DEFAULT_MODEL_WEIGHTS` and can
   be overridden on `EnsembleTranscriber`.
 - If the primary candidate fails or is empty, a successful candidate can still
@@ -271,8 +289,8 @@ An ensemble is only recommended for profiles whose measured budgets pass:
 - Do Parakeet/Apple/Vosk expose or allow usable word or segment confidence
   cheaply, or is weighted ROVER without confidence sufficient? Whisper's
   segment `avg_logprob` is not wired into voting yet.
-- Should fusion drop low-weight insertion slots or use a confusion-network
-  threshold to stop weak candidates from adding words?
+- Should weights be calibrated per language or by candidate reliability on the
+  current session's slices, rather than one global inverse-WER weight?
 - What is the right latency budget for live conversation versus recorded-audio
   replay, and should the two have separate ensemble profiles?
 - Should a built-in opt-in low-latency ensemble profile ship once live

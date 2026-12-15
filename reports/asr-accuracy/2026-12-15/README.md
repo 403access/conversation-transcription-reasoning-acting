@@ -23,22 +23,31 @@ uv run --project services/core --extra stt-vosk python services/core/scripts/eva
 | --- | ---: | ---: | ---: | ---: | ---: |
 | vosk-model-small-en-us-0.15 | 81.8% | 33.5% | 1482 ms | 7.0× | 0 |
 
-Vosk only beats `large-v3` on 1 of 500 clips (6 ties). Even at its inverse-WER
-weight of 0.12, the `large-v3` + Parakeet + Vosk pool reaches 20.05% WER versus
-9.79% for `large-v3` alone, so gate G1 fails for this model pack.
+Vosk only beats `large-v3` on 1 of 500 clips (6 ties). With deletion voting and
+insertion-confidence pruning at its inverse-WER weight of 0.12, the
+`large-v3` + Parakeet + Vosk pool returns 9.79% WER — neutral versus
+`large-v3` (the earlier unpruned prototype regressed to 20.05%), so gate G1
+still fails because Vosk adds no useful diversity.
 
 ## ROVER pools
 
-| Pool | Best single | ROVER | Oracle | Gain | Clips | Gate G0 (≥0.5 pt gain) |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| quality: large-v3 + turbo + Parakeet | 9.79% | 10.15% | 8.00% | −0.36 pt | 500 | ❌ fails (regression) |
-| balanced: medium + Parakeet + Apple | 11.55% | 11.25% | 8.50% | +0.30 pt | 500 | ❌ marginal |
-| low-latency: small + Parakeet + Apple | 14.77% | 12.95% | 9.06% | +1.82 pt | 500 | ✅ passes |
-| english-vosk: large-v3 + Parakeet + Vosk | 9.79% | 20.05% | 8.68% | −10.26 pt | 500 | ❌ fails (Vosk insertions) |
-| all models | 9.79% | 31.78% | 7.27% | −21.99 pt | 500 | ❌ fails (weak .en/Vosk models) |
+Fusion uses weighted deletion votes and prunes insertions that lack at least
+half of the total candidate weight; without those rules the same rows produced
+the earlier regressions (quality 10.15%, balanced 11.25%, low-latency 12.95%,
+english-vosk 20.05%, all 31.78%).
 
-Conclusion: the fusion pipeline improves the low-latency pool enough to be
-useful, while quality-first Whisper ensembles and Vosk do not beat single
-`large-v3` with this weighted ROVER prototype. Only the low-latency pool should
-be recommended as an opt-in ensemble default until the fusion algorithm
-improves. Raw pool results are in `ensemble-simulation.json`.
+| Pool | Best single | ROVER | Oracle | Gain | Clips | Overall G0 (≥0.5 pt gain) |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| quality: large-v3 + turbo + Parakeet | 9.79% | 9.29% | 8.00% | +0.50 pt | 500 | ✅ passes overall |
+| balanced: medium + Parakeet + Apple | 11.55% | 9.88% | 8.50% | +1.67 pt | 500 | ✅ passes overall |
+| low-latency: small + Parakeet + Apple | 14.77% | 11.83% | 9.06% | +2.94 pt | 500 | ✅ passes overall |
+| english-vosk: large-v3 + Parakeet + Vosk | 9.79% | 9.79% | 8.68% | 0.00 pt | 500 | ❌ no gain (Vosk neutral) |
+| all models | 9.79% | 9.37% | 7.27% | +0.42 pt | 500 | ❌ below target (still improves) |
+
+Conclusion: deletion voting plus insertion-confidence pruning turns the
+quality, balanced and low-latency pools into overall improvements over their
+best single models; low-latency has the largest gain (+2.94 pt). Vosk is now
+neutral rather than harmful but still adds no gain. A few small language slices
+still regress versus the best single model in that slice, so per-slice review
+remains required before claiming full G0. Raw pool results are in
+`ensemble-simulation.json`.

@@ -59,7 +59,10 @@ Part of [T-09 · Ensemble ASR](./index.md). Detailed design:
 ### ENS-5.4 · Rollout and decision record — 🚧
 
 - [ ] Apply gates G0–G3 per candidate pool and write the decision record
-      (G0 documented; G2/G3 live latency/memory measurements pending).
+      (G0 documented: quality 9.29%, balanced 9.88% and low-latency 11.83%
+      beat best single overall after deletion/insertion voting, with small
+      language-slice regressions; G2/G3 live latency/memory measurements
+      pending).
 - [ ] Ship only passing profiles as opt-in defaults-off; document resource
       requirements and expected gains. Supported via session/profile `asr_ensemble`
       setting; no built-in ensemble profile has been added yet.
