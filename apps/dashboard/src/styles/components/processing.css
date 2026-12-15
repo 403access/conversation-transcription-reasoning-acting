@@ -232,9 +232,26 @@
   border-bottom: 1px solid var(--line-soft);
 }
 
-.processing-detail-table tr:last-child th,
-.processing-detail-table tr:last-child td {
+.processing-detail-table tbody:last-child tr:last-child th,
+.processing-detail-table tbody:last-child tr:last-child td {
   border-bottom: none;
+}
+
+.processing-detail-table tr.processing-detail-group th {
+  width: auto;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  background: rgba(255, 255, 255, 0.03);
+  color: #8aa29c;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.processing-detail-table tbody + tbody tr.processing-detail-group th {
+  border-top: 1px solid var(--line-soft);
 }
 
 .processing-detail-table th {

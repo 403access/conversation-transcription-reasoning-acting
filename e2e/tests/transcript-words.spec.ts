@@ -44,6 +44,7 @@ test("clicking transcript words plays the matching recording clip", async ({
   expect(clipRequest.url()).toContain("end_ms=");
 
   await expect(word).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("transcript-detail-sidebar")).toHaveCount(0);
   await expect
     .poll(async () => {
       const capture = await page.evaluate(
@@ -119,6 +120,55 @@ test("each transcript row has a play button and waveform for its audio slice", a
 
   await playButton.click();
   await expect(playButton).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("transcript-detail-sidebar")).toHaveCount(0);
+
+  await rows.first().locator(".transcript-time").click();
+  const detail = page.getByTestId("transcript-detail-sidebar");
+  await expect(detail).toBeVisible();
+  await expect(detail).toContainText("Transcript details");
+  await expect(detail).toContainText("Word timings");
+  await expect(detail).toContainText("Utterance ID");
+  const detailTable = detail.locator("table.processing-detail-table");
+  await expect(detailTable).toContainText("Audio duration");
+  await expect(detailTable).toContainText("ASR latency");
+  await expect(detailTable).toContainText("Realtime factor");
+  await expect(detailTable).toContainText("Words");
+  await expect(detailTable).toContainText("Language");
+  await expect(detailTable.locator(".processing-detail-group")).toHaveCount(3);
+  await expect(detailTable.locator(".processing-detail-group")).toContainText([
+    "Audio",
+    "Recognition",
+    "Metadata",
+  ]);
+  const detailWaveform = detail.getByTestId("transcript-detail-waveform");
+  await expect(detailWaveform).toBeVisible();
+  await expect
+    .poll(async () => detailWaveform.getAttribute("data-peaks"))
+    .not.toBe("0");
+  await expect(detail.locator("table.processing-detail-table")).toBeVisible();
+
+  const detailPlay = detail.getByTestId("transcript-detail-play");
+  const detailClip = page.waitForRequest(
+    (request) =>
+      request.url().includes(`/api/sessions/${session.id}/audio/clip`) &&
+      request.url().includes("start_ms="),
+  );
+  await detailPlay.click();
+  await detailClip;
+  await expect(detailPlay).toHaveAttribute("aria-pressed", "true");
+  await detailPlay.click();
+  await expect(detailPlay).toHaveAttribute("aria-pressed", "false");
+
+  const detailWord = detail.getByTestId("transcript-detail-word").first();
+  const wordClip = page.waitForRequest((request) =>
+    request.url().includes(`/api/sessions/${session.id}/audio/clip`),
+  );
+  await detailWord.click();
+  await wordClip;
+  await expect(detailWord).toHaveAttribute("aria-pressed", "true");
+
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
