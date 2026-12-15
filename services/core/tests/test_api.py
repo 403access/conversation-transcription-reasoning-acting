@@ -20,6 +20,8 @@ def test_models(client: TestClient) -> None:
     assert "tiny.en" in body["asr_models"]
     assert "apple-speech" in body["asr_eval_models"]
     assert "apple-speech" not in body["asr_models"]
+    assert "cohere-transcribe-14-lang" in body["asr_eval_models"]
+    assert "cohere-transcribe-14-lang" not in body["asr_models"]
     assert set(body["asr_installed"]).issubset(set(body["asr_eval_models"]))
     assert "gemma3:4b" in body["llm_suggestions"]
     assert "gemma3:12b" in body["llm_suggestions"]

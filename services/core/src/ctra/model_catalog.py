@@ -543,8 +543,7 @@ class AsrModelSpec:
 
 
 _COMMON_WHISPER = (
-    "fast on CPU for small sizes; fixed 30 s encoder window makes short clips "
-    "pay a constant cost"
+    "fast on CPU for small sizes; fixed 30 s encoder window makes short clips pay a constant cost"
 )
 
 ASR_SPECS: tuple[AsrModelSpec, ...] = (
@@ -638,6 +637,16 @@ ASR_SPECS: tuple[AsrModelSpec, ...] = (
         multilingual=True,
         description="600M int8 ONNX transducer; reads real audio length, CPU-fast, punctuation and casing.",
         tags=("recommended", "cpu", "sherpa"),
+    ),
+    AsrModelSpec(
+        id="cohere-transcribe-14-lang",
+        engine="cohere-transcribe",
+        label="Cohere Transcribe 14-lang",
+        license="Apache-2.0",
+        languages="14 languages incl. German",
+        multilingual=True,
+        description="Cohere Transcribe 14-language int8 ONNX model via sherpa-onnx; strong German candidate, optional 1.6 GB local download.",
+        tags=("german", "cpu", "sherpa", "cohere"),
     ),
     AsrModelSpec(
         id="apple-speech",

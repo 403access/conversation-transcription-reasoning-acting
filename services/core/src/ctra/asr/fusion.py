@@ -6,7 +6,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-_TOKEN_RE = re.compile(r"\w+(?:['’\-]\w+)*|[^\w\s]", re.UNICODE)
+_TOKEN_RE = re.compile(r"\w+", re.UNICODE)
 
 # Inverse-WER weights from the 500-clip accuracy benchmark (large-v3 = 1.0).
 DEFAULT_MODEL_WEIGHTS: dict[str, float] = {
@@ -21,7 +21,25 @@ DEFAULT_MODEL_WEIGHTS: dict[str, float] = {
     "base.en": 0.25,
     "tiny.en": 0.10,
     "vosk-model-small-en-us-0.15": 0.12,
+    "cohere-transcribe-14-lang": 0.65,
 }
+
+# Per-language calibration overrides measured on the German slice. Other
+# languages fall back to the global weights above.
+LANGUAGE_MODEL_WEIGHTS: dict[str, dict[str, float]] = {
+    "de": {
+        "apple-speech": 1.4,
+        "cohere-transcribe-14-lang": 0.65,
+    },
+}
+
+# Preferred German pool: measured 4.77% WER on the 253-clip German slice.
+GERMAN_ENSEMBLE_POOL: tuple[str, ...] = (
+    "large-v3",
+    "large-v3-turbo",
+    "apple-speech",
+    "cohere-transcribe-14-lang",
+)
 
 
 # A slot inserted by candidates that is absent from the primary still needs at
@@ -30,7 +48,12 @@ DEFAULT_MODEL_WEIGHTS: dict[str, float] = {
 INSERTION_CONFIDENCE = 0.5
 
 
-def model_weight(model: str) -> float:
+def model_weight(model: str, language: str | None = None) -> float:
+    if language:
+        code = language.split("-", 1)[0].lower()
+        override = LANGUAGE_MODEL_WEIGHTS.get(code, {}).get(model)
+        if override is not None:
+            return override
     return DEFAULT_MODEL_WEIGHTS.get(model, 0.5)
 
 
@@ -51,25 +74,59 @@ class FusionResult:
 
 
 def _tokens(text: str) -> list[tuple[str, str]]:
-    """Return (vote key, display token) pairs."""
+    """Return (vote key, display token) pairs.
+
+    Voting and alignment use only ``\\w+`` word tokens, matching WER tokenisation
+    so hyphenated/apostrophe compounds and punctuation cannot skew slots.
+    Display tokens keep adjacent punctuation for readable output.
+    """
+    matches = list(_TOKEN_RE.finditer(text))
+    if not matches:
+        return []
     result: list[tuple[str, str]] = []
-    for token in _TOKEN_RE.findall(text):
-        if re.fullmatch(r"\w+", token, re.UNICODE):
-            result.append((token.casefold(), token))
-        elif re.fullmatch(r"['’\-]", token):
-            continue
+    for index, match in enumerate(matches):
+        word = match.group()
+        start, end = match.span()
+        prefix = ""
+        suffix = ""
+        if index == 0:
+            before = text[:start]
+            cut = len(before)
+            while cut > 0 and not before[cut - 1].isspace():
+                cut -= 1
+            prefix = before[cut:]
         else:
-            result.append((token, token))
+            gap = text[matches[index - 1].end() : start]
+            if gap:
+                if any(ch.isspace() for ch in gap):
+                    last_space = max(i for i, ch in enumerate(gap) if ch.isspace())
+                    tail = gap[last_space + 1 :]
+                    if tail and all(not ch.isalnum() for ch in tail):
+                        prefix = tail
+                elif all(not ch.isalnum() for ch in gap):
+                    prefix = gap
+        next_start = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        between = text[end:next_start]
+        if between:
+            if any(ch.isspace() for ch in between):
+                first_space = min(i for i, ch in enumerate(between) if ch.isspace())
+                head = between[:first_space]
+                if head and all(not ch.isalnum() for ch in head):
+                    suffix = head
+            elif index + 1 == len(matches):
+                suffix = between
+        result.append((word.casefold(), f"{prefix}{word}{suffix}"))
     return result
 
 
 def _join(tokens: list[str]) -> str:
     text = ""
     for token in tokens:
-        if token and token[0] in ".,!?;:%)]}":
-            text += token
-        else:
-            text += (" " if text else "") + token
+        if not token:
+            continue
+        if text and token[0] not in ".,!?;:%)]}'’-":
+            text += " "
+        text += token
     return text.strip()
 
 

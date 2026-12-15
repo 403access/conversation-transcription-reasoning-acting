@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help setup models models-gemma models-qwen models-granite models-piper models-sherpa dev dev-core dev-dashboard dev-docs dev-site test test-py test-e2e fixtures-asr fixtures-ami fixtures-fleurs fixtures-bulk fixtures-all eval-asr assess assess-runtime assess-ollama assess-asr assess-capacity native-build native-check build lint format clean docker-up docker-up-ollama docker-down docker-logs docker-reset
+.PHONY: help setup models models-gemma models-qwen models-granite models-piper models-sherpa models-vosk models-cohere dev dev-core dev-dashboard dev-docs dev-site test test-py test-e2e fixtures-asr fixtures-ami fixtures-fleurs fixtures-bulk fixtures-all eval-asr assess assess-runtime assess-ollama assess-asr assess-capacity native-build native-check build lint format clean docker-up docker-up-ollama docker-down docker-logs docker-reset
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -34,6 +34,9 @@ models-sherpa: ## Download the optional Parakeet TDT v3 model for sherpa-onnx
 
 models-vosk: ## Download the optional Vosk small English model (pip install vosk)
 	uv run --project services/core python services/core/scripts/fetch_vosk.py
+
+models-cohere: ## Download the optional Cohere Transcribe 14-language model (sherpa-onnx)
+	uv run --project services/core python services/core/scripts/fetch_cohere.py
 
 dev: ## Run core API + dashboard together
 	$(MAKE) -j2 dev-core dev-dashboard

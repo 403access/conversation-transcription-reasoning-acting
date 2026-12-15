@@ -248,6 +248,20 @@ async def test_disabling_ensemble_releases_extra_lease(tmp_path: Path) -> None:
     await hub.close_all()
 
 
+def test_german_language_weights_and_punctuation_tokenisation() -> None:
+    assert model_weight("apple-speech", "de") == 1.4
+    assert model_weight("apple-speech", "de-DE") == 1.4
+    assert model_weight("apple-speech", "en") == 0.60
+    result = fuse_candidates(
+        [
+            FusionCandidate("large-v3", "you'd top-platzierte »Ha, test.", weight=1.0),
+            FusionCandidate("small", "you d top platzierte Ha test", weight=0.5),
+        ],
+        primary_model="large-v3",
+    )
+    assert result.text == "you'd top-platzierte »Ha, test."
+
+
 def test_fusion_prunes_low_support_insertions_but_keeps_consensus_insertions() -> None:
     pruned = fuse_candidates(
         [

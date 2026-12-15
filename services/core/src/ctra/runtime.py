@@ -19,6 +19,8 @@ from ctra.actions import ActionExecutor
 from ctra.asr.base import Transcriber
 from ctra.asr.catalog import (
     APPLE_SPEECH_MODEL,
+    COHERE_ENGINE,
+    COHERE_MODEL,
     SHERPA_ENGINE,
     SHERPA_MODEL,
     VOSK_ENGINE,
@@ -221,6 +223,13 @@ class SessionRuntime:
                     VOSK_MODEL,
                     model_dir=self.engines.asr_vosk_dir,
                 )
+            if self.engines.asr_engine == COHERE_ENGINE:
+                return AsrSpec(
+                    COHERE_ENGINE,
+                    COHERE_MODEL,
+                    model_dir=self.engines.asr_cohere_dir,
+                    num_threads=self.engines.asr_num_threads,
+                )
             return None
         if wanted == "faster-whisper":
             if "faster-whisper" in available:
@@ -268,6 +277,18 @@ class SessionRuntime:
                 "vosk requested by this profile but unavailable; using mock ASR"
             )
             return None
+        if wanted == COHERE_ENGINE:
+            if COHERE_ENGINE in available:
+                return AsrSpec(
+                    COHERE_ENGINE,
+                    COHERE_MODEL,
+                    model_dir=self.engines.asr_cohere_dir,
+                    num_threads=self.engines.asr_num_threads,
+                )
+            self._runtime_notes.append(
+                "cohere-transcribe requested by this profile but unavailable; using mock ASR"
+            )
+            return None
         self._runtime_notes.append(f"Unknown ASR engine '{wanted}'; using mock ASR")
         return None
 
@@ -290,6 +311,15 @@ class SessionRuntime:
             if VOSK_ENGINE not in self.engines.asr_available:
                 return None
             return AsrSpec(engine, model, model_dir=self.engines.asr_vosk_dir)
+        if engine == COHERE_ENGINE:
+            if COHERE_ENGINE not in self.engines.asr_available:
+                return None
+            return AsrSpec(
+                engine,
+                model,
+                model_dir=self.engines.asr_cohere_dir,
+                num_threads=self.engines.asr_num_threads,
+            )
         if engine == "faster-whisper" and "faster-whisper" in self.engines.asr_available:
             return AsrSpec(
                 engine,

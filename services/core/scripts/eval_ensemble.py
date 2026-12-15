@@ -16,6 +16,7 @@ from ctra.asr.catalog import VOSK_MODEL
 from ctra.asr.ensemble_eval import (
     ENSEMBLE_POOLS,
     available_models,
+    full_coverage_models,
     simulate_selection,
 )
 
@@ -52,7 +53,11 @@ def main(argv: list[str] | None = None) -> int:
         report["single"][model] = wer
         print(f"{model:<32} {(wer or 0) * 100:6.2f}% {'':>8} {'':>8} {clips:6d}")
     for name, pool in ENSEMBLE_POOLS:
-        members = list(models) if not pool else [model for model in pool if model in models]
+        members = (
+            full_coverage_models(result)
+            if not pool
+            else [model for model in pool if model in models]
+        )
         if name == "english-vosk" and VOSK_MODEL not in members:
             continue
         if not members or (name != "all" and len(members) < 2):

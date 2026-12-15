@@ -22,6 +22,8 @@ from ctra.asr.base import Transcriber
 from ctra.asr.catalog import (
     APPLE_SPEECH_ENGINE,
     APPLE_SPEECH_MODEL,
+    COHERE_ENGINE,
+    COHERE_MODEL,
     SHERPA_ENGINE,
     SHERPA_MODEL,
     VOSK_ENGINE,
@@ -145,6 +147,15 @@ def benchmark_transcriber(engines: EngineStatus, requested_model: str) -> Transc
             VOSK_ENGINE,
             VOSK_MODEL,
             vosk_dir=engines.asr_vosk_dir,
+        )
+    if requested_model == COHERE_MODEL:
+        if COHERE_ENGINE not in engines.asr_available or engines.asr_cohere_dir is None:
+            return fallback_transcriber()
+        return make_transcriber(
+            COHERE_ENGINE,
+            COHERE_MODEL,
+            model_dir=engines.asr_cohere_dir,
+            num_threads=engines.asr_num_threads,
         )
     if requested_model == APPLE_SPEECH_MODEL:
         if APPLE_SPEECH_ENGINE not in engines.asr_available or engines.asr_apple_bin is None:

@@ -22,7 +22,7 @@ make dev-core
 | --- | --- | --- |
 | `CTRA_PROFILE` | `balanced` | Default pipeline profile for new sessions |
 | `CTRA_DATA_DIR` | `./data` | Directory for `ctra.db`, custom profiles and session recordings |
-| `CTRA_ASR_ENGINE` | `auto` | `auto`, `faster-whisper`, `sherpa-onnx`, `apple-speech`, `vosk` or `mock` |
+| `CTRA_ASR_ENGINE` | `auto` | `auto`, `faster-whisper`, `sherpa-onnx`, `apple-speech`, `vosk`, `cohere-transcribe` or `mock` |
 | `CTRA_ASR_PREFER` | `auto` | When `CTRA_ASR_ENGINE=auto`, prefer `faster-whisper`, `sherpa-onnx` or `apple-speech` |
 | `CTRA_ASR_MODEL` | `base` | Multilingual faster-whisper model; use `small` for better German |
 | `CTRA_ASR_LANGUAGE` | `auto` | ISO code (`de`, `en`, …) or `auto` for detection |
@@ -33,6 +33,7 @@ make dev-core
 | `CTRA_ASR_ENSEMBLE` | empty | Comma-separated extra ASR models fused with the primary model via weighted ROVER; empty keeps single-model transcription |
 | `CTRA_ASR_ENSEMBLE_TIMEOUT_S` | `30` | Per-candidate timeout in an ensemble utterance |
 | `CTRA_VOSK_MODEL_DIR` | `<data>/models/vosk-model-small-en-us-0.15` | Optional Vosk model directory override |
+| `CTRA_COHERE_MODEL_DIR` | `<data>/models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01` | Optional Cohere Transcribe ONNX model directory override |
 | `CTRA_MAX_SESSIONS` | `8` | Maximum live sessions; `0` disables the limit |
 | `CTRA_MODEL_IDLE_S` | `300` | Unload an idle session and pooled model after this many seconds |
 | `CTRA_SHERPA_MODEL_DIR` | `<data>/models/…` | Optional Parakeet model directory override |
@@ -134,6 +135,26 @@ terms. On the 500-clip catalog this small English model measured 81.8% WER
 (33.5% on the 170 English clips) and failed gate G1, so it is available for
 experiments but not recommended in ensemble profiles.
 
+## German viability model: Cohere Transcribe (opt-in)
+
+Cohere Transcribe 14-lang is an optional ONNX model loaded through the existing
+`sherpa-onnx` extra:
+
+```bash
+uv sync --python 3.12 --project services/core --extra stt-sherpa
+make models-cohere        # ~1.6 GB Apache-2.0 int8 ONNX model
+export CTRA_ASR_ENGINE=cohere-transcribe
+export CTRA_ASR_LANGUAGE=de
+```
+
+The model directory defaults to
+`<data>/models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01`
+(`CTRA_COHERE_MODEL_DIR` overrides it). On the 253-clip German slice it
+measured 7.71% WER standalone and provides the complementary candidate for the
+opt-in German ensemble pool reaching **4.77% German WER** (see
+[Ensemble transcription](/ensemble)). It is never auto-selected, supports 14
+languages, and does not download at runtime.
+
 ## Ensemble transcription (opt-in)
 
 Leave `asr_ensemble` empty for the default single-model path. To run additional
@@ -212,7 +233,7 @@ Each session stores its own settings, editable in the dashboard:
 | Field | Default | Notes |
 | --- | --- | --- |
 | `profile` | `balanced` | Profile the session was created from; informational |
-| `asr_engine` | `auto` | `auto`, `faster-whisper`, `sherpa-onnx`, `apple-speech`, `vosk` or `mock` for this session |
+| `asr_engine` | `auto` | `auto`, `faster-whisper`, `sherpa-onnx`, `apple-speech`, `vosk`, `cohere-transcribe` or `mock` for this session |
 | `asr_model` | from profile | Changing it recreates the ASR engine; Parakeet uses its fixed model id |
 | `asr_ensemble` | `[]` | Extra models to run in parallel and fuse with the primary model; changing it rebuilds the transcriber |
 | `llm_engine` | `auto` | `auto`, `ollama` or `mock` for this session |

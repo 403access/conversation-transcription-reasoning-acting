@@ -93,7 +93,7 @@ export type ModelsResponse = Engines & {
 
 export type SessionSettings = {
   profile: string;
-  asr_engine: "auto" | "faster-whisper" | "sherpa-onnx" | "apple-speech" | "vosk" | "mock";
+  asr_engine: "auto" | "faster-whisper" | "sherpa-onnx" | "apple-speech" | "vosk" | "cohere-transcribe" | "mock";
   asr_model: string;
   asr_ensemble?: string[];
   asr_language: string | null;
@@ -228,7 +228,7 @@ export type ProfileCreatePayload = {
   tagline?: string;
   description?: string;
   pipeline: PipelineMode;
-  asr_engine: "auto" | "faster-whisper" | "sherpa-onnx" | "apple-speech" | "vosk" | "mock";
+  asr_engine: "auto" | "faster-whisper" | "sherpa-onnx" | "apple-speech" | "vosk" | "cohere-transcribe" | "mock";
   asr_model: string;
   asr_language: string | null;
   llm_engine: "auto" | "ollama" | "mock";

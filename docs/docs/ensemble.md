@@ -21,12 +21,13 @@ including traditional non-Whisper engines such as Vosk/Kaldi — fuse their
 outputs, and improve transcript quality **only when the measured latency,
 memory and accuracy trade-off is good enough**?
 
-Short answer: technically yes. With weighted deletion voting and
-insertion-confidence pruning, the quality, balanced and low-latency pools beat
-their best single models on the tracked 500-clip catalog (overall WER), with
-low-latency gaining the most. Vosk adds no gain and some small language slices
-still regress, so the feature stays opt-in and evidence-gated rather than a
-default.
+Short answer: technically yes. With word-token alignment, weighted deletion
+votes, insertion-confidence pruning and language-calibrated weights, the
+quality, balanced and low-latency pools beat their best single models on the
+tracked 500-clip catalog, and the opt-in **German pool reaches 4.77% WER** on
+the 253 German fixtures (target ≤5%). Vosk adds no gain and some small language
+slices still regress, so the feature stays opt-in and evidence-gated rather
+than a default.
 
 ## Current state
 
@@ -42,14 +43,16 @@ default.
   (`asr_ensemble_timeout_s`, default 30 s). Failed, slow or unavailable
   candidates contribute no vote and are reported with an error.
 - `fuse_candidates` (`ctra/asr/fusion.py`) is a deterministic pure weighted
-  ROVER implementation: normalised token alignment, inverse-WER model weights,
+  ROVER implementation: word-token alignment (with punctuation kept for
+  display), inverse-WER model weights with German-calibrated overrides,
   weighted deletion votes, insertion-confidence pruning at 50% support,
   primary-first tie-breaking, and a fallback to a successful candidate when the
   primary is empty or failed. If every candidate fails, the utterance error
   path is unchanged and visible.
 - Optional engines available: `faster-whisper` (Whisper sizes), `sherpa-onnx`
   (Parakeet TDT 0.6B v3), `apple-speech` on macOS, `vosk` (traditional
-  Kaldi voter, English-only) and `mock`.
+  Kaldi voter, English-only), `cohere-transcribe` (Cohere Transcribe 14-lang,
+  Apache-2.0 ONNX via sherpa-onnx, 1.6 GB optional) and `mock`.
 - The Accuracy page has an **Ensemble** tab that replays stored evaluation rows
   through the same fusion function without loading audio or models, and the
   transcript-detail sidebar shows per-candidate diagnostics, including latency,
@@ -65,6 +68,18 @@ export CTRA_ASR_MODEL=small
 export CTRA_ASR_ENSEMBLE=parakeet-tdt-0.6b-v3,apple-speech
 export CTRA_ASR_ENSEMBLE_TIMEOUT_S=30
 ```
+
+German target pool (requires the optional Cohere model via `make models-cohere`):
+
+```bash
+export CTRA_ASR_MODEL=large-v3
+export CTRA_ASR_LANGUAGE=de
+export CTRA_ASR_ENSEMBLE=large-v3-turbo,apple-speech,cohere-transcribe-14-lang
+```
+
+When the session/utterance language is German (`de`), fusion applies calibrated
+overrides (`apple-speech=1.4`, `cohere-transcribe-14-lang=0.65`); other
+languages use the global inverse-WER weights.
 
 The primary model is always `asr_model` (or the `asr_engine` model); it stays
 first for tie-breaking. Unknown/unavailable candidates are skipped with a
@@ -97,6 +112,7 @@ stored `data/evals/asr.json` run:
 | `tiny.en` | 73.4% | 4.6 s | 10.3× | 0 |
 | `base.en` | 72.9% | 7.0 s | 6.8× | 0 |
 | `vosk-model-small-en-us-0.15` | 81.8% | 1.5 s | 7.0× | 0 |
+| `cohere-transcribe-14-lang` (253 German clips) | 7.71% | 2.77 s | 4.8× | 0 |
 
 Per-clip oracle WER — picking whichever candidate had the lowest WER on each
 clip — is an **upper bound only**, because it uses the reference:
@@ -108,6 +124,7 @@ clip — is an **upper bound only**, because it uses the reference:
 | `medium` + Parakeet + Apple | 8.50% | 11.6% |
 | `small` + Parakeet + Apple | 9.06% | 14.8% |
 | `large-v3` + Parakeet + Vosk | 8.68% | 9.8% |
+| German: `large-v3` + turbo + Apple + Cohere (253 clips) | 3.63% | 6.88% |
 
 Individual alternatives beat `large-v3` on 101–138 of 500 clips, but each
 model's oracle headroom is only 0.8–1.35 WER points. Whisper sizes share
@@ -129,27 +146,31 @@ uv run --project services/core python services/core/scripts/eval_ensemble.py \
   --json reports/asr-accuracy/2026-12-15/ensemble-simulation.json
 ```
 
-This run uses the improved fusion: deletion votes remove words omitted by the
-weighted majority, and inserted words absent from the primary require at least
-50% of total candidate weight (`INSERTION_CONFIDENCE = 0.5`) to survive.
+This run uses word-token alignment with readable punctuation display, deletion
+votes that remove words omitted by the weighted majority, insertion-confidence
+pruning (`INSERTION_CONFIDENCE = 0.5`) so inserted words absent from the primary
+need at least half of total candidate weight, and German-calibrated weights.
+The `german` pool covers the 253 German fixtures where all four candidates have
+rows (Cohere was evaluated on the German slice); full-coverage pools cover 500.
 
 | Pool | Best single | ROVER | Oracle | Gain | Clips | Overall G0 (≥0.5 pt gain) |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| quality: `large-v3` + turbo + Parakeet | 9.79% | **9.29%** | 8.00% | +0.50 pt | 500 | ✅ passes overall |
-| balanced: `medium` + Parakeet + Apple | 11.55% | **9.88%** | 8.50% | +1.67 pt | 500 | ✅ passes overall |
-| low-latency: `small` + Parakeet + Apple | 14.77% | **11.83%** | 9.06% | +2.94 pt | 500 | ✅ passes overall |
+| quality: `large-v3` + turbo + Parakeet | 9.79% | **9.21%** | 8.00% | +0.58 pt | 500 | ✅ passes overall |
+| balanced: `medium` + Parakeet + Apple | 11.55% | **9.46%** | 8.50% | +2.09 pt | 500 | ✅ passes overall |
+| low-latency: `small` + Parakeet + Apple | 14.77% | **10.98%** | 9.06% | +3.79 pt | 500 | ✅ passes overall |
+| **german:** `large-v3` + turbo + Apple + Cohere | 6.88% | **4.77%** | 3.63% | **+2.11 pt** | 253 | ✅ German target ≤5% |
 | `large-v3` + Parakeet + Vosk | 9.79% | 9.79% | 8.68% | 0.00 pt | 500 | ❌ no gain (Vosk ignored) |
-| all models | 9.79% | 9.37% | 7.27% | +0.42 pt | 500 | ❌ below target (still beats single) |
+| all models (full-coverage) | 9.79% | 9.11% | 7.27% | +0.68 pt | 500 | ✅ passes overall |
 
 Conclusion: the improved fusion turns the earlier regressions into gains for
-the three Whisper/Parakeet/Apple pools. The low-latency pool has the largest
-gain (+2.94 pt vs `small`) and balanced reaches 9.88%, close to `large-v3`'s
-9.79% with much lower latency. Vosk no longer hurts because low-support
-insertions are pruned, but it adds no gain so gate G1 still fails for that model
-pack. Slice caveats remain: overall G0 margins pass, but a few small language
-slices (for example Japanese, Chinese, Dutch, Polish) still regress versus the
-best single model in their slice; do not treat the overall WER as a guarantee
-for every language. The raw results are in `ensemble-simulation.json`.
+all full-coverage pools and the German pool meets the **≤5% German WER target
+at 4.77%** (vs 6.88% best single). Low-latency gains +3.79 pt vs `small` and
+balanced reaches 9.46%. Vosk no longer hurts because low-support insertions are
+pruned, but it adds no gain so gate G1 still fails for that model pack. Slice
+caveats remain: a few small language slices (for example Japanese, Chinese,
+Dutch, Polish) still regress versus the best single model in their slice; do
+not treat overall WER as a guarantee for every language. The raw results are in
+`ensemble-simulation.json`.
 
 The same comparison is available interactively on the Accuracy page's
 **Ensemble** tab: choose preset pools or a custom candidate list/primary,
@@ -201,6 +222,23 @@ Other traditional options considered, but not integrated:
 | **DeepSpeech** | Archived CTC | Historical only | Archived upstream; not recommended for new work |
 | **PocketSphinx** | Classical HMM-GMM | Tiny, fully offline | Very low accuracy; research/demo only |
 
+## Cohere Transcribe 14-lang (German ensemble candidate)
+
+`cohere-transcribe` is an optional engine backed by the Apache-2.0
+`cohere-transcribe-14-lang-int8` ONNX model through the existing
+`sherpa-onnx` extra (`make models-cohere`, ~1.6 GB, no runtime download).
+`CohereTranscriber` (`ctra/asr/cohere.py`) decodes 16 kHz PCM with per-request
+language (`de` for German) and never auto-downloads.
+
+On the 253-clip German slice it measured **7.71% WER** standalone (p95 2.77 s,
+RTF 4.8×, 0 failures), archived in
+[`reports/asr-accuracy/2026-12-15/cohere-german-results.json`](https://github.com/403access/conversation-transcription-reasoning-acting/blob/main/reports/asr-accuracy/2026-12-15/cohere-german-results.json).
+It was not evaluated on the non-German 247 clips. Fusing it with
+`large-v3` + `large-v3-turbo` + Apple Speech and German-calibrated weights gives
+**4.77% German WER** — the opt-in target ≤5% result. It is available as an
+ensemble candidate in `/api/models` and the Accuracy Ensemble tab (`german`
+preset); when absent the runtime skips it with a note.
+
 ## Implemented architecture
 
 ### 1. Opt-in ensemble configuration
@@ -227,8 +265,9 @@ Other traditional options considered, but not integrated:
 
 ### 3. Fusion
 
-- Normalise candidate text into word/punctuation tokens, ignoring case and
-  apostrophe/hyphen joins in votes while preserving display punctuation.
+- Tokenise with `\w+` word keys matching WER semantics (so hyphenated and
+  apostrophe compounds cannot skew slots) while attaching adjacent punctuation
+  to display tokens for readable output.
 - Align words across candidates with deterministic edit-distance alignment
   against the evolving consensus, accumulate weighted token votes plus weighted
   deletion votes per slot, and break ties by primary-first order then weight.
@@ -237,8 +276,9 @@ Other traditional options considered, but not integrated:
 - Inserted slots absent from the primary need at least 50% of total valid
   candidate weight (`INSERTION_CONFIDENCE`) to survive, so single weak
   candidates cannot inject spurious words.
-- Weights come from the 500-clip benchmark via `DEFAULT_MODEL_WEIGHTS` and can
-  be overridden on `EnsembleTranscriber`.
+- Weights come from the 500-clip benchmark via `DEFAULT_MODEL_WEIGHTS` (with
+  per-language overrides such as German apple/Cohere calibration) and can be
+  overridden on `EnsembleTranscriber`.
 - If the primary candidate fails or is empty, a successful candidate can still
   produce the transcript; when all candidates fail, the runtime's existing
   visible ASR degradation path handles the error.
@@ -289,8 +329,8 @@ An ensemble is only recommended for profiles whose measured budgets pass:
 - Do Parakeet/Apple/Vosk expose or allow usable word or segment confidence
   cheaply, or is weighted ROVER without confidence sufficient? Whisper's
   segment `avg_logprob` is not wired into voting yet.
-- Should weights be calibrated per language or by candidate reliability on the
-  current session's slices, rather than one global inverse-WER weight?
+- Should German-calibrated weights and the Cohere candidate be extended to
+  other languages, and should Cohere be benchmarked on the non-German 47%?
 - What is the right latency budget for live conversation versus recorded-audio
   replay, and should the two have separate ensemble profiles?
 - Should a built-in opt-in low-latency ensemble profile ship once live

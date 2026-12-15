@@ -38,8 +38,8 @@ and `/ws` to it, so browser code uses relative URLs.
 Health payload plus `asr_models`, `asr_eval_models`, `asr_installed`,
 `asr_model_options`, `asr_engines`, `llm_suggestions`, `asr_languages`,
 `tts_engines` and `default_profile` for UI pickers. `asr_eval_models` adds the
-native Apple Speech and Vosk choices used by Accuracy/session ensemble
-selectors. `asr.available` lists the engines detected in this process. The active
+native Apple Speech, Vosk and Cohere Transcribe choices used by
+Accuracy/session ensemble selectors. `asr.available` lists the engines detected in this process. The active
 TTS voices are under `tts.voices`.
 
 ### `POST /api/models/pull`
@@ -446,8 +446,10 @@ The completed result is persisted to `data/evals/asr.json` and served by
 Offline ensemble comparison over the stored ASR evaluation transcript rows
 without loading audio or models. Returns `404` until an evaluation exists.
 The payload contains `generated_at`, `available_models`, `weights`, preset
-`presets` (`quality`, `balanced`, `low-latency`, `english-vosk` when present) and
-an initial `selection`. Each selection has `models`, `primary`, `metrics`
+`presets` (`quality`, `balanced`, `low-latency`, `english-vosk`, `german` when
+present) and an initial `selection`. Pools require every selected candidate to
+have stored rows for a fixture, so a German-only Cohere evaluation scopes the
+`german` preset to the 253 German fixtures. Each selection has `models`, `primary`, `metrics`
 (`wer`/`rover`, `best_single`, `best_single_model`, `oracle`, `gain`,
 `primary_agreement_rate`, `clips`) and `breakdown` (`profile`, `language`).
 

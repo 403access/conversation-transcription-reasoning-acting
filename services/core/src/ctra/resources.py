@@ -31,6 +31,10 @@ from ctra.asr.catalog import (
     APPLE_SPEECH_ENGINE,
     APPLE_SPEECH_MODEL,
     ASR_MODEL_CHOICES,
+    COHERE_ENGINE,
+    COHERE_MODEL,
+    COHERE_MODEL_DISK_BYTES,
+    COHERE_MODEL_FILES,
     SHERPA_ENGINE,
     SHERPA_MODEL,
     SHERPA_MODEL_DISK_BYTES,
@@ -66,6 +70,7 @@ ASR_RUNTIME_RAM: dict[str, tuple[int, int]] = {
     "base": (447 * MB, 137 * MB),
     "base.en": (447 * MB, 137 * MB),
     SHERPA_MODEL: (1132 * MB, 753 * MB),
+    COHERE_MODEL: (2300 * MB, 1200 * MB),
 }
 
 
@@ -347,6 +352,13 @@ SHERPA_FOOTPRINT = Footprint(
     label="Parakeet TDT 0.6B v3 · int8 ONNX",
 )
 
+COHERE_FOOTPRINT = Footprint(
+    disk_bytes=COHERE_MODEL_DISK_BYTES,
+    ram_bytes=int(2.5 * GB),
+    cpu_cores=4,
+    label="Cohere Transcribe 14-lang · int8 ONNX",
+)
+
 APPLE_SPEECH_FOOTPRINT = Footprint(
     disk_bytes=0,
     ram_bytes=120 * MB,
@@ -356,6 +368,8 @@ APPLE_SPEECH_FOOTPRINT = Footprint(
 
 
 def asr_footprint(engine: str, model: str) -> Footprint:
+    if engine == COHERE_ENGINE or model == COHERE_MODEL:
+        return COHERE_FOOTPRINT
     if engine == SHERPA_ENGINE or model == SHERPA_MODEL:
         return SHERPA_FOOTPRINT
     if engine == APPLE_SPEECH_ENGINE or model == APPLE_SPEECH_MODEL:
@@ -406,6 +420,12 @@ def asr_model_installed(engine: str, model: str, model_dir: Path | None = None) 
         return True
     if engine == VOSK_ENGINE or model == VOSK_MODEL:
         return model_dir is not None and model_dir.is_dir()
+    if engine == COHERE_ENGINE or model == COHERE_MODEL:
+        return (
+            model_dir is not None
+            and model_dir.is_dir()
+            and all((model_dir / name).is_file() for name in COHERE_MODEL_FILES)
+        )
     return whisper_model_installed(model)
 
 

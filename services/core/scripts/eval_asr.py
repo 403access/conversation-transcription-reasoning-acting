@@ -24,11 +24,14 @@ from ctra.asr.apple_speech import default_binary as apple_binary
 from ctra.asr.catalog import (
     APPLE_SPEECH_ENGINE,
     APPLE_SPEECH_MODEL,
+    COHERE_ENGINE,
+    COHERE_MODEL,
     SHERPA_ENGINE,
     SHERPA_MODEL,
     VOSK_ENGINE,
     VOSK_MODEL,
     WHISPER_ENGINE,
+    cohere_model_available,
     default_model_dir,
     model_available,
 )
@@ -74,6 +77,9 @@ def build_engines(models: list[str]) -> EngineStatus:
     vosk_dir = settings.vosk_dir
     if module_available("vosk") and vosk_dir.is_dir():
         available.append(VOSK_ENGINE)
+    cohere_dir = settings.cohere_dir
+    if module_available("sherpa_onnx") and cohere_model_available(cohere_dir):
+        available.append(COHERE_ENGINE)
     if not available:
         raise SystemExit(
             "no local ASR engine is installed; run `make models` or `make models-sherpa` first"
@@ -86,6 +92,8 @@ def build_engines(models: list[str]) -> EngineStatus:
         raise SystemExit(
             f"{VOSK_MODEL} is not installed; run `uv sync --extra stt-vosk` and `make models-vosk`"
         )
+    if COHERE_MODEL in models and COHERE_ENGINE not in available:
+        raise SystemExit(f"{COHERE_MODEL} is not installed; run `make models-cohere`")
     return EngineStatus(
         asr_engine=WHISPER_ENGINE,
         asr_model=models[0],
@@ -96,6 +104,7 @@ def build_engines(models: list[str]) -> EngineStatus:
         asr_num_threads=settings.asr_num_threads,
         asr_apple_bin=apple_bin,
         asr_vosk_dir=vosk_dir,
+        asr_cohere_dir=cohere_dir,
     )
 
 
@@ -118,6 +127,7 @@ def main(argv: list[str] | None = None) -> int:
         help=f"model ids to compare (default: {' '.join(DEFAULT_MODELS)})",
     )
     parser.add_argument("--only", action="append", help="fixture id (repeatable)")
+    parser.add_argument("--language", help="restrict fixtures to one base language code (e.g. de)")
     parser.add_argument("--vad-threshold", type=float, default=0.012)
     parser.add_argument("--silence-ms", type=int, default=650)
     parser.add_argument("--max-utterance-ms", type=int, default=15_000)
@@ -143,6 +153,16 @@ def main(argv: list[str] | None = None) -> int:
         fixtures = [fixture for fixture in fixtures if fixture.id in wanted]
         if not fixtures:
             print(f"no fixtures matched {args.only}", file=sys.stderr)
+            return 2
+    if args.language:
+        wanted_language = args.language.strip().lower().split("-", 1)[0]
+        fixtures = [
+            fixture
+            for fixture in fixtures
+            if (fixture.language or "").split("-", 1)[0].lower() == wanted_language
+        ]
+        if not fixtures:
+            print(f"no fixtures matched language {args.language}", file=sys.stderr)
             return 2
 
     settings = load_settings()

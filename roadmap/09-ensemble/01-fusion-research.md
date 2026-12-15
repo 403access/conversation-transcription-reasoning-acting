@@ -66,8 +66,9 @@ Part of [T-09 · Ensemble ASR](./index.md). Detailed design:
 - [x] Write a dated report with method, tables, caveats and reproduction
       commands.
 - [x] State whether G0 passes for each pool and which pools should proceed to
-      runtime work (updated after deletion/insertion voting: quality 9.29%,
-      balanced 9.88%, low-latency 11.83%, Vosk neutral 9.79%, all 9.37%).
+      runtime work (updated after deletion/insertion and language-calibrated
+      voting: quality 9.21%, balanced 9.46%, low-latency 10.98%, all 9.11%,
+      Vosk neutral 9.79%, German pool 4.77% on 253 German fixtures).
 - [x] Link the report from `docs/docs/ensemble.md` and the Accuracy docs.
 
 ## Acceptance criteria

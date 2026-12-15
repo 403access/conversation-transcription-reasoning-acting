@@ -25,6 +25,8 @@ from ctra.asr.catalog import (
     APPLE_SPEECH_MODEL,
     ASR_ENGINES,
     ASR_MODEL_CHOICES,
+    COHERE_ENGINE,
+    COHERE_MODEL,
     SHERPA_ENGINE,
     SHERPA_MODEL,
     VOSK_ENGINE,
@@ -152,11 +154,12 @@ def _num_ctx(request: Request) -> int:
 
 def _resource_payload(request: Request, profile: Profile, system) -> dict[str, Any]:
     settings = request.app.state.settings
-    model_dir = (
-        settings.vosk_dir
-        if profile.asr_engine == VOSK_ENGINE or profile.asr_model == VOSK_MODEL
-        else settings.sherpa_dir
-    )
+    if profile.asr_engine == COHERE_ENGINE or profile.asr_model == COHERE_MODEL:
+        model_dir = settings.cohere_dir
+    elif profile.asr_engine == VOSK_ENGINE or profile.asr_model == VOSK_MODEL:
+        model_dir = settings.vosk_dir
+    else:
+        model_dir = settings.sherpa_dir
     return profile_estimate(
         profile,
         system,
@@ -227,6 +230,8 @@ def _resolve_session_settings(request: Request, payload: SessionCreate) -> Sessi
     settings = settings.model_copy(update=updates)
     if settings.asr_engine == SHERPA_ENGINE:
         settings = settings.model_copy(update={"asr_model": SHERPA_MODEL})
+    elif settings.asr_engine == COHERE_ENGINE:
+        settings = settings.model_copy(update={"asr_model": COHERE_MODEL})
     return settings
 
 
@@ -244,7 +249,7 @@ def health(request: Request) -> HealthResponse:
 def models(request: Request) -> dict[str, Any]:
     engines = _engines(request)
     asr_models = list(dict.fromkeys([*model_options()["auto"], *model_options()[SHERPA_ENGINE]]))
-    eval_models = [*asr_models, APPLE_SPEECH_MODEL, VOSK_MODEL]
+    eval_models = [*asr_models, APPLE_SPEECH_MODEL, VOSK_MODEL, COHERE_MODEL]
     installed: list[str] = []
     for model in eval_models:
         engine = engine_for_model(model)
@@ -257,6 +262,10 @@ def models(request: Request) -> dict[str, Any]:
         elif engine == "vosk":
             available = "vosk" in engines.asr_available and asr_model_installed(
                 engine, model, engines.asr_vosk_dir
+            )
+        elif engine == COHERE_ENGINE:
+            available = COHERE_ENGINE in engines.asr_available and asr_model_installed(
+                engine, model, engines.asr_cohere_dir
             )
         else:
             available = asr_model_installed(engine, model, engines.asr_model_dir)
@@ -445,6 +454,13 @@ def _preview_transcriber(request: Request, engine: str, model: str):
                 VOSK_MODEL,
                 vosk_dir=settings.vosk_dir,
             )
+        elif engine == COHERE_ENGINE:
+            transcriber = make_transcriber(
+                COHERE_ENGINE,
+                COHERE_MODEL,
+                model_dir=settings.cohere_dir,
+                num_threads=settings.asr_num_threads,
+            )
         else:
             transcriber = MockTranscriber()
         cache[key] = transcriber
@@ -479,6 +495,11 @@ async def transcribe_preview(
         raise HTTPException(
             status_code=400,
             detail="Vosk is not installed; run `uv sync --extra stt-vosk` and `make models-vosk`",
+        )
+    if resolved == COHERE_ENGINE and COHERE_ENGINE not in engines.asr_available:
+        raise HTTPException(
+            status_code=400,
+            detail="Cohere Transcribe is not installed; run `make models-cohere`",
         )
     if resolved == WHISPER_ENGINE and WHISPER_ENGINE not in engines.asr_available:
         transcriber = MockTranscriber()
@@ -602,7 +623,9 @@ def estimate_resources(request: Request, payload: ResourceRequest) -> dict[str, 
         system=system,
         installed_models=engines.ollama_models,
         asr_model_dir=(
-            request.app.state.settings.vosk_dir
+            request.app.state.settings.cohere_dir
+            if payload.asr_engine == COHERE_ENGINE or payload.asr_model == COHERE_MODEL
+            else request.app.state.settings.vosk_dir
             if payload.asr_engine == VOSK_ENGINE or payload.asr_model == VOSK_MODEL
             else request.app.state.settings.sherpa_dir
         ),
@@ -637,6 +660,7 @@ def _build_custom_profile(payload: ProfileCreate) -> Profile:
         "mock": "mock-asr-1",
         SHERPA_ENGINE: SHERPA_MODEL,
         VOSK_ENGINE: VOSK_MODEL,
+        COHERE_ENGINE: COHERE_MODEL,
     }.get(payload.asr_engine, payload.asr_model)
     llm_model = payload.llm_model
     requirements: list[str] = []
@@ -644,6 +668,8 @@ def _build_custom_profile(payload: ProfileCreate) -> Profile:
         requirements.append(f"sherpa-onnx:{SHERPA_MODEL}")
     elif payload.asr_engine == VOSK_ENGINE:
         requirements.append(f"vosk:{VOSK_MODEL}")
+    elif payload.asr_engine == COHERE_ENGINE:
+        requirements.append(f"cohere:{COHERE_MODEL}")
     elif payload.asr_engine != "mock":
         requirements.append("faster-whisper")
     if reasoning_enabled and payload.llm_engine != "mock":
@@ -900,6 +926,10 @@ def _ensure_eval_models(engines: EngineStatus, models: list[str]) -> None:
             )
         elif model == VOSK_MODEL:
             available = "vosk" in engines.asr_available and engines.asr_vosk_dir is not None
+        elif model == COHERE_MODEL:
+            available = (
+                COHERE_ENGINE in engines.asr_available and engines.asr_cohere_dir is not None
+            )
         else:
             available = WHISPER_ENGINE in engines.asr_available
         if not available:

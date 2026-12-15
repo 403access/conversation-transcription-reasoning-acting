@@ -32,8 +32,10 @@ class EnsembleTranscriber:
         self.model = "+".join(model for model, _ in members)
         self.primary_model = members[0][0]
 
-    def _weight(self, model: str) -> float:
-        return float(self.weights.get(model, model_weight(model)))
+    def _weight(self, model: str, language: str | None = None) -> float:
+        if model in self.weights:
+            return float(self.weights[model])
+        return float(model_weight(model, language))
 
     async def transcribe(
         self, pcm: np.ndarray, sample_rate: int, language: str | None
@@ -84,7 +86,6 @@ class EnsembleTranscriber:
             raise RuntimeError(
                 f"all ensemble candidates failed: {candidates[0].error or 'unknown error'}"
             )
-        fused = fuse_candidates(candidates, primary_model=self.primary_model)
         language = (
             next(
                 (result.language for result in transcripts.values() if result and result.language),
@@ -92,6 +93,17 @@ class EnsembleTranscriber:
             )
             or language
         )
+        weighted_candidates = [
+            FusionCandidate(
+                candidate.model,
+                candidate.text,
+                weight=self._weight(candidate.model, language),
+                error=candidate.error,
+                latency_ms=candidate.latency_ms,
+            )
+            for candidate in candidates
+        ]
+        fused = fuse_candidates(weighted_candidates, primary_model=self.primary_model)
         words = primary.words if primary and fused.primary_agreement else ()
         return Transcript(
             text=fused.text,

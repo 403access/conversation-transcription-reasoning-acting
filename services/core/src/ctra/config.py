@@ -4,6 +4,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from ctra.asr.catalog import default_cohere_model_dir
 from ctra.asr.catalog import default_model_dir as default_sherpa_model_dir
 
 DEFAULT_CORS_ORIGINS = (
@@ -66,6 +67,7 @@ class Settings:
     model_idle_s: int = 300
     sherpa_model_dir: Path | None = None
     vosk_model_dir: Path | None = None
+    cohere_model_dir: Path | None = None
     apple_asr_bin: Path | None = None
     llm_engine: str = "auto"
     llm_model: str = "llama3.2:3b"
@@ -122,6 +124,10 @@ class Settings:
         return self.vosk_model_dir or self.data_dir / "models" / "vosk-model-small-en-us-0.15"
 
     @property
+    def cohere_dir(self) -> Path:
+        return self.cohere_model_dir or default_cohere_model_dir(self.data_dir)
+
+    @property
     def piper_dir(self) -> Path:
         return self.tts_piper_dir or self.data_dir / "models" / "piper"
 
@@ -164,6 +170,9 @@ def load_settings() -> Settings:
         ),
         vosk_model_dir=(
             Path(raw).expanduser() if (raw := _env("CTRA_VOSK_MODEL_DIR")) is not None else None
+        ),
+        cohere_model_dir=(
+            Path(raw).expanduser() if (raw := _env("CTRA_COHERE_MODEL_DIR")) is not None else None
         ),
         llm_engine=(_env("CTRA_LLM_ENGINE", "auto") or "auto").strip().lower(),
         llm_model=_env("CTRA_LLM_MODEL", "llama3.2:3b") or "llama3.2:3b",

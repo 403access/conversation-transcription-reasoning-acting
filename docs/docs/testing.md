@@ -140,16 +140,22 @@ The full run, per-clip table and rejected candidates are archived in
 Ensemble tests live in `services/core/tests/test_ensemble.py` (weighted ROVER
 fusion, parallel candidate execution, timeout/failure isolation, runtime pool
 leases and ensemble settings), `services/core/tests/test_vosk.py` (optional Vosk
-adapter against a fake module) and `services/core/tests/test_eval_api.py`
-(offline ensemble comparison endpoint). `scripts/eval_ensemble.py` replays
+adapter against a fake module), `services/core/tests/test_cohere.py` (optional
+Cohere ONNX adapter against a fake sherpa module) and
+`services/core/tests/test_eval_api.py` (offline ensemble comparison endpoint). `scripts/eval_ensemble.py` replays
 stored transcripts through the same fusion function without loading models;
 `GET/POST /api/eval/asr/ensemble` powers the Accuracy page's Ensemble tab. The
 15 Dec 2026 report is under `reports/asr-accuracy/2026-12-15/`, including the
 real 500-clip Vosk benchmark (`vosk-results.json`; Vosk small English measured
-81.8% WER overall / 33.5% on English clips, so gate G1 fails) and fusion
-regression tests for insertion pruning and deletion voting. The improved fusion
-reports 9.29% quality, 9.88% balanced and 11.83% low-latency ROVER WER (500
-clips) versus 9.79%, 11.55% and 14.77% best single respectively.
+81.8% WER overall / 33.5% on English clips, so gate G1 fails), the real
+German Cohere benchmark (`cohere-german-results.json`, 7.71% German WER
+standalone) and fusion regression tests for insertion pruning, deletion voting
+and word-token/punctuation handling. The improved fusion reports 9.21% quality,
+9.46% balanced, 10.98% low-latency and 9.11% all-model ROVER WER (500 clips)
+versus 9.79%, 11.55%, 14.77% and 9.79% best single; the German pool
+(`large-v3` + turbo + Apple + Cohere) reaches **4.77% German WER** on 253
+German fixtures, meeting the ≤5% target. Reproduce the German Cohere run with
+`eval_asr.py --models cohere-transcribe-14-lang --language de --no-save`.
 
 The original 57 fixtures are committed as 16 kHz mono WAVs and `.txt`
 references, so they run offline out of the box. The 200 bulk entries commit

@@ -10,8 +10,8 @@ from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from typing import Any
 
-from ctra.asr.catalog import VOSK_MODEL
-from ctra.asr.fusion import FusionCandidate, fuse_candidates, model_weight
+from ctra.asr.catalog import COHERE_MODEL, VOSK_MODEL
+from ctra.asr.fusion import GERMAN_ENSEMBLE_POOL, FusionCandidate, fuse_candidates, model_weight
 from ctra.benchmark import word_error_rate, words
 
 ENSEMBLE_POOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -19,10 +19,17 @@ ENSEMBLE_POOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("balanced", ("medium", "parakeet-tdt-0.6b-v3", "apple-speech")),
     ("low-latency", ("small", "parakeet-tdt-0.6b-v3", "apple-speech")),
     ("english-vosk", ("large-v3", "parakeet-tdt-0.6b-v3", VOSK_MODEL)),
+    ("german", GERMAN_ENSEMBLE_POOL),
     ("all", ()),
 )
 
-DEFAULT_POOL_IDS = ("quality", "balanced", "low-latency", "english-vosk")
+DEFAULT_POOL_IDS = (
+    "quality",
+    "balanced",
+    "low-latency",
+    "english-vosk",
+    "german",
+)
 
 
 def _rows_by_fixture(result: dict[str, Any]) -> dict[str, dict[str, dict[str, Any]]]:
@@ -33,6 +40,21 @@ def _rows_by_fixture(result: dict[str, Any]) -> dict[str, dict[str, dict[str, An
         if model and fixture:
             grouped[fixture][model] = row
     return grouped
+
+
+def full_coverage_models(result: dict[str, Any]) -> list[str]:
+    """Models that have a row for every stored fixture (for all-model pools)."""
+    fixtures = [
+        str(fixture.get("id")) for fixture in result.get("fixtures") or [] if fixture.get("id")
+    ]
+    if not fixtures:
+        return available_models(result)
+    grouped = _rows_by_fixture(result)
+    return [
+        model
+        for model in available_models(result)
+        if all(model in grouped.get(fixture, {}) for fixture in fixtures)
+    ]
 
 
 def _fixture_meta(result: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -122,7 +144,7 @@ def simulate_selection(
         by_model = grouped[fixture_id]
         fixture = fixtures.get(fixture_id, {})
         selected_rows = [by_model[model] for model in chosen if model in by_model]
-        if not selected_rows:
+        if not selected_rows or any(model not in by_model for model in chosen):
             continue
         reference = str(
             fixture.get("reference")
@@ -133,6 +155,8 @@ def simulate_selection(
             or ""
         )
         ref_words = _reference_words(selected_rows[0], reference)
+        language_value = fixture.get("language") or selected_rows[0].get("language")
+        language_code = str(language_value).split("-", 1)[0] if language_value else None
         candidates: list[dict[str, Any]] = []
         for model in chosen:
             row = by_model.get(model)
@@ -148,7 +172,7 @@ def simulate_selection(
                 {
                     "model": model,
                     "text": text,
-                    "weight": model_weight(model),
+                    "weight": model_weight(model, language_code),
                     "wer": wer,
                     "error": error,
                     "p95_ms": row.get("p95_ms"),
@@ -163,7 +187,7 @@ def simulate_selection(
                 FusionCandidate(
                     model=model,
                     text=str(by_model[model].get("transcript") or ""),
-                    weight=model_weight(model),
+                    weight=model_weight(model, language_code),
                     error=by_model[model].get("error"),
                 )
                 for model in chosen
@@ -310,10 +334,12 @@ def ensemble_report(
         members = _pool_members(pool, available)
         if pool_id == "english-vosk" and VOSK_MODEL not in available:
             continue
+        if pool_id == "german" and COHERE_MODEL not in available:
+            continue
         if pool_id != "all" and len(members) < 2:
             continue
         if pool_id == "all":
-            members = available
+            members = full_coverage_models(result)
         if not members:
             continue
         selection = simulate_selection(result, members, primary=members[0])
