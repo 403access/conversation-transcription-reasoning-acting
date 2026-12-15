@@ -284,6 +284,8 @@ const en = {
   "reasoning.details.systemPrompt": "System prompt",
   "reasoning.details.input": "Model input",
   "reasoning.details.created": "Created",
+  "reasoning.details.throughput": "Throughput",
+  "reasoning.details.ttsLatency": "Voice latency",
 
   "actions.title": "Actions & artifacts",
   "actions.subtitle": "Executed locally in the session store",
@@ -1339,6 +1341,8 @@ const de: Record<TranslationKey, string> = {
   "reasoning.details.systemPrompt": "System-Prompt",
   "reasoning.details.input": "Modell-Eingabe",
   "reasoning.details.created": "Erstellt",
+  "reasoning.details.throughput": "Durchsatz",
+  "reasoning.details.ttsLatency": "Sprachlatenz",
 
   "actions.title": "Aktionen & Artefakte",
   "actions.subtitle": "Lokal im Sitzungsspeicher ausgeführt",

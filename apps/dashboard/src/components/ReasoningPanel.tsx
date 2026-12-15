@@ -38,6 +38,14 @@ function ReasoningPanelBase({
   const linkedActions = selected
     ? actions.filter((action) => action.reasoning_id === selected.id)
     : [];
+  const selectedTokensPerSecond =
+    selected &&
+    selected.completionTokens != null &&
+    selected.latency_ms
+      ? (selected.completionTokens / (selected.latency_ms / 1000)).toFixed(1)
+      : null;
+  const selectedTtsLatency =
+    selected && speech.trigger === selected.id ? speech.latencyMs : null;
   const speechActive = speech.status === "synthesizing" || speech.status === "playing";
   const speechTiming =
     speech.latencyMs != null
@@ -128,21 +136,6 @@ function ReasoningPanelBase({
             <ol className="reasoning-list">
               {entries.map((entry) => {
                 const speaking = speech.trigger === entry.id && speechActive;
-                const tokensPerSecond =
-                  entry.completionTokens != null && entry.latency_ms
-                    ? (entry.completionTokens / (entry.latency_ms / 1000)).toFixed(1)
-                    : null;
-                const tokenBreakdown =
-                  entry.promptTokens != null || entry.completionTokens != null
-                    ? t("reasoning.tokenBreakdown", {
-                        prompt: entry.promptTokens ?? 0,
-                        completion: entry.completionTokens ?? 0,
-                      })
-                    : undefined;
-                const ttsLatency =
-                  speech.trigger === entry.id && speech.latencyMs != null
-                    ? speech.latencyMs
-                    : null;
                 return (
                   <li
                     key={entry.id}
@@ -164,37 +157,7 @@ function ReasoningPanelBase({
                       }
                     }}
                   >
-                    <div className="entry-meta">
-                      <span className="badge badge-accent">
-                        {entry.engine}/{entry.model}
-                      </span>
-                      {entry.latency_ms != null ? (
-                        <span className="muted">
-                          {t("reasoning.latency", { ms: entry.latency_ms })}
-                        </span>
-                      ) : (
-                        <span className="muted">{t("reasoning.streaming")}</span>
-                      )}
-                      {entry.totalTokens != null ? (
-                        <span className="muted" title={tokenBreakdown}>
-                          {t("reasoning.tokens", { count: entry.totalTokens })}
-                        </span>
-                      ) : null}
-                      {tokensPerSecond ? (
-                        <span className="muted">
-                          {t("reasoning.tps", { value: tokensPerSecond })}
-                        </span>
-                      ) : null}
-                      {ttsLatency != null ? (
-                        <span className="muted">
-                          {t("reasoning.tts", { ms: ttsLatency })}
-                        </span>
-                      ) : null}
-                      {entry.pendingActions > 0 ? (
-                        <span className="muted">
-                          {t("reasoning.actions", { count: entry.pendingActions })}
-                        </span>
-                      ) : null}
+                    <div className="entry-meta entry-actions">
                       <button
                         type="button"
                         className={`icon-button tiny ${speaking ? "is-speaking" : ""}`}
@@ -369,9 +332,19 @@ function ReasoningPanelBase({
                   {selected.latency_ms != null ? (
                     <tr>
                       <th scope="row">{t("reasoning.details.duration")}</th>
-                      <td>
-                        {(selected.latency_ms / 1000).toFixed(1)} s
-                      </td>
+                      <td>{selected.latency_ms} ms</td>
+                    </tr>
+                  ) : null}
+                  {selectedTokensPerSecond ? (
+                    <tr>
+                      <th scope="row">{t("reasoning.details.throughput")}</th>
+                      <td>{selectedTokensPerSecond} tok/s</td>
+                    </tr>
+                  ) : null}
+                  {selectedTtsLatency != null ? (
+                    <tr>
+                      <th scope="row">{t("reasoning.details.ttsLatency")}</th>
+                      <td>{selectedTtsLatency} ms</td>
                     </tr>
                   ) : null}
                   {selected.promptTokens != null ? (
