@@ -35,9 +35,11 @@ and `/ws` to it, so browser code uses relative URLs.
 
 ### `GET /api/models`
 
-Health payload plus `asr_models`, `asr_model_options`, `asr_engines`,
-`llm_suggestions`, `asr_languages`, `tts_engines` and `default_profile` for UI
-pickers. `asr.available` lists the engines detected in this process. The active
+Health payload plus `asr_models`, `asr_eval_models`, `asr_installed`,
+`asr_model_options`, `asr_engines`, `llm_suggestions`, `asr_languages`,
+`tts_engines` and `default_profile` for UI pickers. `asr_eval_models` adds the
+native Apple Speech and Vosk choices used by Accuracy/session ensemble
+selectors. `asr.available` lists the engines detected in this process. The active
 TTS voices are under `tts.voices`.
 
 ### `POST /api/models/pull`
@@ -138,6 +140,7 @@ Returns the curated pipeline profiles and the current default:
       "stack": {
         "asr_engine": "auto",
         "asr_model": "small",
+        "asr_ensemble": [],
         "asr_language": "de",
         "llm_engine": "auto",
         "llm_model": "llama3.2:3b"
@@ -195,7 +198,7 @@ Detects the host and returns the model catalog used by the resource planner:
 
 ### `POST /api/resources/estimate`
 
-Accepts `asr_engine`, `asr_model`, `llm_engine`, `llm_model`,
+Accepts `asr_engine`, `asr_model`, `asr_ensemble`, `llm_engine`, `llm_model`,
 `reasoning_enabled`, `num_ctx` and `tts_engine`, and returns the same `system`
 object plus an `estimate` with required RAM and disk, per-component
 breakdown, a `comfortable`/`tight`/`insufficient` verdict and machine warnings.
@@ -478,7 +481,7 @@ Control messages:
 | `presence` | `clients` |
 | `audio.level` | `rms` (0–1), `speaking` (bool) |
 | `audio.progress` | `audio` metadata (`available`, `size_bytes`, `duration_ms`, …) |
-| `utterance.final` | `utterance` (text, start/end ms, language, optional speaker, word timings, ASR latency) |
+| `utterance.final` | `utterance` (text, start/end ms, language, optional speaker, word timings, ASR latency); ensemble runs also include optional `fusion` (`"rover"`) and `candidates` outcomes |
 | `transcript.partial` | `text`, `language`, `start_ms`, `end_ms` — volatile native-stream hypothesis; replaced by the next partial or cleared by `utterance.final` |
 | `reasoning.start` | `id`, `trigger`, `engine`, `model` |
 | `reasoning.delta` | `id`, `text` chunk |
@@ -492,7 +495,7 @@ Control messages:
 | `speech.failed` | `id`, `message` |
 | `speech.stopped` | `id`, `reason` |
 | `tts.status` | `engine`, `model`, `voices`, optional `degraded`, `reason` |
-| `asr.status` / `llm.status` | `engine`, `model`, optional `degraded`, `reason` |
+| `asr.status` / `llm.status` | `engine`, `model`, optional `degraded`, `reason`; ensemble sessions report engine `ensemble` and a `primary+candidate` model label |
 | `warning` / `error` | `message` |
 | `pong` | `ts` |
 

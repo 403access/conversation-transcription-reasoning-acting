@@ -137,6 +137,12 @@ again to score the whole catalog.
 The full run, per-clip table and rejected candidates are archived in
 `reports/asr-accuracy/2026-12-13/` together with a dashboard screenshot.
 
+Ensemble tests live in `services/core/tests/test_ensemble.py` (weighted ROVER
+fusion, parallel candidate execution, timeout/failure isolation and runtime
+pool leases). `scripts/eval_ensemble.py` replays stored transcripts through the
+same fusion function without loading models; its 15 Dec 2026 report is under
+`reports/asr-accuracy/2026-12-15/`.
+
 The original 57 fixtures are committed as 16 kHz mono WAVs and `.txt`
 references, so they run offline out of the box. The 200 bulk entries commit
 only the manifest and references; their audio is fetched on demand into the

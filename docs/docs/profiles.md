@@ -119,7 +119,8 @@ Accepted fields:
 | `name`, `tagline`, `description` | display copy (the tagline and description get a generated default) |
 | `pipeline` | `realtime`, `digest`, `assist`, `capture` |
 | `asr_engine`, `llm_engine` | `auto`, `faster-whisper` / `sherpa-onnx` / `apple-speech` / `ollama`, or `mock` |
-| `asr_model` | any Whisper size, `parakeet-tdt-0.6b-v3` for sherpa-onnx, `apple-speech` for Apple |
+| `asr_model` | any Whisper size, `parakeet-tdt-0.6b-v3` for sherpa-onnx, `apple-speech` for Apple, or the Vosk model |
+| `asr_ensemble` | optional list of extra ASR models to fuse with the primary model |
 | `asr_language` | a short code such as `de` or `en`, or `null` for auto-detect |
 | `llm_model` | any model tag present in Ollama, for example `gemma3:4b` |
 | `reasoning_enabled`, `auto_reason` | booleans; `capture` always disables reasoning |

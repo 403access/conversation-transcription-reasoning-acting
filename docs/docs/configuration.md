@@ -22,7 +22,7 @@ make dev-core
 | --- | --- | --- |
 | `CTRA_PROFILE` | `balanced` | Default pipeline profile for new sessions |
 | `CTRA_DATA_DIR` | `./data` | Directory for `ctra.db`, custom profiles and session recordings |
-| `CTRA_ASR_ENGINE` | `auto` | `auto`, `faster-whisper`, `sherpa-onnx`, `apple-speech` or `mock` |
+| `CTRA_ASR_ENGINE` | `auto` | `auto`, `faster-whisper`, `sherpa-onnx`, `apple-speech`, `vosk` or `mock` |
 | `CTRA_ASR_PREFER` | `auto` | When `CTRA_ASR_ENGINE=auto`, prefer `faster-whisper`, `sherpa-onnx` or `apple-speech` |
 | `CTRA_ASR_MODEL` | `base` | Multilingual faster-whisper model; use `small` for better German |
 | `CTRA_ASR_LANGUAGE` | `auto` | ISO code (`de`, `en`, …) or `auto` for detection |
@@ -30,6 +30,9 @@ make dev-core
 | `CTRA_ASR_COMPUTE_TYPE` | `auto` | `auto`, `int8`, `float16`, `float32` or `int8_float16`; `auto` uses float16 on MPS/CUDA and int8 on CPU |
 | `CTRA_ASR_NUM_THREADS` | `4` | CPU threads for the sherpa-onnx Parakeet engine |
 | `CTRA_ASR_CONCURRENCY` | `1` | Concurrent decodes per pooled model; `1` serialises them |
+| `CTRA_ASR_ENSEMBLE` | empty | Comma-separated extra ASR models fused with the primary model via weighted ROVER; empty keeps single-model transcription |
+| `CTRA_ASR_ENSEMBLE_TIMEOUT_S` | `30` | Per-candidate timeout in an ensemble utterance |
+| `CTRA_VOSK_MODEL_DIR` | `<data>/models/vosk-model-small-en-us-0.15` | Optional Vosk model directory override |
 | `CTRA_MAX_SESSIONS` | `8` | Maximum live sessions; `0` disables the limit |
 | `CTRA_MODEL_IDLE_S` | `300` | Unload an idle session and pooled model after this many seconds |
 | `CTRA_SHERPA_MODEL_DIR` | `<data>/models/…` | Optional Parakeet model directory override |
@@ -92,6 +95,7 @@ installed and covers 99 languages. On CPU-only machines you can add NVIDIA
 ```bash
 uv sync --python 3.12 --project services/core --extra stt-sherpa
 make models-sherpa        # ~465 MB download, ~640 MB on disk
+make models-vosk          # optional ~50 MB Vosk English model (pip install vosk)
 ```
 
 Then restart the core and choose **STT engine → sherpa-onnx** in a session's
@@ -166,8 +170,9 @@ Each session stores its own settings, editable in the dashboard:
 | Field | Default | Notes |
 | --- | --- | --- |
 | `profile` | `balanced` | Profile the session was created from; informational |
-| `asr_engine` | `auto` | `auto`, `faster-whisper`, `sherpa-onnx`, `apple-speech` or `mock` for this session |
+| `asr_engine` | `auto` | `auto`, `faster-whisper`, `sherpa-onnx`, `apple-speech`, `vosk` or `mock` for this session |
 | `asr_model` | from profile | Changing it recreates the ASR engine; Parakeet uses its fixed model id |
+| `asr_ensemble` | `[]` | Extra models to run in parallel and fuse with the primary model; changing it rebuilds the transcriber |
 | `llm_engine` | `auto` | `auto`, `ollama` or `mock` for this session |
 | `reasoning_enabled` | `true` | `false` disables reasoning and actions entirely |
 | `reason_every` | `1` | Automatic reasoning cadence in utterances |
