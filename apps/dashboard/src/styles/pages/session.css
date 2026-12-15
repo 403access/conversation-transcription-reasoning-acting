@@ -753,7 +753,55 @@
 .merged-timeline-body.is-horizontal .resizable-pane.has-size > * {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
+}
+
+.merged-timeline-body.is-horizontal .resizable-pane.has-size > .merged-meter {
+  display: flex;
+  flex-direction: column;
+}
+
+.merged-timeline-body.is-horizontal .resizable-pane.has-size .merged-meter-plot {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.merged-timeline-body.is-horizontal .resizable-pane.has-size > .merged-conversation {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.merged-timeline-body.is-horizontal .resizable-pane.has-size .merged-conversation .conversation-embedded {
+  flex: 1;
+  min-height: 0;
+}
+
+.merged-timeline-body.is-horizontal .resizable-pane.has-size .merged-conversation .conversation-canvas-wrap {
+  flex: 1;
+  height: 100% !important;
+  min-height: 0;
+}
+
+.merged-timeline-body.is-horizontal .resizable-pane.has-size > .merged-range {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.merged-timeline-body.is-horizontal .resizable-pane.has-size .merged-range .time-range {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+.merged-timeline-body.is-horizontal .resizable-pane.has-size .merged-range .time-range-track {
+  flex: 1;
+  height: auto;
+  min-height: 48px;
 }
 
 /* Flat Live style: no gaps between areas and rectangular borders. */

@@ -365,6 +365,41 @@ test("merge timeline toggle combines meter, time range and conversation map", as
   await expect(page.locator(".range-panel")).toHaveCount(0);
   await expect(page.locator(".conversation-panel")).toHaveCount(0);
 
+  const mergedRangePane = merged.locator(
+    '.merged-timeline-panes > .resizable-pane[data-pane-id="merged-range"]',
+  );
+  const mergedSplitter = merged.locator(
+    '.merged-timeline-panes > .resizable-pane[data-pane-id="merged-conversation"] > .pane-splitter',
+  );
+  await mergedSplitter.scrollIntoViewIfNeeded();
+  const rangeBefore = await mergedRangePane.boundingBox();
+  const trackBefore = await merged.locator(".time-range-track").boundingBox();
+  const splitterBefore = await mergedSplitter.boundingBox();
+  expect(rangeBefore).not.toBeNull();
+  expect(trackBefore).not.toBeNull();
+  expect(splitterBefore).not.toBeNull();
+  if (rangeBefore && trackBefore && splitterBefore) {
+    await page.mouse.move(
+      splitterBefore.x + splitterBefore.width / 2,
+      splitterBefore.y + splitterBefore.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      splitterBefore.x + splitterBefore.width / 2,
+      splitterBefore.y + splitterBefore.height / 2 - 40,
+      { steps: 4 },
+    );
+    await page.mouse.up();
+    const rangeAfter = await mergedRangePane.boundingBox();
+    const trackAfter = await merged.locator(".time-range-track").boundingBox();
+    expect(rangeAfter).not.toBeNull();
+    expect(trackAfter).not.toBeNull();
+    if (rangeAfter && trackAfter) {
+      expect(rangeAfter.height).toBeGreaterThan(rangeBefore.height + 25);
+      expect(trackAfter.height).toBeGreaterThan(trackBefore.height + 20);
+    }
+  }
+
   await page.getByRole("button", { name: "Live layout" }).click();
   await page
     .getByRole("option", { name: /All areas horizontally stacked/ })
