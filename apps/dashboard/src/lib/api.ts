@@ -9,6 +9,7 @@ import type {
   EstimateResponse,
   EvalEvent,
   EvalFixture,
+  EnsembleEvalResponse,
   ModelsResponse,
   ProfileCreatePayload,
   ProfileInfo,
@@ -270,6 +271,12 @@ export const api = {
     if (!response.ok) throw new Error(await readError(response));
     await streamEvents(response, onEvent);
   },
+  asrEnsemble: () => request<EnsembleEvalResponse>("/api/eval/asr/ensemble"),
+  asrEnsembleSelection: (models: string[], primary?: string | null) =>
+    request<EnsembleEvalResponse>("/api/eval/asr/ensemble", {
+      method: "POST",
+      body: JSON.stringify({ models, primary: primary ?? null }),
+    }),
   fixtureAudioUrl: (id: string) =>
     `${base}/api/eval/asr/fixtures/${encodeURIComponent(id)}/audio`,
   fixtureThumbnailUrl: (id: string) =>

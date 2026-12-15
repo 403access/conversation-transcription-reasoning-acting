@@ -27,11 +27,18 @@ from ctra.asr.catalog import (
     ASR_MODEL_CHOICES,
     SHERPA_ENGINE,
     SHERPA_MODEL,
+    VOSK_ENGINE,
     VOSK_MODEL,
     WHISPER_ENGINE,
     engine_for_model,
     model_options,
 )
+from ctra.asr.ensemble_eval import available_models as ensemble_available_models
+from ctra.asr.ensemble_eval import (
+    ensemble_report,
+    simulate_selection,
+)
+from ctra.asr.fusion import model_weight
 from ctra.asr.mock import MockTranscriber
 from ctra.asr_eval import (
     FixtureError,
@@ -99,6 +106,7 @@ from ctra.resources import (
 from ctra.runtime import RuntimeHub, SessionCapacityError, parse_control
 from ctra.schemas import (
     BenchmarkRequest,
+    EnsembleEvalRequest,
     EvalRequest,
     HealthResponse,
     ModelChatRequest,
@@ -143,12 +151,18 @@ def _num_ctx(request: Request) -> int:
 
 
 def _resource_payload(request: Request, profile: Profile, system) -> dict[str, Any]:
+    settings = request.app.state.settings
+    model_dir = (
+        settings.vosk_dir
+        if profile.asr_engine == VOSK_ENGINE or profile.asr_model == VOSK_MODEL
+        else settings.sherpa_dir
+    )
     return profile_estimate(
         profile,
         system,
         num_ctx=_num_ctx(request),
         installed_models=_engines(request).ollama_models,
-        asr_model_dir=request.app.state.settings.sherpa_dir,
+        asr_model_dir=model_dir,
     )
 
 
@@ -425,6 +439,12 @@ def _preview_transcriber(request: Request, engine: str, model: str):
                     "en-US",
                     apple_bin=binary,
                 )
+        elif engine == VOSK_ENGINE:
+            transcriber = make_transcriber(
+                VOSK_ENGINE,
+                VOSK_MODEL,
+                vosk_dir=settings.vosk_dir,
+            )
         else:
             transcriber = MockTranscriber()
         cache[key] = transcriber
@@ -454,6 +474,11 @@ async def transcribe_preview(
         raise HTTPException(
             status_code=400,
             detail="Parakeet is not installed; run `make models-sherpa` first",
+        )
+    if resolved == VOSK_ENGINE and VOSK_ENGINE not in engines.asr_available:
+        raise HTTPException(
+            status_code=400,
+            detail="Vosk is not installed; run `uv sync --extra stt-vosk` and `make models-vosk`",
         )
     if resolved == WHISPER_ENGINE and WHISPER_ENGINE not in engines.asr_available:
         transcriber = MockTranscriber()
@@ -576,7 +601,11 @@ def estimate_resources(request: Request, payload: ResourceRequest) -> dict[str, 
         tts_engine=payload.tts_engine,
         system=system,
         installed_models=engines.ollama_models,
-        asr_model_dir=request.app.state.settings.sherpa_dir,
+        asr_model_dir=(
+            request.app.state.settings.vosk_dir
+            if payload.asr_engine == VOSK_ENGINE or payload.asr_model == VOSK_MODEL
+            else request.app.state.settings.sherpa_dir
+        ),
         sessions=payload.sessions,
         recording_hours=payload.recording_hours,
     )
@@ -607,11 +636,14 @@ def _build_custom_profile(payload: ProfileCreate) -> Profile:
     asr_model = {
         "mock": "mock-asr-1",
         SHERPA_ENGINE: SHERPA_MODEL,
+        VOSK_ENGINE: VOSK_MODEL,
     }.get(payload.asr_engine, payload.asr_model)
     llm_model = payload.llm_model
     requirements: list[str] = []
     if payload.asr_engine == SHERPA_ENGINE:
         requirements.append(f"sherpa-onnx:{SHERPA_MODEL}")
+    elif payload.asr_engine == VOSK_ENGINE:
+        requirements.append(f"vosk:{VOSK_MODEL}")
     elif payload.asr_engine != "mock":
         requirements.append("faster-whisper")
     if reasoning_enabled and payload.llm_engine != "mock":
@@ -941,6 +973,33 @@ def latest_asr_eval(request: Request) -> dict[str, Any]:
     if result is None:
         raise HTTPException(status_code=404, detail="no ASR evaluation has been run yet")
     return result
+
+
+@router.get("/eval/asr/ensemble")
+def asr_eval_ensemble(request: Request) -> dict[str, Any]:
+    """Offline ROVER comparison over the stored ASR transcripts."""
+    result = load_result(results_path(request.app.state.settings.data_dir))
+    if result is None:
+        raise HTTPException(status_code=404, detail="no ASR evaluation has been run yet")
+    return ensemble_report(result)
+
+
+@router.post("/eval/asr/ensemble")
+def asr_eval_ensemble_selection(request: Request, payload: EnsembleEvalRequest) -> dict[str, Any]:
+    result = load_result(results_path(request.app.state.settings.data_dir))
+    if result is None:
+        raise HTTPException(status_code=404, detail="no ASR evaluation has been run yet")
+    try:
+        selection = simulate_selection(result, payload.models, primary=payload.primary)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    available = ensemble_available_models(result)
+    return {
+        "generated_at": result.get("generated_at"),
+        "available_models": available,
+        "weights": {model: model_weight(model) for model in available},
+        "selection": selection,
+    }
 
 
 @router.get("/eval/reasoning/fixtures")

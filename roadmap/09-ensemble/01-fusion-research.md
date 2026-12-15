@@ -9,7 +9,7 @@ description: Quantify achievable ensemble WER gains offline before building runt
 **Goal:** measure whether fusing candidate transcripts actually improves WER on
 the existing 500-clip catalog, with reproducible evidence and explicit caveats.
 
-**Stage:** 💭 Exploring · **Owner:** quality + core
+**Stage:** 🚧 In progress (offline simulation shipped) · **Owner:** quality + core
 
 Part of [T-09 · Ensemble ASR](./index.md). Detailed design:
 [Ensemble transcription](/ensemble).
@@ -18,16 +18,17 @@ Part of [T-09 · Ensemble ASR](./index.md). Detailed design:
 
 - [x] Baseline single-model results and per-clip oracle bounds are recorded for
       the 500-clip catalog.
-- [ ] A deterministic ROVER/confusion-network simulation runs over stored
-      candidate transcripts and reports fused WER, latency implications and
-      per-slice results.
-- [ ] Candidate pools are compared (quality-first, low-latency, diverse-family)
-      and a recommendation is written with reproduction commands.
-- [ ] The experiment result is archived in `reports/` and linked from the docs.
+- [x] A deterministic weighted-ROVER simulation runs over stored candidate
+      transcripts and reports fused WER, oracle bounds and profile/language
+      slices via `scripts/eval_ensemble.py` and the Accuracy Ensemble tab.
+- [x] Candidate pools are compared (quality-first, balanced, low-latency,
+      Vosk-diverse and all-model) and a recommendation is written with
+      reproduction commands.
+- [x] The experiment result is archived in `reports/` and linked from the docs.
 
 ## Tasks
 
-### ENS-1.1 · Baseline and oracle analysis — 🚧
+### ENS-1.1 · Baseline and oracle analysis — 🚧 (per-slice oracle pending)
 
 - [x] Run the 9-model benchmark over 500 clips.
 - [x] Compute oracle upper bounds per candidate pool.
@@ -35,35 +36,38 @@ Part of [T-09 · Ensemble ASR](./index.md). Detailed design:
 - [ ] Add per-slice oracle analysis (language, profile, speaker count, duration)
       so gains are not hidden by the dominant German slice.
 
-### ENS-1.2 · Offline ROVER simulation — 💭
+### ENS-1.2 · Offline ROVER simulation — 🚧
 
-- [ ] Build a script that loads stored rows from `data/evals/asr.json` without
+- [x] Build a script that loads stored rows from `data/evals/asr.json` without
       re-running models.
-- [ ] Align candidate words using the existing WER alignment semantics.
-- [ ] Vote with configurable weights (uniform, inverse-WER, family-aware).
-- [ ] Handle insertions/deletions, punctuation/case normalisation, empty/failed
+- [x] Align candidate words with deterministic edit-distance alignment and
+      normalised word/punctuation tokenisation.
+- [ ] Vote with configurable weights (uniform, inverse-WER, family-aware);
+      inverse-WER weights are implemented, uniform/family CLI modes pending.
+- [x] Handle insertions/deletions, punctuation/case normalisation, empty/failed
       candidates and tie-breaking deterministically.
-- [ ] Report fused WER vs best single, per-model vote contribution and the
-      clips where fusion helps or hurts.
+- [ ] Report fused WER vs best single (done) plus explicit per-model vote
+      contribution and help/hurt clip counts (pending).
 
-### ENS-1.3 · Candidate pools and confidence study — 💭
+### ENS-1.3 · Candidate pools and confidence study — 🚧
 
-- [ ] Compare quality-first (`large-v3` + turbo + Parakeet), balanced
-      (`medium` + Parakeet + Apple) and low-latency (`small` + Parakeet + Apple)
-      pools.
+- [x] Compare quality-first (`large-v3` + turbo + Parakeet), balanced
+      (`medium` + Parakeet + Apple), low-latency (`small` + Parakeet + Apple)
+      and Vosk-diverse pools.
 - [ ] Check whether Whisper's segment `avg_logprob` improves voting over
       WER-weighted voting.
 - [ ] Document which engines expose usable confidence and what adapter work is
       needed for those that do not.
-- [ ] Decide whether LLM-based reconciliation stays a separate experiment.
+- [x] Decide whether LLM-based reconciliation stays a separate experiment
+      (kept out of default fusion).
 
-### ENS-1.4 · Report and recommendation — 💭
+### ENS-1.4 · Report and recommendation — ✅
 
-- [ ] Write a dated report with method, tables, caveats and reproduction
+- [x] Write a dated report with method, tables, caveats and reproduction
       commands.
-- [ ] State whether G0 passes for each pool and which pools should proceed to
+- [x] State whether G0 passes for each pool and which pools should proceed to
       runtime work.
-- [ ] Link the report from `docs/docs/ensemble.md` and the Accuracy docs.
+- [x] Link the report from `docs/docs/ensemble.md` and the Accuracy docs.
 
 ## Acceptance criteria
 

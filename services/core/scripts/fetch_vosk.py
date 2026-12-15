@@ -26,10 +26,12 @@ def main(argv: list[str] | None = None) -> int:
         shutil.rmtree(target)
     target.parent.mkdir(parents=True, exist_ok=True)
     print(f"downloading {VOSK_MODEL} -> {target}")
-    with urllib.request.urlopen(VOSK_MODEL_URL, timeout=300) as response:  # noqa: S310
-        with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as handle:
-            shutil.copyfileobj(response, handle)
-            archive_path = Path(handle.name)
+    with (
+        urllib.request.urlopen(VOSK_MODEL_URL, timeout=300) as response,  # noqa: S310
+        tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as handle,
+    ):
+        shutil.copyfileobj(response, handle)
+        archive_path = Path(handle.name)
     try:
         with zipfile.ZipFile(archive_path) as archive:
             archive.extractall(target.parent)

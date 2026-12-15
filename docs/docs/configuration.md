@@ -95,7 +95,6 @@ installed and covers 99 languages. On CPU-only machines you can add NVIDIA
 ```bash
 uv sync --python 3.12 --project services/core --extra stt-sherpa
 make models-sherpa        # ~465 MB download, ~640 MB on disk
-make models-vosk          # optional ~50 MB Vosk English model (pip install vosk)
 ```
 
 Then restart the core and choose **STT engine → sherpa-onnx** in a session's
@@ -111,6 +110,49 @@ ONNX. On the M3 development machine it measured roughly **0.03–0.05 RTF** on
 4–6 s clips versus **0.12–0.14** for Whisper `base`, with better German output.
 Weights are CC-BY-4.0; the runtime is Apache-2.0. The model is optional and is
 not vendored into the repository.
+
+## Traditional STT engine: Vosk (opt-in)
+
+Vosk/Kaldi is available as an optional traditional voter for ensemble tests and
+English-only sessions. The runtime and model are never downloaded during a live
+session:
+
+```bash
+uv sync --python 3.12 --project services/core --extra stt-vosk
+make models-vosk          # ~41 MB Vosk small English model
+export CTRA_ASR_ENGINE=vosk
+export CTRA_ASR_LANGUAGE=en
+```
+
+The extra pins `vosk>=0.3.44,<0.3.45` because 0.3.45 on PyPI no longer ships a
+macOS wheel. The model path defaults to
+`<data>/models/vosk-model-small-en-us-0.15` and can be overridden with
+`CTRA_VOSK_MODEL_DIR`. Vosk is English-only, debug decode only (no streaming
+helper yet), and is not auto-selected; it also appears in the Accuracy catalogue
+and as an ensemble candidate when installed. Upstream Vosk is Apache-2.0; check the model pack page for its attribution
+terms. On the 500-clip catalog this small English model measured 81.8% WER
+(33.5% on the 170 English clips) and failed gate G1, so it is available for
+experiments but not recommended in ensemble profiles.
+
+## Ensemble transcription (opt-in)
+
+Leave `asr_ensemble` empty for the default single-model path. To run additional
+candidates in parallel and fuse their transcripts with weighted ROVER, set a
+session/profile list or the process default:
+
+```bash
+export CTRA_ASR_ENSEMBLE="parakeet-tdt-0.6b-v3,apple-speech,small"
+export CTRA_ASR_ENSEMBLE_TIMEOUT_S=30
+export CTRA_ASR_MODEL=small
+```
+
+Each candidate must be installed locally; unavailable candidates are skipped
+with a runtime note. The primary model is `asr_model` (or `asr_engine`'s model)
+and stays first for tie-breaking. See [Ensemble transcription](/ensemble) for
+measured WER gains, resource costs and the recommendation to use an ensemble
+only where the simulation passes gate G0. Clear `asr_ensemble` (or POST
+`{"settings": {"asr_ensemble": []}}` / update settings in the dashboard) to
+rebuild the session transcriber and release the extra model leases.
 
 ## Alternative STT engine: Apple Speech
 

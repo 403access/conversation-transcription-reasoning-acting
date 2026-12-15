@@ -93,7 +93,7 @@ export type ModelsResponse = Engines & {
 
 export type SessionSettings = {
   profile: string;
-  asr_engine: "auto" | "faster-whisper" | "sherpa-onnx" | "apple-speech" | "mock";
+  asr_engine: "auto" | "faster-whisper" | "sherpa-onnx" | "apple-speech" | "vosk" | "mock";
   asr_model: string;
   asr_ensemble?: string[];
   asr_language: string | null;
@@ -228,7 +228,7 @@ export type ProfileCreatePayload = {
   tagline?: string;
   description?: string;
   pipeline: PipelineMode;
-  asr_engine: "auto" | "faster-whisper" | "sherpa-onnx" | "apple-speech" | "mock";
+  asr_engine: "auto" | "faster-whisper" | "sherpa-onnx" | "apple-speech" | "vosk" | "mock";
   asr_model: string;
   asr_language: string | null;
   llm_engine: "auto" | "ollama" | "mock";
@@ -297,6 +297,14 @@ export type WordTiming = {
   end_ms: number;
 };
 
+export type TranscriptCandidate = {
+  model: string;
+  text: string;
+  weight: number;
+  error?: string | null;
+  latency_ms?: number | null;
+};
+
 export type Utterance = {
   id: string;
   session_id: string;
@@ -306,6 +314,8 @@ export type Utterance = {
   language: string | null;
   speaker: string | null;
   words?: WordTiming[] | null;
+  fusion?: string | null;
+  candidates?: TranscriptCandidate[] | null;
   latency_ms: number;
   created_at: string;
 };
@@ -523,6 +533,77 @@ export type AsrEvalResult = {
   summary: EvalModelSummary[];
 };
 
+export type EnsembleMetrics = {
+  clips: number;
+  reference_words: number;
+  wer: number | null;
+  rover: number | null;
+  best_single: number | null;
+  best_single_model: string | null;
+  oracle: number | null;
+  gain: number | null;
+  primary_agreement_rate: number | null;
+};
+
+export type EnsembleBreakdownRow = {
+  key: string;
+  clips: number;
+  wer: number | null;
+  oracle: number | null;
+};
+
+export type EnsembleCandidateRow = {
+  model: string;
+  text: string;
+  weight: number;
+  wer: number | null;
+  error: string | null;
+  p95_ms: number | null;
+  engine: string | null;
+};
+
+export type EnsembleClipRow = {
+  fixture: string;
+  profile: string | null;
+  language: string | null;
+  duration_s: number | null;
+  reference: string;
+  reference_words: number;
+  transcript: string;
+  wer: number | null;
+  oracle: number | null;
+  best_single_wer: number | null;
+  best_single_model: string | null;
+  primary_agreement: boolean;
+  candidates: EnsembleCandidateRow[];
+};
+
+export type EnsembleSelection = {
+  models: string[];
+  primary: string;
+  metrics: EnsembleMetrics;
+  breakdown: {
+    profile: EnsembleBreakdownRow[];
+    language: EnsembleBreakdownRow[];
+  };
+  rows: EnsembleClipRow[];
+};
+
+export type EnsemblePool = {
+  id: string;
+  models: string[];
+  primary: string;
+  metrics: EnsembleMetrics;
+};
+
+export type EnsembleEvalResponse = {
+  generated_at: string | null;
+  available_models: string[];
+  weights: Record<string, number>;
+  presets?: EnsemblePool[];
+  selection: EnsembleSelection;
+};
+
 export type AsrEvalStatus = {
   running: boolean;
   models?: string[];
@@ -666,7 +747,12 @@ export type ServerEvent =
   | { type: "presence"; clients: number }
   | { type: "audio.level"; rms: number; speaking: boolean }
   | { type: "audio.progress"; audio: AudioInfo }
-  | { type: "utterance.final"; utterance: Utterance }
+  | {
+      type: "utterance.final";
+      utterance: Utterance;
+      fusion?: string | null;
+      candidates?: TranscriptCandidate[] | null;
+    }
   | {
       type: "transcript.partial";
       text: string;

@@ -18,6 +18,8 @@ dependencies = [
 stt = ["faster-whisper>=1.1.0"]
 # Alternative CPU engine: NVIDIA Parakeet TDT v3 through sherpa-onnx.
 stt-sherpa = ["sherpa-onnx>=1.12"]
+# Traditional Kaldi engine through the optional Vosk wheel.
+stt-vosk = ["vosk>=0.3.44,<0.3.45"]
 
 [dependency-groups]
 dev = [

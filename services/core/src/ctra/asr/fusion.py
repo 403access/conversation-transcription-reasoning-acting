@@ -20,7 +20,7 @@ DEFAULT_MODEL_WEIGHTS: dict[str, float] = {
     "tiny": 0.34,
     "base.en": 0.25,
     "tiny.en": 0.10,
-    "vosk-model-small-en-us-0.15": 0.35,
+    "vosk-model-small-en-us-0.15": 0.12,
 }
 
 

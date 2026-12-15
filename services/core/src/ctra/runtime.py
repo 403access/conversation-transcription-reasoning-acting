@@ -1381,6 +1381,11 @@ class SessionRuntime:
                 f"{realtime:.2f}x" if realtime else "n/a",
                 len(text),
             )
+            candidate_rows = (
+                [dict(candidate) for candidate in result.candidates]
+                if getattr(result, "candidates", ())
+                else None
+            )
             try:
                 utterance = self.store.add_utterance(
                     self.session_id,
@@ -1395,6 +1400,8 @@ class SessionRuntime:
                         segment.start_ms,
                         segment.end_ms,
                     ),
+                    candidates=candidate_rows,
+                    fusion=result.fusion,
                 )
             except sqlite3.IntegrityError:
                 log.info(
@@ -1414,10 +1421,10 @@ class SessionRuntime:
                     },
                     **(
                         {
-                            "fusion": result.fusion,
-                            "candidates": list(result.candidates),
+                            "fusion": utterance.get("fusion"),
+                            "candidates": utterance.get("candidates"),
                         }
-                        if getattr(result, "candidates", ())
+                        if utterance.get("candidates")
                         else {}
                     ),
                 }

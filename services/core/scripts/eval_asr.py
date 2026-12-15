@@ -26,6 +26,8 @@ from ctra.asr.catalog import (
     APPLE_SPEECH_MODEL,
     SHERPA_ENGINE,
     SHERPA_MODEL,
+    VOSK_ENGINE,
+    VOSK_MODEL,
     WHISPER_ENGINE,
     default_model_dir,
     model_available,
@@ -69,6 +71,9 @@ def build_engines(models: list[str]) -> EngineStatus:
     apple_bin = settings.apple_asr_bin or apple_binary()
     if apple_bin is not None:
         available.append(APPLE_SPEECH_ENGINE)
+    vosk_dir = settings.vosk_dir
+    if module_available("vosk") and vosk_dir.is_dir():
+        available.append(VOSK_ENGINE)
     if not available:
         raise SystemExit(
             "no local ASR engine is installed; run `make models` or `make models-sherpa` first"
@@ -76,8 +81,10 @@ def build_engines(models: list[str]) -> EngineStatus:
     if SHERPA_MODEL in models and SHERPA_ENGINE not in available:
         raise SystemExit(f"{SHERPA_MODEL} is not installed; run `make models-sherpa` first")
     if APPLE_SPEECH_MODEL in models and APPLE_SPEECH_ENGINE not in available:
+        raise SystemExit(f"{APPLE_SPEECH_MODEL} needs the native helper; run `make native-build`")
+    if VOSK_MODEL in models and VOSK_ENGINE not in available:
         raise SystemExit(
-            f"{APPLE_SPEECH_MODEL} needs the native helper; run `make native-build`"
+            f"{VOSK_MODEL} is not installed; run `uv sync --extra stt-vosk` and `make models-vosk`"
         )
     return EngineStatus(
         asr_engine=WHISPER_ENGINE,
@@ -88,6 +95,7 @@ def build_engines(models: list[str]) -> EngineStatus:
         asr_model_dir=model_dir,
         asr_num_threads=settings.asr_num_threads,
         asr_apple_bin=apple_bin,
+        asr_vosk_dir=vosk_dir,
     )
 
 

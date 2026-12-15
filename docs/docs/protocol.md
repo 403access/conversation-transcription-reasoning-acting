@@ -441,6 +441,29 @@ the mock engine.
 The completed result is persisted to `data/evals/asr.json` and served by
 `GET /api/eval/asr`. A run takes minutes on CPU; start one at a time.
 
+### `GET /api/eval/asr/ensemble`
+
+Offline ensemble comparison over the stored ASR evaluation transcript rows
+without loading audio or models. Returns `404` until an evaluation exists.
+The payload contains `generated_at`, `available_models`, `weights`, preset
+`presets` (`quality`, `balanced`, `low-latency`, `english-vosk` when present) and
+an initial `selection`. Each selection has `models`, `primary`, `metrics`
+(`wer`/`rover`, `best_single`, `best_single_model`, `oracle`, `gain`,
+`primary_agreement_rate`, `clips`) and `breakdown` (`profile`, `language`).
+
+### `POST /api/eval/asr/ensemble`
+
+Recomputes a selection over the stored transcripts:
+
+```json
+{"models": ["small", "parakeet-tdt-0.6b-v3", "apple-speech"], "primary": "small"}
+```
+
+Returns the same `available_models`/`weights` envelope plus a `selection` with
+per-clip `rows` (`reference`, `transcript`, fused `wer`, `best_single_wer`,
+`oracle`, `primary_agreement` and per-model `candidates` with text, WER,
+error, weight). Unknown model names produce `400`.
+
 ## WebSocket
 
 Connect to `ws://127.0.0.1:8787/ws/{session_id}`. The server accepts, then sends:
@@ -481,7 +504,7 @@ Control messages:
 | `presence` | `clients` |
 | `audio.level` | `rms` (0–1), `speaking` (bool) |
 | `audio.progress` | `audio` metadata (`available`, `size_bytes`, `duration_ms`, …) |
-| `utterance.final` | `utterance` (text, start/end ms, language, optional speaker, word timings, ASR latency); ensemble runs also include optional `fusion` (`"rover"`) and `candidates` outcomes |
+| `utterance.final` | `utterance` (text, start/end ms, language, optional speaker, word timings, ASR latency, persisted optional `fusion`/`candidates`); ensemble runs also repeat `fusion` (`"rover"`) and `candidates` outcomes at the event top level |
 | `transcript.partial` | `text`, `language`, `start_ms`, `end_ms` — volatile native-stream hypothesis; replaced by the next partial or cleared by `utterance.final` |
 | `reasoning.start` | `id`, `trigger`, `engine`, `model` |
 | `reasoning.delta` | `id`, `text` chunk |

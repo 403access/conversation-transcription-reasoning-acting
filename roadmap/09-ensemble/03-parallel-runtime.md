@@ -10,67 +10,69 @@ description: Run opt-in ASR candidates concurrently through the existing model p
 models in parallel, fuses outputs with bounded latency, and preserves the
 current single-model runtime as the default.
 
-**Stage:** 💭 Exploring · **Owner:** core
+**Stage:** 🚧 In progress (runtime prototype shipped) · **Owner:** core
 
 Part of [T-09 · Ensemble ASR](./index.md). Detailed design:
 [Ensemble transcription](/ensemble).
 
 ## Done when
 
-- [ ] A session can resolve an ensemble of models from settings/profile while
+- [x] A session can resolve an ensemble of models from settings/profile while
       the existing single-model path is unchanged.
-- [ ] Candidate models are leased from `ModelPool` and transcribed concurrently
+- [x] Candidate models are leased from `ModelPool` and transcribed concurrently
       with per-model timeout, cancellation and failure isolation.
-- [ ] Fusion is deterministic, unit-tested and falls back to the primary model
-      on empty/invalid fused output.
-- [ ] Utterance metadata records per-candidate outcomes for diagnostics without
-      breaking existing clients.
+- [x] Fusion is deterministic, unit-tested and falls back to a successful
+      candidate when the primary is empty/failed.
+- [x] Utterance metadata records and persists per-candidate outcomes for
+      diagnostics without breaking existing clients.
 - [ ] Memory and p95 latency stay within the profile budget in representative
       tests.
 
 ## Tasks
 
-### ENS-3.1 · Configuration and resolution — 💭
+### ENS-3.1 · Configuration and resolution — 🚧
 
-- [ ] Define the ensemble setting shape: ordered candidate list, optional fusion
+- [x] Define the ensemble setting shape: ordered candidate list, optional fusion
       weights, timeouts and primary model.
-- [ ] Extend session settings/profile schemas and validation; reject unknown or
-      duplicate candidates with actionable errors.
-- [ ] Preserve `asr_engine`/`asr_model` behaviour for existing sessions.
-- [ ] Add availability/footprint reporting for every candidate in the stack.
+- [ ] Extend session settings/profile schemas and validation (done); hard-reject
+      unknown candidates vs skip-with-note still to decide.
+- [x] Preserve `asr_engine`/`asr_model` behaviour for existing sessions.
+- [ ] Add availability/footprint reporting for every candidate in the stack
+      (per-model catalogue exists; combined ensemble stack estimate pending).
 
-### ENS-3.2 · Parallel transcription path — 💭
+### ENS-3.2 · Parallel transcription path — ✅
 
-- [ ] Acquire one `ModelLease` per candidate and release/swap atomically when
+- [x] Acquire one `ModelLease` per candidate and release/swap atomically when
       settings change or the session closes.
-- [ ] Run candidates on the same PCM with `asyncio.gather` (or a bounded task
-      group) and a per-model timeout.
-- [ ] Isolate failures: a missing, slow or erroring candidate contributes no
+- [x] Run candidates on the same PCM with `asyncio.gather` and a per-model
+      timeout.
+- [x] Isolate failures: a missing, slow or erroring candidate contributes no
       vote and records a visible error; the primary still succeeds.
-- [ ] Ensure session-level concurrency and cancellation do not leak leases or
-      block the WebSocket.
-- [ ] Cover mock-path concurrency, timeout, cancellation and failure tests.
+- [x] Ensure session-level concurrency and cancellation do not leak leases or
+      block the WebSocket (pool/shared transcriber tests and swap test).
+- [x] Cover mock-path concurrency, timeout, cancellation and failure tests.
 
-### ENS-3.3 · Fusion implementation — 💭
+### ENS-3.3 · Fusion implementation — ✅
 
-- [ ] Implement word normalisation and alignment from E-1 in runtime code
+- [x] Implement word normalisation and alignment from E-1 in runtime code
       behind a pure function.
-- [ ] Apply configured weights/tie-breaks; keep fusion CPU cost bounded for
-      long utterances.
-- [ ] Fall back to the primary model when fusion returns empty or fails sanity
-      checks.
-- [ ] Add deterministic unit tests with hand-crafted candidate sets covering
+- [x] Apply configured weights/tie-breaks; keep fusion CPU cost bounded for
+      long utterances (offline simulation over 500 clips completes in seconds).
+- [x] Fall back to a successful candidate when the primary is empty/failed and
+      fail visibly when all candidates fail.
+- [x] Add deterministic unit tests with hand-crafted candidate sets covering
       insertions, deletions, substitutions, punctuation/case and failures.
 
-### ENS-3.4 · Telemetry and protocol — 💭
+### ENS-3.4 · Telemetry and protocol — ✅
 
-- [ ] Extend utterance payloads/config minimally to expose fusion mode,
+- [x] Extend utterance payloads/config minimally to expose fusion mode,
       candidate models, selected/failed candidates and visible degraded notes.
-- [ ] Update `docs/docs/protocol.md` and dashboard TypeScript types in the same
+- [x] Update `docs/docs/protocol.md` and dashboard TypeScript types in the same
       change as the event contract.
-- [ ] Include ensemble latency in benchmark/metrics records.
-- [ ] Keep normal UI transcript output clean; detailed candidates stay behind
-      debug detail.
+- [x] Include per-candidate latency and ensemble wall-clock utterance latency in
+      metrics records.
+- [x] Keep normal UI transcript output clean; detailed candidates stay behind
+      the transcript-detail sidebar.
 
 ## Acceptance criteria
 

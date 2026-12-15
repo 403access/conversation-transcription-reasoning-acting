@@ -132,6 +132,19 @@ const TranscriptLine = memo(function TranscriptLine({
         <span className="transcript-time">{formatClock(utterance.start_ms)}</span>
       </div>
       <div className="transcript-copy">
+        {utterance.candidates?.length ? (
+          <span
+            className="transcript-ensemble-badge"
+            title={t("transcript.ensembleHint", {
+              count: utterance.candidates.length,
+            })}
+            data-testid="transcript-ensemble-badge"
+          >
+            {t("transcript.ensembleBadge", {
+              count: utterance.candidates.length,
+            })}
+          </span>
+        ) : null}
         {speaker ? (
           <span
             className="transcript-speaker"
@@ -520,6 +533,69 @@ function TranscriptPanelBase({
               <span className="eyebrow">{t("transcript.details.text")}</span>
               <p className="processing-detail-text">{selectedUtterance.text}</p>
             </section>
+            {selectedUtterance.candidates?.length ? (
+              <section
+                className="processing-detail-section transcript-fusion-section"
+                data-testid="transcript-fusion"
+              >
+                <span className="eyebrow">
+                  {t("transcript.details.fusion")} ·{" "}
+                  {selectedUtterance.fusion ?? "rover"}
+                </span>
+                <div className="transcript-candidate-list">
+                  {selectedUtterance.candidates.map((candidate, index) => {
+                    const failed = Boolean(candidate.error);
+                    const agrees =
+                      !failed &&
+                      candidate.text.trim().toLowerCase() ===
+                        selectedUtterance.text.trim().toLowerCase();
+                    return (
+                      <article
+                        key={`${candidate.model}-${index}`}
+                        className={`transcript-candidate${failed ? " is-error" : ""}${
+                          agrees ? " is-agree" : ""
+                        }`}
+                        data-testid="transcript-candidate"
+                        data-model={candidate.model}
+                      >
+                        <header>
+                          <strong>{candidate.model}</strong>
+                          {index === 0 ? (
+                            <span className="badge badge-muted">
+                              {t("transcript.details.candidatePrimary")}
+                            </span>
+                          ) : null}
+                          <span
+                            className={`badge ${
+                              failed
+                                ? "badge-warn"
+                                : agrees
+                                  ? "badge-accent"
+                                  : "badge-muted"
+                            }`}
+                          >
+                            {failed
+                              ? t("transcript.details.candidateFailed")
+                              : agrees
+                                ? t("transcript.details.candidateAgrees")
+                                : t("transcript.details.candidateDiffers")}
+                          </span>
+                          <em>
+                            {candidate.latency_ms != null
+                              ? `${candidate.latency_ms} ms · `
+                              : ""}
+                            w {candidate.weight.toFixed(2)}
+                          </em>
+                        </header>
+                        <p>
+                          {candidate.error || candidate.text || "—"}
+                        </p>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            ) : null}
             {selectedWordTimings.length ? (
               <section className="processing-detail-section">
                 <span className="eyebrow">

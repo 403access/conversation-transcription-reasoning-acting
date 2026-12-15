@@ -10,7 +10,7 @@ description: Measure fused quality, latency and resource cost, enforce budgets, 
 catalog, enforce budgets, and roll out only the stacks that pass the decision
 gates.
 
-**Stage:** 💭 Exploring · **Owner:** quality + core + docs
+**Stage:** 🚧 In progress (offline comparison mode and reports shipped) · **Owner:** quality + core + docs
 
 Part of [T-09 · Ensemble ASR](./index.md). Detailed design:
 [Ensemble transcription](/ensemble).
@@ -27,23 +27,25 @@ Part of [T-09 · Ensemble ASR](./index.md). Detailed design:
 
 ## Tasks
 
-### ENS-5.1 · Evaluation harness support — 💭
+### ENS-5.1 · Evaluation harness support — 🚧
 
-- [ ] Add an ensemble/fused evaluation mode without changing existing
-      single-model score files.
-- [ ] Record fused rows plus candidate-side WER/latency/failures and fusion
-      CPU time.
-- [ ] Add tests for mock/failure/timeout/missing-model cases.
-- [ ] Keep stored result schema backward-compatible for the dashboard.
+- [x] Add an ensemble/fused evaluation mode without changing existing
+      single-model score files (offline stored-row simulation API + Accuracy tab).
+- [ ] Record fused rows plus candidate-side WER/latency/failures (done) and
+      fusion CPU time (pending).
+- [x] Add tests for mock/failure/timeout/missing-model cases.
+- [x] Keep stored result schema backward-compatible for the dashboard.
 
-### ENS-5.2 · Quality and slice reporting — 💭
+### ENS-5.2 · Quality and slice reporting — 🚧
 
-- [ ] Run quality-first, balanced and low-latency pools across all 500 clips.
-- [ ] Report per-language/profile/speaker-count/duration slices and highlight
-      regressions vs the best single model.
-- [ ] Verify no catastrophic failures when one candidate is missing, slow or
-      unsupported for a language.
-- [ ] Archive reports in `reports/asr-accuracy/` and link them from docs.
+- [x] Run quality-first, balanced and low-latency pools across all 500 stored
+      clips (offline transcript fusion; live decode latency is not part of this
+      simulation).
+- [ ] Report per-language/profile slices (done in API) plus speaker-count and
+      duration slice regressions (pending).
+- [x] Verify no catastrophic failures when one candidate is missing, slow or
+      unsupported for a language (timeout/failure/unavailable candidate tests).
+- [x] Archive reports in `reports/asr-accuracy/` and link them from docs.
 
 ### ENS-5.3 · Performance and load gates — 💭
 
@@ -54,14 +56,16 @@ Part of [T-09 · Ensemble ASR](./index.md). Detailed design:
 - [ ] Test multi-session contention with shared model leases and cancellation.
 - [ ] Ensure single-model latency and memory do not regress in benchmarks.
 
-### ENS-5.4 · Rollout and decision record — 💭
+### ENS-5.4 · Rollout and decision record — 🚧
 
-- [ ] Apply gates G0–G3 per candidate pool and write the decision record.
+- [ ] Apply gates G0–G3 per candidate pool and write the decision record
+      (G0 documented; G2/G3 live latency/memory measurements pending).
 - [ ] Ship only passing profiles as opt-in defaults-off; document resource
-      requirements and expected gains.
-- [ ] Provide rollback: disable ensemble selection, release extra leases and
+      requirements and expected gains. Supported via session/profile `asr_ensemble`
+      setting; no built-in ensemble profile has been added yet.
+- [x] Provide rollback: disable ensemble selection, release extra leases and
       return to the primary model without restarting unrelated sessions.
-- [ ] Update README/docs/roadmap status and release notes.
+- [x] Update README/docs/roadmap status and release notes.
 
 ## Acceptance criteria
 

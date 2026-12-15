@@ -1,7 +1,7 @@
 """Offline ROVER simulation over already stored ASR transcripts.
 
 Reads ``data/evals/asr.json`` (or ``--results``), fuses candidate pools using
-``ctra.asr.fusion`` and reports weighted WER plus per-slice breakdowns.
+``ctra.asr.fusion`` and reports weighted WER plus per-clip oracle bounds.
 No audio or models are loaded.
 """
 
@@ -9,68 +9,27 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections import defaultdict
 from pathlib import Path
+from typing import Any
 
-from ctra.asr.fusion import FusionCandidate, fuse_candidates, model_weight
-from ctra.benchmark import word_error_rate, words
+from ctra.asr.catalog import VOSK_MODEL
+from ctra.asr.ensemble_eval import (
+    ENSEMBLE_POOLS,
+    available_models,
+    simulate_selection,
+)
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_RESULTS = ROOT / "data" / "evals" / "asr.json"
 
-POOLS = {
-    "quality": ["large-v3", "large-v3-turbo", "parakeet-tdt-0.6b-v3"],
-    "balanced": ["medium", "parakeet-tdt-0.6b-v3", "apple-speech"],
-    "low-latency": ["small", "parakeet-tdt-0.6b-v3", "apple-speech"],
-    "all": [],
-}
 
-
-def score(rows, fixture_meta, models: list[str], primary: str, *, oracle: bool = False):
-    errors = 0
-    total_words = 0
-    slices: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
-    imports = 0
-    for fixture, by_model in rows.items():
-        meta = fixture_meta.get(fixture, {})
-        selected = [by_model[m] for m in models if m in by_model and by_model[m]["wer"] is not None]
-        if not selected:
-            continue
-        reference = selected[0]["reference"]
-
-        def add(wer: float | None) -> None:
-            nonlocal errors, total_words, imports
-            if wer is None:
-                return
-            n = len(words(reference))
-            errors += wer * n
-            total_words += n
-            for key in (
-                (meta.get("language") or "auto").split("-")[0],
-                meta.get("profile") or by_model[selected[0]["model"]]["profile"],
-                str((meta.get("content") or {}).get("speakers") or ""),
-            ):
-                slices[key][0] += wer * n
-                slices[key][1] += n
-
-        if oracle:
-            best = min(selected, key=lambda row: row["wer"])
-            add(best["wer"])
-        else:
-            fused = fuse_candidates(
-                [
-                    FusionCandidate(
-                        model=row["model"],
-                        text=row["transcript"] or "",
-                        weight=model_weight(row["model"]),
-                    )
-                    for row in selected
-                ],
-                primary_model=primary,
-            )
-            add(word_error_rate(reference, fused.text))
-        imports += 1
-    return errors / total_words if total_words else None, imports
+def _single_metrics(result: dict[str, Any], model: str) -> tuple[float | None, int]:
+    for row in result.get("summary") or []:
+        if row.get("model") == model:
+            return row.get("wer"), int(row.get("fixtures") or 0)
+    selection = simulate_selection(result, [model])
+    metrics = selection["metrics"]
+    return metrics.get("wer"), int(metrics.get("clips") or 0)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -78,31 +37,43 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--results", type=Path, default=DEFAULT_RESULTS)
     parser.add_argument("--json", type=Path)
     args = parser.parse_args(argv)
-    data = json.loads(args.results.read_text(encoding="utf-8"))
-    fixture_meta = {item["id"]: item for item in data.get("fixtures", [])}
-    rows: dict[str, dict[str, dict]] = defaultdict(dict)
-    for row in data["rows"]:
-        rows[row["fixture"]][row["model"]] = row
-    models = data["models"]
-    available_pools = {}
-    for name, pool in POOLS.items():
-        members = pool or models
-        available_pools[name] = [m for m in members if m in models]
-    report = {"single": {}, "oracle": {}, "rover": {}, "pools": available_pools}
-    print(f"{'model/pool':<32} {'WER':>7} {'oracle':>8} {'clips':>6}")
-    print("-" * 58)
+    result = json.loads(args.results.read_text(encoding="utf-8"))
+    models = available_models(result)
+    report: dict[str, Any] = {
+        "generated_at": result.get("generated_at"),
+        "single": {},
+        "pools": {},
+        "clips": len(result.get("fixtures") or []),
+    }
+    print(f"{'model/pool':<32} {'WER':>7} {'single':>8} {'oracle':>8} {'clips':>6}")
+    print("-" * 66)
     for model in models:
-        single = score(rows, fixture_meta, [model], model)
-        report["single"][model] = single[0]
-        print(f"{model:<32} {single[0] * 100:6.2f}% {'':>8} {single[1]:6d}")
-    for name, pool in available_pools.items():
-        if not pool:
+        wer, clips = _single_metrics(result, model)
+        report["single"][model] = wer
+        print(f"{model:<32} {(wer or 0) * 100:6.2f}% {'':>8} {'':>8} {clips:6d}")
+    for name, pool in ENSEMBLE_POOLS:
+        members = list(models) if not pool else [model for model in pool if model in models]
+        if name == "english-vosk" and VOSK_MODEL not in members:
             continue
-        rover = score(rows, fixture_meta, pool, pool[0])
-        oracle = score(rows, fixture_meta, pool, pool[0], oracle=True)
-        report["rover"][name] = rover[0]
-        report["oracle"][name] = oracle[0]
-        print(f"{name:<32} {rover[0] * 100:6.2f}% {oracle[0] * 100:7.2f}% {rover[1]:6d}")
+        if not members or (name != "all" and len(members) < 2):
+            continue
+        selection = simulate_selection(result, members, primary=members[0])
+        metrics = selection["metrics"]
+        report["pools"][name] = {
+            "models": selection["models"],
+            "primary": selection["primary"],
+            "wer": metrics["rover"],
+            "best_single": metrics["best_single"],
+            "best_single_model": metrics["best_single_model"],
+            "oracle": metrics["oracle"],
+            "gain": metrics["gain"],
+            "clips": metrics["clips"],
+        }
+        print(
+            f"{name:<32} {metrics['rover'] * 100:6.2f}% "
+            f"{metrics['best_single'] * 100:7.2f}% {metrics['oracle'] * 100:7.2f}% "
+            f"{metrics['clips']:6d}"
+        )
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

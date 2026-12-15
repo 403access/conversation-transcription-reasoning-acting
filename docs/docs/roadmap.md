@@ -20,7 +20,7 @@ risks. The canonical files live in [`roadmap/`](https://github.com/403access/con
 | **M2** | Real-model hardening | Next |
 | **M3** | Multi-user and operations | Planned |
 | **M4** | Broader action surface | Planned |
-| **M5** | Ensemble transcription | Exploring |
+| **M5** | Ensemble transcription | In progress |
 
 ## Task roadmaps
 
@@ -34,7 +34,7 @@ risks. The canonical files live in [`roadmap/`](https://github.com/403access/con
 | T-06 | Quality | In progress | [Quality](/roadmap/quality) |
 | T-07 | Ship | In progress | [Ship](/roadmap/ship) |
 | T-08 | Profiles | Shipped | [Profiles](/roadmap/profiles) |
-| T-09 | Ensemble ASR | Exploring | [Ensemble ASR](/roadmap/ensemble) |
+| T-09 | Ensemble ASR | In progress | [Ensemble ASR](/roadmap/ensemble) |
 
 ## Working agreement
 

@@ -21,11 +21,11 @@ import numpy as np
 from ctra.asr.base import Transcriber
 from ctra.asr.catalog import (
     APPLE_SPEECH_ENGINE,
-    VOSK_ENGINE,
-    VOSK_MODEL,
     APPLE_SPEECH_MODEL,
     SHERPA_ENGINE,
     SHERPA_MODEL,
+    VOSK_ENGINE,
+    VOSK_MODEL,
     WHISPER_ENGINE,
 )
 from ctra.audio.segmenter import EnergySegmenter, Segment

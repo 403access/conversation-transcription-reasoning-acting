@@ -169,3 +169,116 @@ def test_eval_fixtures_advertise_thumbnails(client: TestClient) -> None:
             assert fixture["has_thumbnail"]
         else:
             assert not fixture["has_thumbnail"]
+
+
+def ensemble_result() -> dict:
+    fixtures = [
+        {
+            "id": "clip-a",
+            "profile": "clean",
+            "language": "en",
+            "duration_s": 12.0,
+            "source": {"title": "Clip A"},
+            "notes": "",
+            "reference": "hello world",
+        },
+        {
+            "id": "clip-b",
+            "profile": "noisy",
+            "language": "de",
+            "duration_s": 18.0,
+            "source": {"title": "Clip B"},
+            "notes": "",
+            "reference": "guten morgen",
+        },
+    ]
+    rows = [
+        {
+            "fixture": "clip-a",
+            "profile": "clean",
+            "model": "large-v3",
+            "engine": "faster-whisper",
+            "language": "en",
+            "wer": 0.0,
+            "reference_words": 2,
+            "transcript": "hello world",
+            "reference": "hello world",
+            "error": None,
+            "p95_ms": 120.0,
+        },
+        {
+            "fixture": "clip-a",
+            "profile": "clean",
+            "model": "small",
+            "engine": "faster-whisper",
+            "language": "en",
+            "wer": 0.5,
+            "reference_words": 2,
+            "transcript": "hello word",
+            "reference": "hello world",
+            "error": None,
+            "p95_ms": 40.0,
+        },
+        {
+            "fixture": "clip-b",
+            "profile": "noisy",
+            "model": "large-v3",
+            "engine": "faster-whisper",
+            "language": "de",
+            "wer": 1.0,
+            "reference_words": 2,
+            "transcript": "guten morgen",
+            "reference": "guten morgen",
+            "error": None,
+            "p95_ms": 130.0,
+        },
+        {
+            "fixture": "clip-b",
+            "profile": "noisy",
+            "model": "small",
+            "engine": "faster-whisper",
+            "language": "de",
+            "wer": 0.0,
+            "reference_words": 2,
+            "transcript": "guten morgen",
+            "reference": "guten morgen",
+            "error": None,
+            "p95_ms": 45.0,
+        },
+    ]
+    return {
+        "generated_at": "2026-12-15T12:00:00+00:00",
+        "host": {"platform": "test", "machine": "arm64"},
+        "fixtures": fixtures,
+        "models": ["large-v3", "small"],
+        "rows": rows,
+        "summary": [],
+    }
+
+
+def test_eval_ensemble_simulates_without_audio(client: TestClient, settings: Settings) -> None:
+    assert client.get("/api/eval/asr/ensemble").status_code == 404
+    path = results_path(settings.data_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(ensemble_result()), encoding="utf-8")
+
+    report = client.get("/api/eval/asr/ensemble").json()
+    assert report["available_models"] == ["large-v3", "small"]
+    assert report["selection"]["models"] == ["large-v3", "small"]
+    assert report["selection"]["metrics"]["oracle"] == 0.0
+
+    response = client.post(
+        "/api/eval/asr/ensemble",
+        json={"models": ["large-v3", "small"], "primary": "large-v3"},
+    )
+    assert response.status_code == 200
+    selection = response.json()["selection"]
+    assert selection["primary"] == "large-v3"
+    assert selection["metrics"]["best_single_model"] == "small"
+    assert selection["metrics"]["rover"] == 0.0
+    assert len(selection["rows"]) == 2
+    assert len(selection["rows"][0]["candidates"]) == 2
+    assert selection["breakdown"]["profile"][0]["clips"] == 1
+
+    rejected = client.post("/api/eval/asr/ensemble", json={"models": ["not-in-result"]})
+    assert rejected.status_code == 400

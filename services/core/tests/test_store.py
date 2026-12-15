@@ -111,12 +111,38 @@ def test_store_migrates_metrics_columns(tmp_path: Path) -> None:
         total_tokens=10,
     )
     action = store.add_action(session["id"], "note.add", {"text": "hello"})
-    updated = store.update_action(
-        action["id"], "executed", {"ok": True}, latency_ms=4
-    )
+    updated = store.update_action(action["id"], "executed", {"ok": True}, latency_ms=4)
 
     assert reasoning["total_tokens"] == 10
     assert store.list_reasoning(session["id"])[0]["prompt_tokens"] == 7
     assert updated is not None
     assert updated["latency_ms"] == 4
+    store.close()
+
+
+def test_store_round_trips_ensemble_diagnostics(tmp_path: Path) -> None:
+    store = Store(tmp_path / "ensemble.db")
+    session = store.create_session("Ensemble", {})
+    candidates = [
+        {"model": "large-v3", "text": "hello world", "weight": 1.0, "latency_ms": 120},
+        {"model": "small", "text": "hello word", "weight": 0.66, "error": None, "latency_ms": 40},
+        {"model": "medium", "text": "", "weight": 0.84, "error": "timeout", "latency_ms": 500},
+    ]
+
+    row = store.add_utterance(
+        session["id"],
+        "hello world",
+        0,
+        1000,
+        "en",
+        latency_ms=130,
+        candidates=candidates,
+        fusion="rover",
+    )
+
+    assert row["fusion"] == "rover"
+    assert row["candidates"] == candidates
+    snapshot = store.snapshot(session["id"])
+    assert snapshot["utterances"][0]["fusion"] == "rover"
+    assert snapshot["utterances"][0]["candidates"] == candidates
     store.close()

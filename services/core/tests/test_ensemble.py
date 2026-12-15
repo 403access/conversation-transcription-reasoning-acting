@@ -159,3 +159,90 @@ async def test_runtime_leases_every_ensemble_candidate(tmp_path: Path) -> None:
 def test_settings_clean_ensemble_list() -> None:
     settings = SessionSettings(asr_ensemble=[" tiny ", "tiny", "", "small"])
     assert settings.asr_ensemble == ["tiny", "small"]
+
+
+def test_fusion_handles_insertions_deletions_substitutions_and_primary_failure() -> None:
+    deletion = fuse_candidates(
+        [
+            FusionCandidate("large-v3", "one two three four", weight=1.0),
+            FusionCandidate("small", "one three four", weight=0.5),
+        ],
+        primary_model="large-v3",
+    )
+    assert deletion.text == "one two three four"
+    assert deletion.primary_agreement is True
+
+    substitution = fuse_candidates(
+        [
+            FusionCandidate("large-v3", "the cat sat", weight=1.0),
+            FusionCandidate("small", "the dog sat", weight=0.5),
+        ],
+        primary_model="large-v3",
+    )
+    assert substitution.text == "the cat sat"
+
+    primary_failed = fuse_candidates(
+        [
+            FusionCandidate("large-v3", "", error="timeout", weight=1.0),
+            FusionCandidate("small", "hello world", weight=0.6),
+        ],
+        primary_model="large-v3",
+    )
+    assert primary_failed.text == "hello world"
+    assert primary_failed.primary_agreement is False
+
+
+@pytest.mark.asyncio
+async def test_ensemble_timeout_keeps_fast_candidate() -> None:
+    primary = FixedTranscriber("large-v3", "hello world")
+    slow = FixedTranscriber("small", "hello word", delay=1.0)
+    ensemble = EnsembleTranscriber([("large-v3", primary), ("small", slow)], timeout_s=0.02)
+    result = await ensemble.transcribe(np.zeros(1600, dtype=np.int16), 16_000, "en")
+    assert result.text == "hello world"
+    slow_candidate = next(item for item in result.candidates if item["model"] == "small")
+    assert slow_candidate["error"]
+
+
+@pytest.mark.asyncio
+async def test_disabling_ensemble_releases_extra_lease(tmp_path: Path) -> None:
+    created: list[FixedTranscriber] = []
+
+    def factory(spec: AsrSpec):
+        item = FixedTranscriber(spec.model, "ok")
+        created.append(item)
+        return item
+
+    settings = Settings(
+        data_dir=tmp_path,
+        asr_engine="mock",
+        llm_engine="mock",
+        tts_engine="mock",
+        record_audio=False,
+        asr_ensemble=("tiny",),
+    )
+    engines = EngineStatus(
+        asr_engine="faster-whisper",
+        asr_model="base",
+        llm_engine="mock",
+        llm_model="mock",
+        asr_available=("mock", "faster-whisper"),
+    )
+    store = Store(tmp_path / "swap.db")
+    pool = ModelPool(factory)
+    hub = RuntimeHub(store, settings, engines, pool=pool)
+    session = store.create_session(
+        "swap",
+        SessionSettings(asr_engine="auto", asr_model="small", asr_ensemble=["tiny"]).model_dump(),
+    )
+    runtime = await hub.get(session["id"])
+    assert runtime is not None
+    assert len(runtime._transcriber_leases) == 2
+
+    runtime.settings = runtime.settings.model_copy(update={"asr_ensemble": []})
+    await runtime._swap_transcriber()
+
+    assert not isinstance(runtime.transcriber, EnsembleTranscriber)
+    stats = {item["model"]: item for item in pool.stats()}
+    assert stats["small"]["refcount"] == 1
+    assert stats["tiny"]["refcount"] == 0
+    await hub.close_all()

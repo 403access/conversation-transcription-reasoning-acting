@@ -30,7 +30,9 @@ DEFAULT_SYSTEM_PROMPT = (
 
 class SessionSettings(BaseModel):
     profile: str = "custom"
-    asr_engine: Literal["auto", "faster-whisper", "sherpa-onnx", "apple-speech", "mock"] = "auto"
+    asr_engine: Literal["auto", "faster-whisper", "sherpa-onnx", "apple-speech", "vosk", "mock"] = (
+        "auto"
+    )
     asr_model: str = Field(default="base", min_length=1)
     asr_ensemble: list[str] = Field(default_factory=list, max_length=4)
     asr_language: str | None = None
@@ -115,7 +117,9 @@ class ProfileCreate(BaseModel):
     tagline: str | None = Field(default=None, max_length=160)
     description: str | None = Field(default=None, max_length=600)
     pipeline: Literal["realtime", "digest", "assist", "capture"] = "realtime"
-    asr_engine: Literal["auto", "faster-whisper", "sherpa-onnx", "apple-speech", "mock"] = "auto"
+    asr_engine: Literal["auto", "faster-whisper", "sherpa-onnx", "apple-speech", "vosk", "mock"] = (
+        "auto"
+    )
     asr_model: str = Field(default="base", pattern=_MODEL_PATTERN)
     asr_language: str | None = None
     llm_engine: Literal["auto", "ollama", "mock"] = "auto"
@@ -136,6 +140,35 @@ class ProfileCreate(BaseModel):
         if not (2 <= len(language) <= 8 and language.replace("-", "").isalnum()):
             raise ValueError("language must be a short code such as de or en")
         return language
+
+
+class EnsembleEvalRequest(BaseModel):
+    """Candidate pool to replay through the offline ROVER simulation."""
+
+    models: list[str] = Field(min_length=1, max_length=32)
+    primary: str | None = None
+
+    @field_validator("models")
+    @classmethod
+    def _models(cls, value: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for item in value:
+            model = item.strip()
+            if not re.fullmatch(_MODEL_PATTERN, model):
+                raise ValueError(f"invalid model id: {item}")
+            if model not in cleaned:
+                cleaned.append(model)
+        return cleaned
+
+    @field_validator("primary")
+    @classmethod
+    def _primary(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        primary = value.strip()
+        if not re.fullmatch(_MODEL_PATTERN, primary):
+            raise ValueError(f"invalid model id: {value}")
+        return primary
 
 
 class EvalRequest(BaseModel):
@@ -193,7 +226,9 @@ class SpeakPreviewRequest(BaseModel):
 class ResourceRequest(BaseModel):
     """Stack passed to the resource calculator."""
 
-    asr_engine: Literal["auto", "faster-whisper", "sherpa-onnx", "apple-speech", "mock"] = "auto"
+    asr_engine: Literal["auto", "faster-whisper", "sherpa-onnx", "apple-speech", "vosk", "mock"] = (
+        "auto"
+    )
     asr_model: str = Field(default="base", pattern=_MODEL_PATTERN)
     llm_engine: Literal["auto", "ollama", "mock"] = "auto"
     llm_model: str = Field(default="llama3.2:3b", pattern=_MODEL_PATTERN)

@@ -9,6 +9,7 @@ import {
 } from "react";
 import { Link, useParams } from "react-router-dom";
 import { AccuracyInsights } from "../components/AccuracyInsights";
+import { EnsembleComparison } from "../components/EnsembleComparison";
 import { ModelComparison } from "../components/ModelComparison";
 import { ReasoningAccuracy } from "../components/ReasoningAccuracy";
 import {
@@ -33,7 +34,7 @@ const PROFILE_ORDER: EvalProfile[] = ["clean", "accented", "noisy"];
 const ALL = "all";
 const PAGE_SIZE = 12;
 
-type AccuracyTab = "overview" | "content" | "analysis";
+type AccuracyTab = "overview" | "content" | "analysis" | "ensemble";
 type CatalogGroup = "none" | "profile" | "language" | "kind" | "decade" | "source";
 const GROUP_ORDER: CatalogGroup[] = [
   "none",
@@ -630,7 +631,9 @@ export function AccuracyPage() {
   const params = useParams<{ asrTab?: string; reasoningTab?: string }>();
   const mode: "asr" | "reasoning" =
     params.reasoningTab !== undefined ? "reasoning" : "asr";
-  const tab: AccuracyTab = (["overview", "content", "analysis"] as AccuracyTab[]).includes(
+  const tab: AccuracyTab = (
+    ["overview", "content", "analysis", "ensemble"] as AccuracyTab[]
+  ).includes(
     params.asrTab as AccuracyTab,
   )
     ? (params.asrTab as AccuracyTab)
@@ -1158,6 +1161,17 @@ export function AccuracyPage() {
           {t("accuracy.tabs.analysis")}
           <span className="accuracy-tab-count">{result?.models.length ?? 0}</span>
         </Link>
+        <Link
+          role="tab"
+          to="/accuracy/asr/ensemble"
+          id="accuracy-tab-ensemble"
+          aria-selected={tab === "ensemble"}
+          aria-controls="accuracy-ensemble"
+          className={`accuracy-tab${tab === "ensemble" ? " is-active" : ""}`}
+        >
+          {t("accuracy.tabs.ensemble")}
+          <span className="accuracy-tab-count">ROVER</span>
+        </Link>
       </nav>
 
       <div
@@ -1237,6 +1251,15 @@ export function AccuracyPage() {
               rows={result?.rows ?? []}
               summary={result?.summary ?? []}
             />
+          </div>
+
+          <div
+            id="accuracy-ensemble"
+            role="tabpanel"
+            aria-labelledby="accuracy-tab-ensemble"
+            className="accuracy-ensemble-only"
+          >
+            <EnsembleComparison result={result} fixturesById={fixturesById} active={tab === "ensemble"} />
           </div>
 
       <div

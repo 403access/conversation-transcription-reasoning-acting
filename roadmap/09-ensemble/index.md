@@ -19,17 +19,18 @@ Design: [`docs/docs/ensemble.md`](/ensemble).
 
 - [x] Offline fusion experiments on the 500-clip catalog quantify achievable
       WER gains and latency trade-offs and are archived in `reports/`.
-- [ ] At least one traditional/non-Whisper candidate is evaluated against the
-      same catalog, with licence, footprint and adapter cost documented.
+- [x] At least one traditional/non-Whisper candidate (Vosk small English) is
+      evaluated against the same catalog, with licence, footprint and adapter
+      cost documented.
 - [x] A session can opt into a parallel ensemble of models through a profile or
       settings field while the single-model path remains the default.
 - [x] Fusion is deterministic, failure-isolated and covered by mock-path and
       real-path tests.
-- [ ] Accuracy evaluation and the dashboard expose per-candidate and fused
+- [x] Accuracy evaluation and the dashboard expose per-candidate and fused
       results, including latency and failures.
 - [ ] An ensemble is only recommended for profiles whose measured quality,
       p95 latency and memory budgets pass the decision gates below.
-- [ ] Docs describe usage, limitations, resource costs and rollback.
+- [x] Docs describe usage, limitations, resource costs and rollback.
 
 ## High-level phases
 

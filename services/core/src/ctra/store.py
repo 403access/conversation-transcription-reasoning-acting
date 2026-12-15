@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS utterances (
   language TEXT,
   speaker TEXT,
   words TEXT,
+  candidates TEXT,
+  fusion TEXT,
   latency_ms INTEGER NOT NULL,
   created_at TEXT NOT NULL
 );
@@ -97,6 +99,7 @@ JSON_COLUMNS = {
     "models": "models",
     "results": "results",
     "words": "words",
+    "candidates": "candidates",
 }
 
 
@@ -139,6 +142,10 @@ class Store:
             self._conn.execute("ALTER TABLE utterances ADD COLUMN speaker TEXT")
         if "words" not in utterance_columns:
             self._conn.execute("ALTER TABLE utterances ADD COLUMN words TEXT")
+        if "candidates" not in utterance_columns:
+            self._conn.execute("ALTER TABLE utterances ADD COLUMN candidates TEXT")
+        if "fusion" not in utterance_columns:
+            self._conn.execute("ALTER TABLE utterances ADD COLUMN fusion TEXT")
 
         reasoning_columns = {
             row["name"] for row in self._conn.execute("PRAGMA table_info(reasoning)").fetchall()
@@ -243,6 +250,8 @@ class Store:
         *,
         speaker: str | None = None,
         words: list[dict[str, Any]] | None = None,
+        candidates: list[dict[str, Any]] | None = None,
+        fusion: str | None = None,
     ) -> dict[str, Any]:
         row = {
             "id": new_id("u_"),
@@ -253,14 +262,16 @@ class Store:
             "language": language,
             "speaker": speaker,
             "words": words,
+            "candidates": candidates,
+            "fusion": fusion,
             "latency_ms": latency_ms,
             "created_at": utc_now(),
         }
         with self._lock:
             self._conn.execute(
                 "INSERT INTO utterances (id, session_id, text, start_ms, end_ms, language, "
-                "speaker, words, latency_ms, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "speaker, words, candidates, fusion, latency_ms, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     row["id"],
                     session_id,
@@ -270,6 +281,8 @@ class Store:
                     language,
                     speaker,
                     json.dumps(words) if words is not None else None,
+                    json.dumps(candidates) if candidates is not None else None,
+                    fusion,
                     latency_ms,
                     row["created_at"],
                 ),

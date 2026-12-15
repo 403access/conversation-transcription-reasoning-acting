@@ -103,6 +103,8 @@ Enable real local models:
 make models   # uv extra stt + ollama pull llama3.2:3b
 make models-gemma   # optional: gemma3:4b and gemma3:12b
 make models-sherpa  # optional: Parakeet TDT v3 for sherpa-onnx
+uv sync --python 3.12 --project services/core --extra stt-vosk
+make models-vosk    # optional: Vosk small English model for the traditional voter
 make native-build   # optional: Apple SpeechAnalyzer helper (macOS 27+)
 ```
 
