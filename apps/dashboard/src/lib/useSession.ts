@@ -337,7 +337,7 @@ function reducer(state: SessionState, action: Action): SessionState {
             prompt: null,
             systemPrompt: event.system_prompt ?? null,
             input: event.input ?? null,
-            createdAt: null,
+            createdAt: new Date().toISOString(),
             latency_ms: null,
             promptTokens: null,
             completionTokens: null,

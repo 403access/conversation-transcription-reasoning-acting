@@ -63,8 +63,15 @@
 }
 
 .entry-actions {
-  justify-content: flex-end;
+  justify-content: space-between;
   margin-bottom: 4px;
+}
+
+.entry-time {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: #627a75;
+  font-variant-numeric: tabular-nums;
 }
 
 .entry-text {

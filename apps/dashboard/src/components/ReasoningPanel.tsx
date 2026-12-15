@@ -158,6 +158,14 @@ function ReasoningPanelBase({
                     }}
                   >
                     <div className="entry-meta entry-actions">
+                      {entry.createdAt ? (
+                        <span
+                          className="entry-time"
+                          data-testid="reasoning-time"
+                        >
+                          {formatDateTime(entry.createdAt, lang)}
+                        </span>
+                      ) : null}
                       <button
                         type="button"
                         className={`icon-button tiny ${speaking ? "is-speaking" : ""}`}

@@ -617,6 +617,7 @@ test("processing log items open their details sidebar", async ({
   await expect(actionSidebar).toHaveCount(0);
 
   const reasoningEntry = page.getByTestId("reasoning-entry").first();
+  await expect(reasoningEntry.getByTestId("reasoning-time")).toBeVisible();
   await expect(reasoningEntry).not.toContainText("Tok/s");
   await expect(reasoningEntry).not.toContainText("tok/s");
   await reasoningEntry.click();
