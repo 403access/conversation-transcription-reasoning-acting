@@ -47,6 +47,39 @@
 .resizable-pane.has-size > .panel > .panel-body {
   flex: 1;
   min-height: 0;
+  max-height: none;
+  overflow: auto;
+}
+
+/* Nested groups inside a sized pane must shrink with it so their panes do not
+   overflow into neighbouring areas. */
+.resizable-pane.has-size > .resizable-group,
+.resizable-pane.has-size .resizable-pane > .resizable-group {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.resizable-pane.has-size > .resizable-group.is-horizontal,
+.resizable-pane.has-size .resizable-pane > .resizable-group.is-horizontal {
+  align-items: stretch;
+}
+
+.resizable-pane.has-size .resizable-group.is-vertical > .resizable-pane {
+  flex-shrink: 1 !important;
+}
+
+.resizable-pane.has-size .resizable-pane > .panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.resizable-pane.has-size .resizable-pane > .panel > .panel-body {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
   overflow: auto;
 }
 

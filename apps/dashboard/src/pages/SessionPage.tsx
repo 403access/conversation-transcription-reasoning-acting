@@ -348,8 +348,8 @@ export function SessionPage() {
   const showReasoning = areaSet.has("reasoning");
   const showActions = areaSet.has("actions");
   const showProcessing = areaSet.has("processing");
-  const showRightColumn = showReasoning || showActions || showProcessing;
-  const showGrid = showTranscript || showRightColumn;
+  const showRightColumn = showReasoning || showActions;
+  const showGrid = showTranscript || showRightColumn || showProcessing;
   const areaOptions: MultiDropdownOption[] = [
     {
       value: "meter",
@@ -818,9 +818,6 @@ export function SessionPage() {
   if (showActions) {
     rightColumnPanes.push({ id: "actions", node: actionsPanel, minSize: 90 });
   }
-  if (showProcessing) {
-    rightColumnPanes.push({ id: "processing", node: processingPanel, minSize: 90 });
-  }
   const rightColumn = (
     <ResizableGroup
       className="session-col"
@@ -845,6 +842,14 @@ export function SessionPage() {
       id: "right",
       node: rightColumn,
       style: { flex: "0.88 1 0%" },
+      minSize: 240,
+    });
+  }
+  if (showProcessing) {
+    gridPanes.push({
+      id: "processing",
+      node: processingPanel,
+      style: { flex: "1 1 0%" },
       minSize: 240,
     });
   }

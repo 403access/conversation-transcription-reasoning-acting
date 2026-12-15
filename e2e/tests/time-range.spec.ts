@@ -556,7 +556,7 @@ test("live area splitters resize panes in default and stacked layouts", async ({
   await page.goto(`/sessions/${session.id}`);
 
   const gridPanes = page.locator(".session-grid > .resizable-pane");
-  await expect(gridPanes).toHaveCount(2);
+  await expect(gridPanes).toHaveCount(3);
   await gridPanes.nth(0).scrollIntoViewIfNeeded();
   const beforeLeft = await gridPanes.nth(0).boundingBox();
   const beforeRight = await gridPanes.nth(1).boundingBox();
@@ -683,6 +683,113 @@ test("live area splitters resize panes in default and stacked layouts", async ({
     ".live-layout-stacked",
     "meter",
   );
+
+  await request.delete(`${CORE}/api/sessions/${session.id}`);
+});
+
+test("processing log sits next to the right column and resizes independently", async ({
+  page,
+  request,
+}) => {
+  const created = await request.post(`${CORE}/api/sessions`, {
+    data: { title: "processing layout e2e" },
+  });
+  expect(created.status()).toBe(201);
+  const session = await created.json();
+
+  await page.addInitScript(() => window.localStorage.setItem("ctra.lang", "en"));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/sessions/${session.id}`);
+
+  const grid = page.locator(".session-grid");
+  const rightPane = grid.locator(
+    ':scope > .resizable-pane[data-pane-id="right"]',
+  );
+  const processingPane = grid.locator(
+    ':scope > .resizable-pane[data-pane-id="processing"]',
+  );
+  await expect(processingPane).toBeVisible();
+  await expect(rightPane.locator(".session-col")).toBeVisible();
+  await expect(rightPane.locator(".processing-panel")).toHaveCount(0);
+  await expect(processingPane.locator(".processing-panel")).toBeVisible();
+
+  const measure = () =>
+    page.evaluate(() => {
+      const rect = (selector: string) => {
+        const element = document.querySelector(selector);
+        if (!element) return null;
+        const box = element.getBoundingClientRect();
+        return {
+          x: box.x,
+          y: box.y,
+          width: box.width,
+          height: box.height,
+        };
+      };
+      const body = document.querySelector(
+        '.session-grid > .resizable-pane[data-pane-id="processing"] .processing-body',
+      );
+      const bodyStyle = body ? getComputedStyle(body) : null;
+      return {
+        right: rect('.session-grid > .resizable-pane[data-pane-id="right"]'),
+        processing: rect(
+          '.session-grid > .resizable-pane[data-pane-id="processing"]',
+        ),
+        transcript: rect(
+          '.session-grid > .resizable-pane[data-pane-id="transcript"]',
+        ),
+        bodyMaxHeight: bodyStyle?.maxHeight ?? null,
+        bodyClientHeight: body ? body.clientHeight : 0,
+      };
+    });
+
+  const before = await measure();
+  expect(before.right).not.toBeNull();
+  expect(before.processing).not.toBeNull();
+  expect(before.transcript).not.toBeNull();
+  if (before.right && before.processing && before.transcript) {
+    expect(before.processing.x).toBeGreaterThan(
+      before.right.x + before.right.width,
+    );
+    expect(Math.abs(before.processing.y - before.right.y)).toBeLessThan(2);
+    expect(
+      Math.abs(before.processing.height - before.right.height),
+    ).toBeLessThan(3);
+  }
+  expect(before.bodyMaxHeight).toBe("none");
+  expect(before.bodyClientHeight).toBeGreaterThan(250);
+
+  const splitter = rightPane.locator(":scope > .pane-splitter");
+  await splitter.scrollIntoViewIfNeeded();
+  const splitterBox = await splitter.boundingBox();
+  expect(splitterBox).not.toBeNull();
+  const beforeDrag = await measure();
+  if (splitterBox && beforeDrag.right && beforeDrag.processing && beforeDrag.transcript) {
+    await page.mouse.move(
+      splitterBox.x + splitterBox.width / 2,
+      splitterBox.y + splitterBox.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      splitterBox.x + splitterBox.width / 2 - 70,
+      splitterBox.y + splitterBox.height / 2,
+      { steps: 4 },
+    );
+    await page.mouse.up();
+    const after = await measure();
+    expect(after.right).not.toBeNull();
+    expect(after.processing).not.toBeNull();
+    expect(after.transcript).not.toBeNull();
+    if (after.right && after.processing && after.transcript) {
+      expect(after.right.width).toBeLessThan(beforeDrag.right.width - 45);
+      expect(after.processing.width).toBeGreaterThan(
+        beforeDrag.processing.width + 45,
+      );
+      expect(
+        Math.abs(after.transcript.width - beforeDrag.transcript.width),
+      ).toBeLessThan(2);
+    }
+  }
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
