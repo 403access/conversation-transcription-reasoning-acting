@@ -31,6 +31,10 @@ export function useWordPlayback(sessionId: string | undefined) {
   const [playing, setPlaying] = useState<PlayingWord | null>(null);
   const [playingUtteranceId, setPlayingUtteranceId] = useState<string | null>(null);
   const [playheadMs, setPlayheadMs] = useState<number | null>(null);
+  const [clipRange, setClipRange] = useState<{
+    startMs: number;
+    endMs: number;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const urlRef = useRef<string | null>(null);
@@ -66,6 +70,7 @@ export function useWordPlayback(sessionId: string | undefined) {
     setPlaying(null);
     setPlayingUtteranceId(null);
     setPlayheadMs(null);
+    setClipRange(null);
   }, []);
 
   const stop = useCallback(() => {
@@ -90,6 +95,7 @@ export function useWordPlayback(sessionId: string | undefined) {
       generationRef.current = generation;
       setError(null);
       setPlayheadMs(startMs);
+      setClipRange({ startMs, endMs });
       if (target.kind === "word") {
         setPlaying({ utteranceId: target.utteranceId, index: target.index });
         setPlayingUtteranceId(null);
@@ -186,6 +192,7 @@ export function useWordPlayback(sessionId: string | undefined) {
     setPlaying(null);
     setPlayingUtteranceId(null);
     setPlayheadMs(null);
+    setClipRange(null);
     setError(null);
     return () => {
       generationRef.current += 1;
@@ -199,6 +206,8 @@ export function useWordPlayback(sessionId: string | undefined) {
     playing,
     playingUtteranceId,
     playheadMs,
+    clipStartMs: clipRange?.startMs ?? null,
+    clipEndMs: clipRange?.endMs ?? null,
     error,
     play,
     playUtterance,

@@ -17,6 +17,8 @@ export type TimeRangeWaveform = {
   peaks: number[];
   durationMs: number;
   currentMs: number;
+  clipStartMs?: number | null;
+  clipEndMs?: number | null;
   loading?: boolean;
   label: string;
   loadingLabel: string;
@@ -258,6 +260,8 @@ function TimeRangeBase({
           durationMs={Math.max(1, waveform.durationMs)}
           spanMs={totalMs}
           currentMs={waveform.currentMs}
+          clipStartMs={waveform.clipStartMs}
+          clipEndMs={waveform.clipEndMs}
           active={waveform.currentMs > 0}
           orientation={orientation}
           label={waveform.label}

@@ -498,6 +498,8 @@ export function SessionPage() {
         peaks: livePeaks?.peaks ?? [],
         durationMs: livePeaks?.duration_ms ?? state.audio?.duration_ms ?? 0,
         currentMs: wordPlayback.playheadMs ?? 0,
+        clipStartMs: wordPlayback.clipStartMs,
+        clipEndMs: wordPlayback.clipEndMs,
         loading: livePeaksLoading,
         label: t("range.waveform.label"),
         loadingLabel: t("recording.waveform.loading"),

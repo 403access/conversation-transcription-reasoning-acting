@@ -45,6 +45,12 @@ test("clicking transcript words plays the matching recording clip", async ({
 
   await expect(word).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("transcript-detail-sidebar")).toHaveCount(0);
+  const liveWaveform = page.getByTestId("live-waveform");
+  await expect(liveWaveform).toHaveAttribute("data-clip-start", /^\d+$/);
+  await expect(liveWaveform).toHaveAttribute("data-clip-end", /^\d+$/);
+  const clipStart = Number(await liveWaveform.getAttribute("data-clip-start"));
+  const clipEnd = Number(await liveWaveform.getAttribute("data-clip-end"));
+  expect(clipEnd).toBeGreaterThan(clipStart);
   await expect
     .poll(async () => {
       const capture = await page.evaluate(

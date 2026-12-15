@@ -283,6 +283,8 @@ export function CompactWaveform({
   durationMs,
   spanMs,
   currentMs,
+  clipStartMs,
+  clipEndMs,
   active = false,
   orientation = "horizontal",
   label,
@@ -293,6 +295,8 @@ export function CompactWaveform({
   durationMs: number;
   spanMs?: number;
   currentMs: number;
+  clipStartMs?: number | null;
+  clipEndMs?: number | null;
   active?: boolean;
   orientation?: "horizontal" | "vertical";
   label: string;
@@ -344,7 +348,23 @@ export function CompactWaveform({
 
     const timeline = Math.max(1, spanMs ?? durationMs);
     const waveformFraction = clamp(durationMs / timeline, 0, 1);
-    const fraction = clamp(currentMs / timeline, 0, 1);
+    const hasClip =
+      active &&
+      clipStartMs != null &&
+      clipEndMs != null &&
+      clipEndMs > clipStartMs;
+    const clipStartFraction = hasClip
+      ? clamp((clipStartMs ?? 0) / timeline, 0, 1)
+      : 0;
+    const clipEndFraction = hasClip
+      ? clamp((clipEndMs ?? timeline) / timeline, 0, 1)
+      : 1;
+    const currentFraction = clamp(currentMs / timeline, 0, 1);
+    const fraction = hasClip
+      ? clamp(currentFraction, clipStartFraction, clipEndFraction)
+      : currentFraction;
+    const pendingAlpha = withAlpha(accent, 0.46);
+    const idleAlpha = withAlpha(accent, 0.24);
 
     if (orientation === "vertical") {
       const mid = cssWidth / 2;
@@ -352,6 +372,8 @@ export function CompactWaveform({
       const maxBarHeight = Math.max(2, mid - 4);
       const waveformHeight = Math.max(1, plotHeight * waveformFraction);
       const playedY = PAD + plotHeight * fraction;
+      const clipStartY = PAD + plotHeight * clipStartFraction;
+      const clipEndY = PAD + plotHeight * clipEndFraction;
 
       ctx.strokeStyle = withAlpha(line, 0.9);
       ctx.lineWidth = 1;
@@ -367,14 +389,59 @@ export function CompactWaveform({
         const barHeight = Math.max(1, rowHeight - (rows > 220 ? 0 : 1));
         for (let index = 0; index < rows; index += 1) {
           const y = PAD + index * rowHeight;
+          const centerY = y + rowHeight / 2;
           const amplitude = Math.pow(clamp(values[index], 0, 1), 0.65);
           const barWidth = Math.max(0.75, amplitude * maxBarHeight);
-          ctx.fillStyle = y < playedY ? accent : withAlpha(accent, 0.24);
+          if (hasClip) {
+            if (centerY < clipStartY || centerY > clipEndY) {
+              ctx.fillStyle = idleAlpha;
+            } else if (centerY < playedY) {
+              ctx.fillStyle = accent;
+            } else {
+              ctx.fillStyle = pendingAlpha;
+            }
+          } else {
+            ctx.fillStyle = centerY < playedY ? accent : idleAlpha;
+          }
           ctx.fillRect(mid - barWidth, y, barWidth * 2, barHeight);
         }
       }
 
       if (peaks.length && active) {
+        if (hasClip) {
+          ctx.strokeStyle = withAlpha(accent, 0.75);
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(2, clipStartY);
+          ctx.lineTo(cssWidth - 2, clipStartY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = accent;
+          ctx.beginPath();
+          ctx.moveTo(2, clipStartY);
+          ctx.lineTo(8, clipStartY - 3.5);
+          ctx.lineTo(8, clipStartY + 3.5);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = withAlpha(cyan, 0.85);
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(2, clipEndY);
+          ctx.lineTo(cssWidth - 2, clipEndY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = cyan;
+          ctx.beginPath();
+          ctx.moveTo(cssWidth - 2, clipEndY);
+          ctx.lineTo(cssWidth - 8, clipEndY - 3.5);
+          ctx.lineTo(cssWidth - 8, clipEndY + 3.5);
+          ctx.closePath();
+          ctx.fill();
+        }
+
         ctx.strokeStyle = withAlpha(accent, 0.9);
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -398,6 +465,8 @@ export function CompactWaveform({
     const maxBarHeight = Math.max(2, mid - 4);
     const waveformWidth = Math.max(1, plotWidth * waveformFraction);
     const playedX = PAD + plotWidth * fraction;
+    const clipStartX = PAD + plotWidth * clipStartFraction;
+    const clipEndX = PAD + plotWidth * clipEndFraction;
 
     ctx.strokeStyle = withAlpha(line, 0.9);
     ctx.lineWidth = 1;
@@ -413,14 +482,59 @@ export function CompactWaveform({
       const barWidth = Math.max(1, columnWidth - (columns > 220 ? 0 : 1));
       for (let index = 0; index < columns; index += 1) {
         const x = PAD + index * columnWidth;
+        const centerX = x + columnWidth / 2;
         const amplitude = Math.pow(clamp(values[index], 0, 1), 0.65);
         const barHeight = Math.max(0.75, amplitude * maxBarHeight);
-        ctx.fillStyle = x < playedX ? accent : withAlpha(accent, 0.24);
+        if (hasClip) {
+          if (centerX < clipStartX || centerX > clipEndX) {
+            ctx.fillStyle = idleAlpha;
+          } else if (centerX < playedX) {
+            ctx.fillStyle = accent;
+          } else {
+            ctx.fillStyle = pendingAlpha;
+          }
+        } else {
+          ctx.fillStyle = centerX < playedX ? accent : idleAlpha;
+        }
         ctx.fillRect(x, mid - barHeight, barWidth, barHeight * 2);
       }
     }
 
     if (peaks.length && active) {
+      if (hasClip) {
+        ctx.strokeStyle = withAlpha(accent, 0.75);
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(clipStartX, 2);
+        ctx.lineTo(clipStartX, cssHeight - 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        ctx.moveTo(clipStartX, 2);
+        ctx.lineTo(clipStartX - 3.5, 8);
+        ctx.lineTo(clipStartX + 3.5, 8);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = withAlpha(cyan, 0.85);
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(clipEndX, 2);
+        ctx.lineTo(clipEndX, cssHeight - 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = cyan;
+        ctx.beginPath();
+        ctx.moveTo(clipEndX, cssHeight - 2);
+        ctx.lineTo(clipEndX - 3.5, cssHeight - 8);
+        ctx.lineTo(clipEndX + 3.5, cssHeight - 8);
+        ctx.closePath();
+        ctx.fill();
+      }
+
       ctx.strokeStyle = withAlpha(accent, 0.9);
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -436,7 +550,18 @@ export function CompactWaveform({
       ctx.fill();
       ctx.shadowBlur = 0;
     }
-  }, [peaks, durationMs, spanMs, currentMs, width, height, active, orientation]);
+  }, [
+    peaks,
+    durationMs,
+    spanMs,
+    currentMs,
+    clipStartMs,
+    clipEndMs,
+    width,
+    height,
+    active,
+    orientation,
+  ]);
 
   const showEmpty = !peaks.length;
   return (
@@ -451,6 +576,8 @@ export function CompactWaveform({
       data-testid={testId}
       data-peaks={peaks.length}
       data-orientation={orientation}
+      data-clip-start={clipStartMs ?? undefined}
+      data-clip-end={clipEndMs ?? undefined}
     >
       <canvas ref={canvasRef} className="transcript-waveform-canvas" aria-hidden="true" />
     </div>
