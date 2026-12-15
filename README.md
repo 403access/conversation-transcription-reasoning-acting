@@ -5,6 +5,8 @@ A live microphone stream becomes a transcript, a local LLM reasons about the
 recent conversation, and a small action layer executes what it proposes. Audio,
 inference and state stay on your machine.
 
+![CTRA live session workspace in English with the Präsentation layout profile dropdown open](apps/marketing/public/session-live.png)
+
 - **Local STT** with faster-whisper (CTranslate2), optional Parakeet TDT v3
   through sherpa-onnx, optional Apple SpeechAnalyzer on macOS 27+, and a
   deterministic mock fallback. Pin the expected language per session when

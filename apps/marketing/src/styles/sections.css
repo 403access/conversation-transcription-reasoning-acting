@@ -29,3 +29,40 @@
   font-size: 14.5px;
   line-height: 1.7;
 }
+
+
+/* Product screenshot showcase. */
+
+.showcase {
+  padding-top: 72px;
+}
+
+.showcase .section-head {
+  margin-bottom: 30px;
+}
+
+.showcase-figure {
+  margin: 0;
+}
+
+.showcase-frame {
+  overflow: hidden;
+  border: 1px solid #25383e;
+  border-radius: 18px;
+  background: rgba(9, 15, 18, 0.96);
+  box-shadow: 0 34px 80px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.showcase-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.showcase-figure figcaption {
+  margin-top: 12px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  color: #6e8681;
+}
