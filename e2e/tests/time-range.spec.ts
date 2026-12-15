@@ -2,6 +2,51 @@ import { expect, test } from "@playwright/test";
 
 const CORE = process.env.CTRA_E2E_CORE_URL ?? "http://127.0.0.1:8790";
 
+async function expectSplitterCenteredInGap(
+  page: import("@playwright/test").Page,
+  groupSelector: string,
+  paneId: string,
+) {
+  const result = await page.evaluate(
+    ({ groupSelector, paneId }) => {
+      const group = document.querySelector(groupSelector);
+      const pane = group?.querySelector(
+        `:scope > .resizable-pane[data-pane-id="${paneId}"]`,
+      );
+      const next = pane?.nextElementSibling as HTMLElement | null;
+      const splitter = pane?.querySelector(
+        ":scope > .pane-splitter",
+      ) as HTMLElement | null;
+      if (!pane || !next || !splitter) return null;
+      const paneRect = pane.getBoundingClientRect();
+      const nextRect = next.getBoundingClientRect();
+      const splitterRect = splitter.getBoundingClientRect();
+      const isVertical = splitter.classList.contains("is-vertical");
+      const seam = isVertical
+        ? (paneRect.right + nextRect.left) / 2
+        : (paneRect.bottom + nextRect.top) / 2;
+      const center = isVertical
+        ? splitterRect.left + splitterRect.width / 2
+        : splitterRect.top + splitterRect.height / 2;
+      const x = isVertical ? seam : splitterRect.left + splitterRect.width / 2;
+      const y = isVertical ? splitterRect.top + splitterRect.height / 2 : seam;
+      const hit = document.elementFromPoint(x, y);
+      const paneStyle = getComputedStyle(pane);
+      return {
+        delta: Math.abs(center - seam),
+        hitSplitter: Boolean(hit?.closest(".pane-splitter")),
+        paneOverflow: paneStyle.overflow,
+      };
+    },
+    { groupSelector, paneId },
+  );
+  expect(result).not.toBeNull();
+  if (!result) return;
+  expect(result.delta).toBeLessThan(0.75);
+  expect(result.paneOverflow).toBe("visible");
+  expect(result.hitSplitter).toBe(true);
+}
+
 test("time range trims the transcript and resets", async ({ page, request }) => {
   const created = await request.post(`${CORE}/api/sessions`, {
     data: { title: "time range e2e" },
@@ -99,6 +144,28 @@ test("live tab switches to horizontally stacked layout and back", async ({
     expect(Math.abs(second.y - first.y)).toBeLessThan(4);
     expect(first.height).toBeGreaterThan(stackedBox.height - 12);
     expect(Math.abs(second.height - first.height)).toBeLessThan(2);
+    const splitterRects = await stacked.evaluate((root) => {
+      const panes = Array.from(root.querySelectorAll(":scope > .resizable-pane"));
+      const firstPane = panes[0]?.getBoundingClientRect();
+      const secondPane = panes[1]?.getBoundingClientRect();
+      const splitter = panes[0]
+        ?.querySelector(":scope > .pane-splitter")
+        ?.getBoundingClientRect();
+      if (!firstPane || !secondPane || !splitter) return null;
+      return {
+        firstRight: firstPane.right,
+        secondLeft: secondPane.left,
+        splitterCenter: splitter.left + splitter.width / 2,
+      };
+    });
+    expect(splitterRects).not.toBeNull();
+    if (splitterRects) {
+      const gapCenter =
+        (splitterRects.firstRight + splitterRects.secondLeft) / 2;
+      expect(
+        Math.abs(splitterRects.splitterCenter - gapCenter),
+      ).toBeLessThan(0.5);
+    }
   }
 
   await page.getByRole("button", { name: "Live layout" }).click();
@@ -524,6 +591,9 @@ test("live area splitters resize panes in default and stacked layouts", async ({
   }
 
 
+  await gridSplitter.scrollIntoViewIfNeeded();
+  await expectSplitterCenteredInGap(page, ".session-grid", "transcript");
+
   const meterSplitter = page.locator(
     '.live-layout-default > .resizable-pane[data-pane-id="meter"] > .pane-splitter',
   );
@@ -553,6 +623,9 @@ test("live area splitters resize panes in default and stacked layouts", async ({
       expect(afterHeight.height).toBeGreaterThan(beforeHeight.height + 20);
     }
   }
+
+  await meterSplitter.scrollIntoViewIfNeeded();
+  await expectSplitterCenteredInGap(page, ".live-layout-default", "meter");
 
   await page.getByRole("button", { name: "Live layout" }).click();
   await page
@@ -595,6 +668,21 @@ test("live area splitters resize panes in default and stacked layouts", async ({
       expect(afterStackedRange.width).toBeLessThan(beforeStackedRange.width - 35);
     }
   }
+  await stackedSplitter.scrollIntoViewIfNeeded();
+  await expectSplitterCenteredInGap(
+    page,
+    ".live-layout-stacked",
+    "meter",
+  );
+
+  await page.getByRole("button", { name: "Layout style" }).click();
+  await page.getByRole("option", { name: /Rectangular joined/ }).click();
+  await stackedSplitter.scrollIntoViewIfNeeded();
+  await expectSplitterCenteredInGap(
+    page,
+    ".live-layout-stacked",
+    "meter",
+  );
 
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });

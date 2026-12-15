@@ -33,7 +33,9 @@
 }
 
 .resizable-pane.has-size {
-  overflow: hidden;
+  /* Splitters extend into the gap between panes, so the pane itself must not
+     clip them once an explicit size has been assigned. */
+  overflow: visible;
 }
 
 .resizable-pane.has-size > .panel {
@@ -59,7 +61,7 @@
 .pane-splitter.is-vertical {
   top: 0;
   bottom: 0;
-  right: -14px;
+  right: calc(-14px - var(--pane-gap, 0px) / 2);
   width: 28px;
   cursor: col-resize;
 }
@@ -67,9 +69,19 @@
 .pane-splitter.is-horizontal {
   left: 0;
   right: 0;
-  bottom: -14px;
+  bottom: calc(-14px - var(--pane-gap, 0px) / 2);
   height: 28px;
   cursor: row-resize;
+}
+
+/* Flat style collapses adjacent 1px borders with a -1px overlap, so shift the
+   splitter half a pixel toward the shared seam to keep it centered. */
+.live-style-flat .pane-splitter.is-vertical {
+  right: calc(-14px - var(--pane-gap, 0px) / 2 + 0.5px);
+}
+
+.live-style-flat .pane-splitter.is-horizontal {
+  bottom: calc(-14px - var(--pane-gap, 0px) / 2 + 0.5px);
 }
 
 .pane-splitter::before {
