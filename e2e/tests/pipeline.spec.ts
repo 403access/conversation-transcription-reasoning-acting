@@ -146,6 +146,8 @@ test("profiles endpoint describes the full stack lineup", async ({ request }) =>
     "gemma-local",
     "quality-review",
     "gemma-quality",
+    "qwen-local",
+    "granite-german",
     "digest",
     "capture-only",
     "offline-demo",
@@ -163,13 +165,18 @@ test("profiles endpoint describes the full stack lineup", async ({ request }) =>
 test("starts an offline demo session from the profiles page", async ({ page }) => {
   await page.goto("/profiles");
   await expect(page.getByRole("heading", { level: 1, name: "Profiles" })).toBeVisible();
-  await expect(page.getByTestId("profile-card")).toHaveCount(11);
+  await expect(page.getByTestId("profile-card")).toHaveCount(13);
 
   const card = page.getByTestId("profile-card").filter({ hasText: "Offline Demo" });
   await card.getByRole("button", { name: "Start session" }).click();
 
   await expect(page).toHaveURL(/\/sessions\/s_/);
-  await expect(page.getByText("profile: offline-demo")).toBeVisible();
+  await page.getByTestId("session-details-button").click();
+  const details = page.getByTestId("session-details-sidebar");
+  await expect(details).toBeVisible();
+  await expect(details).toContainText("offline-demo");
+  await page.keyboard.press("Escape");
+  await expect(details).toHaveCount(0);
 
   await page.getByRole("button", { name: "Start listening" }).click();
   await expect(page.getByTestId("transcript-item").first()).toBeVisible({ timeout: 20_000 });
