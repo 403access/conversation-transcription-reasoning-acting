@@ -12,6 +12,7 @@ the documentation at `/roadmap/`. This file is the high-level index.
 | **M2** | Real-model hardening | 🚧 In progress |
 | **M3** | Multi-user and operations | ⏳ Next |
 | **M4** | Broader action surface | 💭 Exploring |
+| **M5** | Ensemble transcription | 💭 Exploring |
 
 ## High-level tasks
 
@@ -25,6 +26,7 @@ the documentation at `/roadmap/`. This file is the high-level index.
 | T-06 | Quality | Deterministic tests and latency budgets | 🚧 | [`06-quality.md`](./roadmap/06-quality.md) |
 | T-07 | Ship | Docs, site, GitHub Pages, releases | 🚧 | [`07-ship.md`](./roadmap/07-ship.md) |
 | T-08 | Profiles | Named AI stacks and pipeline cadences | ✅ | [`08-profiles.md`](./roadmap/08-profiles.md) |
+| T-09 | Ensemble ASR | Opt-in parallel transcription, traditional engines and quality-gated fusion | 💭 | [`09-ensemble/`](./roadmap/09-ensemble/index.md) |
 
 ## What "next" means
 
@@ -35,6 +37,8 @@ the documentation at `/roadmap/`. This file is the high-level index.
 - **T-06:** load tests, contract snapshots, browser matrix, coverage gates.
 - **T-07:** release packaging, first-run checklist, issue templates, security
   policy.
+- **T-09:** offline ROVER evidence, traditional-engine evaluation, parallel
+  runtime, dashboard visibility and rollout gates (see [`roadmap/09-ensemble/`](./roadmap/09-ensemble/index.md)).
 
 German is supported end-to-end and tracked under T-02 (multilingual STT),
 T-05 (German dashboard) and T-07 (German docs and landing page).

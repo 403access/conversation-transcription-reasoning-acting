@@ -1,12 +1,12 @@
 ---
 sidebar_position: 0
 title: Roadmap overview
-description: Seven high-level tasks, each with its own task-level roadmap.
+description: Nine high-level tasks, each with its own task-level roadmap.
 ---
 
 # Roadmap
 
-This is the canonical roadmap. The eight high-level tasks below each own a
+This is the canonical roadmap. The nine high-level tasks below each own a
 sub-roadmap with task ids, checklists, acceptance criteria and dependencies.
 Documentation is published from this folder at `/roadmap/…`.
 
@@ -28,6 +28,7 @@ Documentation is published from this folder at `/roadmap/…`.
 | **M2** | Real-model hardening | Partial transcripts, latency budgets, accuracy and load tests | 🚧 |
 | **M3** | Multi-user operations | Auth, shared sessions, multi-worker runtime | ⏳ |
 | **M4** | Action ecosystem | Approvals, local connectors, streaming voice, plugin surface | 💭 |
+| **M5** | Ensemble transcription | Opt-in multi-model ASR fuses neural and traditional voters when quality and latency budgets pass | 💭 |
 
 ## High-level tasks
 
@@ -41,6 +42,7 @@ Documentation is published from this folder at `/roadmap/…`.
 | T-06 | [Quality](./06-quality.md) | Deterministic tests and latency budgets | 🚧 |
 | T-07 | [Ship](./07-ship.md) | Docs, site and deployment on GitHub | 🚧 |
 | T-08 | [Profiles](./08-profiles.md) | Named model stacks and reasoning cadences | ✅ |
+| T-09 | [Ensemble ASR](./09-ensemble/index.md) | Opt-in parallel transcription, traditional engines and quality-gated fusion | 💭 |
 
 ## Cross-cutting rules
 

@@ -2,12 +2,12 @@
 sidebar_position: 7
 slug: /roadmap-overview
 title: Roadmap
-description: Milestones and links to the seven task-level roadmaps.
+description: Milestones and links to the nine task-level roadmaps.
 ---
 
 # Roadmap
 
-The roadmap is split into eight high-level tasks. Each has a dedicated
+The roadmap is split into nine high-level tasks. Each has a dedicated
 sub-roadmap with task ids, checkboxes, acceptance criteria, dependencies and
 risks. The canonical files live in [`roadmap/`](https://github.com/403access/conversation-transcription-reasoning-acting/tree/main/roadmap).
 
@@ -20,6 +20,7 @@ risks. The canonical files live in [`roadmap/`](https://github.com/403access/con
 | **M2** | Real-model hardening | Next |
 | **M3** | Multi-user and operations | Planned |
 | **M4** | Broader action surface | Planned |
+| **M5** | Ensemble transcription | Exploring |
 
 ## Task roadmaps
 
@@ -33,6 +34,7 @@ risks. The canonical files live in [`roadmap/`](https://github.com/403access/con
 | T-06 | Quality | In progress | [Quality](/roadmap/quality) |
 | T-07 | Ship | In progress | [Ship](/roadmap/ship) |
 | T-08 | Profiles | Shipped | [Profiles](/roadmap/profiles) |
+| T-09 | Ensemble ASR | Exploring | [Ensemble ASR](/roadmap/ensemble) |
 
 ## Working agreement
 

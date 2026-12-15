@@ -128,6 +128,11 @@ candidate rather than a replacement.
 - [ ] Review the LFM Open License v1.0 and packaging before committing to it.
 - [ ] Decide with TRA-3/REA-7 data and keep Whisper as the fallback.
 
+## Related roadmap
+
+Multi-model transcription with traditional engines and quality-gated fusion is
+tracked as a separate high-level task: [T-09 · Ensemble ASR](./09-ensemble/index.md).
+
 ## Dependencies
 
 - Requires CAP-3 segmentation.
