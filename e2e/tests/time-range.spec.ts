@@ -354,6 +354,17 @@ test("merge timeline toggle combines meter, time range and conversation map", as
   );
   const merged = page.locator(".merged-timeline-panel");
   await expect(merged).toBeVisible();
+  expect(
+    await merged.locator(".merged-timeline-body").evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [
+        style.paddingTop,
+        style.paddingRight,
+        style.paddingBottom,
+        style.paddingLeft,
+      ].join("|");
+    }),
+  ).toBe("0px|0px|0px|0px");
   await expect(merged.locator(".merged-meter")).toBeVisible();
   await expect(merged.getByTestId("live-waveform")).toBeVisible();
   await expect(merged.getByTestId("conversation-map")).toBeVisible();
