@@ -616,6 +616,13 @@ test("processing log items open their details sidebar", async ({
   await page.keyboard.press("Escape");
   await expect(actionSidebar).toHaveCount(0);
 
+  await page.getByRole("button", { name: "Reason now" }).click();
+  await expect(page.getByTestId("reasoning-entry")).toHaveCount(2, {
+    timeout: 15_000,
+  });
+  await expect(page.locator(".reasoning-elapsed")).toHaveCount(1);
+  await expect(page.locator(".reasoning-elapsed")).toContainText("later");
+
   const reasoningEntry = page.getByTestId("reasoning-entry").first();
   await expect(reasoningEntry.getByTestId("reasoning-time")).toBeVisible();
   await expect(reasoningEntry).not.toContainText("Tok/s");

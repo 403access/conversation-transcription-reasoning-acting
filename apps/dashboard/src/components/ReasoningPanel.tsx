@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useRef, useState } from "react";
 import { formatDateTime } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import type { ActionRecord } from "../lib/protocol";
@@ -14,6 +14,23 @@ const ACTION_STATUS_KEYS: Record<string, string> = {
   doing: "action.status.doing",
   done: "action.status.done",
 };
+
+function formatElapsed(ms: number): string {
+  const totalSeconds = Math.max(0, Math.round(ms / 1000));
+  if (totalSeconds < 1) return "<1 s";
+  if (totalSeconds < 60) return `${totalSeconds} s`;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes < 60) return seconds ? `${minutes} min ${seconds} s` : `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const remMinutes = minutes % 60;
+  if (hours < 24) {
+    return remMinutes ? `${hours} h ${remMinutes} min` : `${hours} h`;
+  }
+  const days = Math.floor(hours / 24);
+  const remHours = hours % 24;
+  return remHours ? `${days} d ${remHours} h` : `${days} d`;
+}
 
 function ReasoningPanelBase({
   entries,
@@ -134,11 +151,28 @@ function ReasoningPanelBase({
             </div>
           ) : (
             <ol className="reasoning-list">
-              {entries.map((entry) => {
+              {entries.map((entry, index) => {
                 const speaking = speech.trigger === entry.id && speechActive;
+                const previous = index > 0 ? entries[index - 1] : null;
+                const elapsedMs =
+                  previous?.createdAt && entry.createdAt
+                    ? Date.parse(entry.createdAt) - Date.parse(previous.createdAt)
+                    : NaN;
+                const elapsed = Number.isFinite(elapsedMs)
+                  ? formatElapsed(elapsedMs)
+                  : null;
                 return (
+                  <Fragment key={entry.id}>
+                  {elapsed ? (
+                    <li
+                      className="reasoning-elapsed"
+                      role="separator"
+                      aria-label={t("reasoning.elapsed", { duration: elapsed })}
+                    >
+                      <span>{t("reasoning.elapsed", { duration: elapsed })}</span>
+                    </li>
+                  ) : null}
                   <li
-                    key={entry.id}
                     role="button"
                     tabIndex={0}
                     aria-haspopup="dialog"
@@ -187,6 +221,7 @@ function ReasoningPanelBase({
                       {entry.status === "streaming" ? <span className="caret" /> : null}
                     </div>
                   </li>
+                  </Fragment>
                 );
               })}
             </ol>
