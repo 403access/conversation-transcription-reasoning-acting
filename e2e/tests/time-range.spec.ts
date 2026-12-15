@@ -336,6 +336,12 @@ test("merge timeline toggle combines meter, time range and conversation map", as
   await page.goto(`/sessions/${session.id}`);
 
   await expect(page.locator(".range-panel .panel-head p")).toBeHidden();
+  expect(
+    await page.locator(".conversation-body").evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].join("|");
+    }),
+  ).toBe("0px|0px|0px|0px");
   await expect(page.getByTestId("merge-timeline-toggle")).toHaveAttribute(
     "aria-pressed",
     "false",
