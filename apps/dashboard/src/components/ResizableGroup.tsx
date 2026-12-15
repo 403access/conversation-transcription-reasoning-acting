@@ -17,6 +17,7 @@ export type ResizablePaneItem = {
 };
 
 type DragState = {
+  kind: "pair" | "trailing";
   a: string;
   b: string;
   startX: number;
@@ -25,6 +26,7 @@ type DragState = {
   sizeB: number;
   minA: number;
   minB: number;
+  baseSizes?: Record<string, number>;
 };
 
 /**
@@ -42,6 +44,7 @@ export function ResizableGroup({
   minSize = 120,
   sizes: controlledSizes,
   onSizesChange,
+  resizeLastPane = false,
   style,
   testId,
   rootRef,
@@ -52,6 +55,7 @@ export function ResizableGroup({
   minSize?: number;
   sizes?: Record<string, number>;
   onSizesChange?: (sizes: Record<string, number>) => void;
+  resizeLastPane?: boolean;
   style?: CSSProperties;
   testId?: string;
   rootRef?: Ref<HTMLDivElement>;
@@ -100,6 +104,7 @@ export function ResizableGroup({
     event.preventDefault();
     event.stopPropagation();
     dragRef.current = {
+      kind: "pair",
       a: paneA.id,
       b: paneB.id,
       startX: event.clientX,
@@ -117,6 +122,68 @@ export function ResizableGroup({
     setResizing(true);
   };
 
+  const measureAll = () => {
+    const measured: Record<string, number> = {};
+    for (const pane of panes) {
+      const element = paneRefs.current[pane.id];
+      if (!element) continue;
+      const rect = element.getBoundingClientRect();
+      measured[pane.id] =
+        orientation === "horizontal" ? rect.width : rect.height;
+    }
+    return measured;
+  };
+
+  const commitSizes = (next: Record<string, number>) => {
+    if (onSizesChange) {
+      onSizesChange(next);
+    } else {
+      setInternalSizes(next);
+    }
+  };
+
+  const beginTrailingDrag = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const last = panes[panes.length - 1];
+    if (!last) return;
+    const measured = measureAll();
+    const size = measured[last.id];
+    if (size === undefined) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragRef.current = {
+      kind: "trailing",
+      a: last.id,
+      b: "",
+      startX: event.clientX,
+      startY: event.clientY,
+      sizeA: size,
+      sizeB: 0,
+      minA: last.minSize ?? minSize,
+      minB: 0,
+      baseSizes: measured,
+    };
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      /* Pointer capture is unavailable in some embedded browsers. */
+    }
+    setResizing(true);
+  };
+
+  const resizeTrailingBy = (delta: number) => {
+    const last = panes[panes.length - 1];
+    if (!last) return;
+    const measured = measureAll();
+    const size = measured[last.id];
+    if (size === undefined) return;
+    const min = last.minSize ?? minSize;
+    commitSizes({
+      ...measured,
+      [last.id]: Math.max(min, size + delta),
+    });
+  };
+
   const applyDrag = (clientX: number, clientY: number) => {
     const drag = dragRef.current;
     if (!drag) return;
@@ -124,6 +191,14 @@ export function ResizableGroup({
       orientation === "horizontal"
         ? clientX - drag.startX
         : clientY - drag.startY;
+    if (drag.kind === "trailing") {
+      const next = {
+        ...(drag.baseSizes ?? {}),
+        [drag.a]: Math.max(drag.minA, drag.sizeA + delta),
+      };
+      commitSizes(next);
+      return;
+    }
     const total = drag.sizeA + drag.sizeB;
     const nextA = Math.min(
       Math.max(drag.minA, drag.sizeA + delta),
@@ -180,6 +255,25 @@ export function ResizableGroup({
     }
   };
 
+  const handleTrailingKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? 80 : 24;
+    if (orientation === "horizontal") {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        resizeTrailingBy(-step);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        resizeTrailingBy(step);
+      }
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      resizeTrailingBy(-step);
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      resizeTrailingBy(step);
+    }
+  };
+
   return (
     <div
       ref={rootRef}
@@ -231,6 +325,23 @@ export function ResizableGroup({
                 onPointerCancel={finishDrag}
                 onLostPointerCapture={finishDrag}
                 onKeyDown={(event) => handleSplitterKey(event, index)}
+              />
+            ) : index === panes.length - 1 && resizeLastPane ? (
+              <div
+                className={`pane-splitter is-${
+                  orientation === "horizontal" ? "vertical" : "horizontal"
+                } is-trailing`}
+                role="separator"
+                aria-orientation={
+                  orientation === "horizontal" ? "vertical" : "horizontal"
+                }
+                aria-label="Resize last area"
+                tabIndex={0}
+                onPointerDown={beginTrailingDrag}
+                onPointerUp={finishDrag}
+                onPointerCancel={finishDrag}
+                onLostPointerCapture={finishDrag}
+                onKeyDown={handleTrailingKey}
               />
             ) : null}
           </div>

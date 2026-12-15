@@ -117,6 +117,21 @@
   bottom: calc(-14px - var(--pane-gap, 0px) / 2 + 0.5px);
 }
 
+/* Outer edge of the last pane in the horizontally stacked layout: resizes only
+   that pane, keeping all other pane widths untouched. */
+.pane-splitter.is-vertical.is-trailing {
+  right: -14px;
+  bottom: 0;
+  left: auto;
+  width: 28px;
+  height: auto;
+  cursor: col-resize;
+}
+
+.pane-splitter.is-vertical.is-trailing::after {
+  opacity: 0.5;
+}
+
 .pane-splitter::before {
   content: "";
   position: absolute;

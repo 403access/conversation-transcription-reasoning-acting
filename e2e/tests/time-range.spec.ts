@@ -134,6 +134,56 @@ test("live tab switches to horizontally stacked layout and back", async ({
   }
 
   const stackedBox = await stacked.boundingBox();
+  const stackedMetrics = await stacked.evaluate((element) => ({
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+  }));
+  expect(stackedMetrics.scrollWidth).toBeLessThanOrEqual(
+    stackedMetrics.clientWidth + 1,
+  );
+
+  const readStackedWidths = () =>
+    stacked.evaluate((element) =>
+      Object.fromEntries(
+        Array.from(element.querySelectorAll(":scope > .resizable-pane")).map(
+          (pane) => [
+            pane.getAttribute("data-pane-id") ?? "",
+            pane.getBoundingClientRect().width,
+          ],
+        ),
+      ),
+    );
+  const widthsBeforeTrailingResize = await readStackedWidths();
+  const trailingSplitter = stacked.locator(
+    '.resizable-pane[data-pane-id="processing"] > .pane-splitter.is-trailing',
+  );
+  await trailingSplitter.scrollIntoViewIfNeeded();
+  const trailingBox = await trailingSplitter.boundingBox();
+  expect(trailingBox).not.toBeNull();
+  if (trailingBox) {
+    await page.mouse.move(
+      trailingBox.x + trailingBox.width / 2,
+      trailingBox.y + trailingBox.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      trailingBox.x + trailingBox.width / 2 - 10,
+      trailingBox.y + trailingBox.height / 2,
+      { steps: 4 },
+    );
+    await page.mouse.up();
+  }
+  const widthsAfterTrailingResize = await readStackedWidths();
+  expect(widthsAfterTrailingResize.processing).toBeLessThan(
+    widthsBeforeTrailingResize.processing - 5,
+  );
+  for (const [id, width] of Object.entries(widthsBeforeTrailingResize)) {
+    if (id === "processing") continue;
+    expect(
+      Math.abs(widthsAfterTrailingResize[id] - width),
+    ).toBeLessThan(1.5);
+  }
+
   const first = await panels.nth(0).boundingBox();
   const second = await panels.nth(1).boundingBox();
   expect(stackedBox).not.toBeNull();

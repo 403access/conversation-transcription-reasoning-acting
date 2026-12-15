@@ -878,13 +878,14 @@ export function SessionPage() {
   if (gridPanel) rootPanes.push({ id: "grid", node: gridPanel, minSize: 180 });
 
   const stackedPanes: ResizablePaneItem[] = [];
-  const stackedPaneStyle = { flex: "1 0 340px" };
+  const stackedPaneStyle = { flex: "1 1 0%" };
+  const stackedPaneMinSize = 120;
   if (liveMerged) {
     if (showMergedTimeline) {
       stackedPanes.push({
         id: "merged",
         node: mergedTimelinePanel,
-        style: { flex: "1 0 696px" },
+        style: { flex: "1.8 1 0%" },
         minSize: 200,
       });
     }
@@ -894,7 +895,7 @@ export function SessionPage() {
         id: "meter",
         node: meterPanel,
         style: stackedPaneStyle,
-        minSize: 240,
+        minSize: stackedPaneMinSize,
       });
     }
     if (showRange) {
@@ -902,7 +903,7 @@ export function SessionPage() {
         id: "range",
         node: rangePanel,
         style: stackedPaneStyle,
-        minSize: 240,
+        minSize: stackedPaneMinSize,
       });
     }
     if (showConversation) {
@@ -910,7 +911,7 @@ export function SessionPage() {
         id: "conversation",
         node: conversationPanel,
         style: stackedPaneStyle,
-        minSize: 240,
+        minSize: stackedPaneMinSize,
       });
     }
   }
@@ -919,7 +920,7 @@ export function SessionPage() {
       id: "transcript",
       node: transcriptPanel,
       style: stackedPaneStyle,
-      minSize: 240,
+      minSize: stackedPaneMinSize,
     });
   }
   if (showReasoning) {
@@ -927,7 +928,7 @@ export function SessionPage() {
       id: "reasoning",
       node: reasoningPanel,
       style: stackedPaneStyle,
-      minSize: 240,
+      minSize: stackedPaneMinSize,
     });
   }
   if (showActions) {
@@ -935,7 +936,7 @@ export function SessionPage() {
       id: "actions",
       node: actionsPanel,
       style: stackedPaneStyle,
-      minSize: 240,
+      minSize: stackedPaneMinSize,
     });
   }
   if (showProcessing) {
@@ -943,7 +944,7 @@ export function SessionPage() {
       id: "processing",
       node: processingPanel,
       style: stackedPaneStyle,
-      minSize: 240,
+      minSize: stackedPaneMinSize,
     });
   }
 
@@ -1202,6 +1203,7 @@ export function SessionPage() {
               className="live-layout-stacked"
               orientation="horizontal"
               minSize={240}
+              resizeLastPane
               {...bindPaneSizes("live-stacked", "horizontal")}
               panes={stackedPanes}
               rootRef={stackedRef}
