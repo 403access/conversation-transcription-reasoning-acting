@@ -575,7 +575,11 @@ export function SessionPage() {
     />
   );
   const actionsPanel = (
-    <ActionsPanel actions={state.actions} artifacts={state.artifacts} />
+    <ActionsPanel
+      actions={state.actions}
+      artifacts={state.artifacts}
+      reasoning={state.reasoning}
+    />
   );
   const processingPanel = (
     <ProcessingLog

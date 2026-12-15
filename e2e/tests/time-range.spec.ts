@@ -592,5 +592,23 @@ test("processing log items open their details sidebar", async ({
   await page.keyboard.press("Escape");
   await expect(sidebar).toHaveCount(0);
 
+  await page.getByTestId("action-item").first().click();
+  const actionSidebar = page.getByTestId("action-detail-sidebar");
+  await expect(actionSidebar).toBeVisible();
+  await expect(actionSidebar).toContainText("Action details");
+  await expect(actionSidebar).toContainText("Payload");
+  await expect(actionSidebar).toContainText("Action type");
+  await expect(actionSidebar.locator("table.processing-detail-table")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(actionSidebar).toHaveCount(0);
+
+  await page.getByTestId("artifact-item").first().click();
+  await expect(actionSidebar).toBeVisible();
+  await expect(actionSidebar).toContainText("Artifact details");
+  await expect(actionSidebar).toContainText("Artifact kind");
+  await expect(actionSidebar.locator(".payload-fields").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(actionSidebar).toHaveCount(0);
+
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
