@@ -21,12 +21,12 @@ const pipeline = [
   {
     step: "03",
     name: "Transkribieren",
-    copy: "faster-whisper läuft lokal auf jeder abgeschlossenen Äußerung.",
+    copy: "faster-whisper, Parakeet TDT v3 oder Apple SpeechAnalyzer laufen lokal auf jeder abgeschlossenen Äußerung.",
   },
   {
     step: "04",
     name: "Analysieren",
-    copy: "Ein entprellter Ollama-Durchlauf liest den aktuellen Kontext und streamt zurück.",
+    copy: "Ein entprellter Ollama-Durchlauf liest den aktuellen Kontext, streamt die Antwort und hält Prompt sowie Eingabe fest.",
   },
   {
     step: "05",
@@ -36,7 +36,7 @@ const pipeline = [
   {
     step: "06",
     name: "Vorlesen",
-    copy: "Eine lokale Systemstimme liest die Antwort vor; jederzeit wiederholen, stoppen oder stummschalten.",
+    copy: "Eine lokale Systemstimme oder Piper liest die Antwort vor; jederzeit wiederholen, stoppen oder stummschalten.",
   },
 ];
 
@@ -47,55 +47,75 @@ const features = [
   },
   {
     title: "Lokale Spracherkennung",
-    copy: "faster-whisper mit CTranslate2 und mehrsprachigen Modellen. Einmal geladen, läuft die Transkription ohne API-Keys auf deinem Rechner.",
+    copy: "faster-whisper mit CTranslate2, Parakeet TDT v3 über sherpa-onnx, Apple SpeechAnalyzer unter macOS 27+ oder deterministische Mocks. Die erwartete Sprache lässt sich pro Sitzung festlegen.",
   },
   {
-    title: "Deutsch als Standardfall",
-    copy: "Mehrsprachiges Whisper-Modell, Sprache pro Sitzung oder automatisch, und Reasoning antwortet in der Sprache des Transkripts.",
+    title: "Lokales Reasoning",
+    copy: "Ollama streamt Tokens lokaler Modelle mit optionalen Denkstufen. Jede Analyse speichert System-Prompt, Modelleingabe, Antwort, Zeitpunkt und Token-Metriken.",
+  },
+  {
+    title: "Moderner Modellkatalog",
+    copy: "STT-, Reasoning-, TTS- und Support-Modelle in eigenen Tabs durchsuchen, filtern, sortieren und gruppieren. Details prüfen, lokale Modelle installieren und Chat, Mikrofontranskription oder Stimmen testen.",
   },
   {
     title: "Wechselbare Profile",
-    copy: "Echtzeit, Digest, Assistenz, reine Aufzeichnung oder Offline-Demo — jedes Profil pinnt eigene lokale Modelle, Sprache und Analysetaktung.",
+    copy: "Echtzeit, Digest, Assistenz, reine Aufzeichnung, Offline-Demo oder eigene Profile — jedes pinnt Modelle, Sprache und Taktung. Ein Ressourcenplaner schätzt RAM-, Disk- und CPU-Bedarf.",
   },
   {
     title: "Kleiner Aktionsvertrag",
-    copy: "Das Modell darf Notizen und Aufgaben vorschlagen — sonst nichts. Der Executor prüft jede Payload, bevor sie den Speicher erreicht.",
+    copy: "Das Modell darf Notizen und Aufgaben vorschlagen — sonst nichts. Der Executor prüft jede Payload, bevor sie den Speicher erreicht; strukturierte Felder und rohes JSON sind inspizierbar.",
+  },
+  {
+    title: "Sitzungen mit Wiedergabe prüfen",
+    copy: "Transkriptzeile oder einzelne Wörter anklicken, um die passende Audio-Stelle abzuspielen, aktive Bereiche in Wellenformen verfolgen, Sprecherlabels prüfen und die Aufnahme herunterladen.",
+  },
+  {
+    title: "Nachvollziehbare Spuren",
+    copy: "Sitzungsdetails, Transkripte, Analysen, Aktionen, Artefakte und das Verarbeitungsprotokoll öffnen eigene Seitenleisten mit gruppierten Faktentabellen, Zeitstempeln, Payload-Details und JSON-Hervorhebung.",
+  },
+  {
+    title: "Anpassbarer Live-Arbeitsbereich",
+    copy: "Sichtbare Bereiche mit Vorschauen wählen, zwischen Standard- und horizontal gestapeltem Layout wechseln, runde oder rechteckig verbundene Rahmen setzen, Zeitleiste zusammenführen und Splitter ziehen. Benannte Layout-Profile speichern, wechseln, überschreiben, benennen um, löschen oder setzen explizit zurück.",
   },
   {
     title: "Lokale Sprachausgabe",
-    copy: "say auf macOS, espeak-ng auf Linux oder ein deterministischer Mock. Antworten automatisch vorlesen, einzeln wiederholen und sofort stoppen.",
+    copy: "say auf macOS, optionale neurale Piper-Stimmen, espeak-ng auf Linux oder ein deterministischer Mock. Antworten automatisch vorlesen, jede Analyse wiederholen und sofort stoppen.",
   },
   {
-    title: "Alles bleibt erhalten",
-    copy: "Sitzungen, Äußerungen, Analysen, Aktionen und Artefakte liegen in SQLite. Jede Sitzung lässt sich als Markdown exportieren.",
+    title: "Genauigkeitslabor",
+    copy: "Lokal installierte ASR-Modelle auf 500 menschlich transkribierten Clips in zwölf Sprachen messen: WER, p95-Latenz, Echtzeitfaktor, Aufschlüsselungsdiagramme, Katalogfilter und Ergebnisse pro Clip. Auch Reasoning-Modelle lassen sich bewerten.",
   },
   {
-    title: "Deterministisch testbar",
-    copy: "Mock-STT und Mock-Reasoning machen die Pipeline offline demonstrierbar und halten die Playwright-Suite schnell und stabil.",
+    title: "Alles bleibt erhalten, deterministisch",
+    copy: "Sitzungen, Äußerungen, Analysen, Aktionen, Artefakte und Aufnahmen liegen in SQLite; jede Sitzung lässt sich als Markdown exportieren. Mock-STT, -Reasoning und -Stimmen halten Offline-Demos und Playwright stabil.",
   },
 ];
 
 const roadmapItems = [
   { id: "T-01", name: "Erfassen", state: "shipped", copy: "Worklet-Aufnahme, WebSocket-Transport, VAD-Segmentierung." },
-  { id: "T-02", name: "Transkribieren", state: "shipped", copy: "faster-whisper, mehrsprachig, Lazy Loading, Mock-Fallback." },
-  { id: "T-03", name: "Analysieren", state: "shipped", copy: "Ollama-Streaming, Kontextfenster, Sprachbindung, Aktionsparser." },
+  { id: "T-02", name: "Transkribieren", state: "shipped", copy: "faster-whisper, Parakeet TDT v3, Apple SpeechAnalyzer, Sprachbindung und Mock-Fallback." },
+  { id: "T-03", name: "Analysieren", state: "shipped", copy: "Ollama-Streaming, Kontextfenster, Denkstufen, Prompt-Spuren und Aktionsparser." },
   { id: "T-04", name: "Handeln", state: "shipped", copy: "Notizen, Aufgaben, Ausführungsbelege, Artefaktspeicher." },
-  { id: "T-05", name: "Dashboard", state: "shipped", copy: "Sitzungen, Live-Transkript, Analyse, Artefakte, EN/DE-Oberfläche." },
+  { id: "T-05", name: "Dashboard", state: "shipped", copy: "Live-Layouts, Wiedergabe, Detail-Seitenleisten, Modellkatalog, Genauigkeitslabor und DE/EN-Oberfläche." },
   { id: "T-06", name: "Qualität", state: "next", copy: "Latenzbudgets, Teiltranskripte, Lasttests, CI-Gates." },
   { id: "T-07", name: "Auslieferung", state: "next", copy: "Doku, Marketing-Seite, GitHub Pages, Releases." },
+  { id: "T-08", name: "Profile", state: "shipped", copy: "Benannte Stacks, eigene Profile, Ressourcenplaner und explizite Layout-Profile." },
 ];
 
 const quickstart = `git clone ${repo}.git
 cd conversation-transcription-reasoning-acting
 npm install
-uv sync --project services/core
+uv sync --project services/core --group dev
 make dev
 
 # echte lokale Modelle
 make models          # faster-whisper + ollama pull llama3.2:3b
 
 # Deutsch optimieren
-CTRA_ASR_MODEL=small CTRA_ASR_LANGUAGE=de make dev`;
+CTRA_ASR_MODEL=small CTRA_ASR_LANGUAGE=de make dev
+
+# optional: lokale ASR-Modelle bewerten
+make eval-asr`;
 ---
 
 <BaseDe lang="de">
@@ -137,7 +157,7 @@ CTRA_ASR_MODEL=small CTRA_ASR_LANGUAGE=de make dev`;
         </div>
         <dl class="hero-stats">
           <div><dt>100%</dt><dd>lokale Inferenz</dd></div>
-          <div><dt>16 kHz</dt><dd>PCM über einen Socket</dd></div>
+          <div><dt>500 Clips</dt><dd>Genauigkeitslabor</dd></div>
           <div><dt>DE/EN</dt><dd>Oberfläche &amp; Modelle</dd></div>
         </dl>
       </div>
@@ -190,7 +210,7 @@ CTRA_ASR_MODEL=small CTRA_ASR_LANGUAGE=de make dev`;
     <section id="pipeline" class="section">
       <div class="section-head">
         <span class="eyebrow">Die Pipeline</span>
-        <h2>Fünf Stufen, ein WebSocket</h2>
+        <h2>Sechs Stufen, ein WebSocket</h2>
         <p>
           Jede Stufe ist nachvollziehbar und austauschbar. Das Dashboard sieht
           denselben Event-Stream, den die Pipeline erzeugt — kein Polling, keine
@@ -237,15 +257,15 @@ CTRA_ASR_MODEL=small CTRA_ASR_LANGUAGE=de make dev`;
         <span class="eyebrow">Architektur</span>
         <h2>Kleine Oberfläche, klare Kanten</h2>
         <p>
-          Ein Python-Dienst besitzt Segmentierung, Inferenz und Speicherung. Ein
-          React-Dashboard besitzt Mikrofon und Ansicht. Ein binärer WebSocket
-          trägt PCM nach oben und JSON-Events nach unten.
+          Ein Python-Dienst besitzt Segmentierung, Inferenz, Speicherung und die
+          Genauigkeitsprüfung. Ein React-Dashboard besitzt Mikrofon, Live-Arbeitsbereich
+          und Prüfansichten. Ein binärer WebSocket trägt PCM nach oben und JSON-Events nach unten.
         </p>
         <ul class="check-list">
           <li>Energie-VAD mit Vorlauf, Stille-Nachlauf und hartem Schnitt bei 15 s.</li>
-          <li>Mehrsprachige Whisper-Modelle; Deutsch funktioniert mit dem Standard.</li>
-          <li>Mock-Engines halten CI und Offline-Demos deterministisch.</li>
-          <li>Playwright treibt ein Fake-Mikrofon durch den gesamten Ablauf.</li>
+          <li>Lokale STT- und Reasoning-Modelle; Mock-Engines halten CI und Offline-Demos deterministisch.</li>
+          <li>Aktions-Payloads werden vor SQLite validiert; Aufnahmen und Spuren bleiben lokal.</li>
+          <li>Playwright treibt ein Fake-Mikrofon durch den gesamten Ablauf, das Genauigkeitslabor spielt 500 Clips ab.</li>
         </ul>
         <a class="text-link" href={germanDocs}>Deutsche Anleitung →</a>
       </div>
@@ -290,8 +310,8 @@ CTRA_ASR_MODEL=small CTRA_ASR_LANGUAGE=de make dev`;
         <span class="eyebrow">Schnellstart</span>
         <h2>Vom Klon zum Live-Transkript</h2>
         <p>
-          Node 22+, Python 3.10+ und uv sind die einzigen harten
-          Voraussetzungen. Ollama und faster-whisper sind optional — CTRA startet
+          Node 22+, Python 3.12+ und uv sind die einzigen harten
+          Voraussetzungen. Ollama und echte Sprach-Engines sind optional — CTRA startet
           mit deterministischen Mocks und kennzeichnet sie in der Oberfläche.
         </p>
         <ol class="steps">

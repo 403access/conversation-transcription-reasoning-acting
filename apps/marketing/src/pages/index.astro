@@ -9,10 +9,10 @@ const repo = "https://github.com/403access/conversation-transcription-reasoning-
 const pipeline = [
   { step: "01", name: "Listen", copy: "Microphone → AudioWorklet → 16 kHz PCM over one WebSocket." },
   { step: "02", name: "Segment", copy: "Energy VAD cuts utterances with pre-roll and a silence hangover." },
-  { step: "03", name: "Transcribe", copy: "faster-whisper runs locally on each closed utterance." },
-  { step: "04", name: "Reason", copy: "A debounced Ollama pass reads recent context and streams back." },
+  { step: "03", name: "Transcribe", copy: "faster-whisper, Parakeet TDT v3 or Apple SpeechAnalyzer run locally on each closed utterance." },
+  { step: "04", name: "Reason", copy: "A debounced Ollama pass reads recent context, streams an answer and records its prompt and input." },
   { step: "05", name: "Act", copy: "Validated actions become notes and tasks in the session store." },
-  { step: "06", name: "Speak", copy: "A local OS voice reads the reply back; replay, stop or mute at any time." },
+  { step: "06", name: "Speak", copy: "A local OS voice or Piper reads the reply back; replay, stop or mute at any time." },
 ];
 
 const features = [
@@ -22,52 +22,72 @@ const features = [
   },
   {
     title: "Local speech-to-text",
-    copy: "faster-whisper with CTranslate2. Models download once, then transcribe on your CPU or GPU with no API keys.",
+    copy: "faster-whisper with CTranslate2, Parakeet TDT v3 via sherpa-onnx, Apple SpeechAnalyzer on macOS 27+, or deterministic mocks. Pin the expected language per session when needed.",
   },
   {
     title: "Local reasoning",
-    copy: "Ollama streams tokens from any pulled model. The dashboard renders reasoning as it appears, token by token.",
+    copy: "Ollama streams tokens from local models with optional thinking levels. Every reasoning entry stores its system prompt, model input, output, timing and token metrics.",
+  },
+  {
+    title: "Modern model catalogue",
+    copy: "Browse STT, reasoning, TTS and supporting models in routed tabs with search, filters, sorting and grouping. Inspect details, install local models and preview chat, microphone transcription or voices.",
   },
   {
     title: "Swappable profiles",
-    copy: "Realtime, digest, assist, capture-only or offline demo — each profile pins its own local models, language and reasoning cadence.",
+    copy: "Realtime, digest, assist, capture-only, offline demo or your own custom profile — each pins its own local models, language and cadence. A resource planner estimates RAM, disk and CPU needs.",
   },
   {
     title: "A small action contract",
-    copy: "The model can propose notes and tasks — nothing else. The executor validates payloads before anything touches storage.",
+    copy: "The model can propose notes and tasks — nothing else. The executor validates payloads before anything touches storage, and the dashboard renders structured action fields with optional raw JSON.",
+  },
+  {
+    title: "Playback-rich session review",
+    copy: "Click a transcript row or individual words to play the matching audio, follow the clip range on waveforms, inspect speaker labels and download the session recording.",
+  },
+  {
+    title: "Inspectable traces",
+    copy: "Session details, transcripts, reasoning, actions, artifacts and the processing log open dedicated sidebars with grouped fact tables, timestamps, payload details and JSON highlighting.",
+  },
+  {
+    title: "Adaptive live workspace",
+    copy: "Pick visible areas from previews, switch between default and horizontally stacked layouts, choose rounded or rectangular joined styling, merge the timeline and drag splitters. Named layout profiles save, switch, overwrite, rename, delete and reset arrangements explicitly.",
   },
   {
     title: "Local voice output",
-    copy: "say on macOS, espeak-ng on Linux, or a deterministic mock. Speak replies automatically, replay any entry, and stop instantly.",
+    copy: "say on macOS, optional Piper neural voices, espeak-ng on Linux or a deterministic mock. Speak replies automatically, replay any reasoning entry, and stop instantly.",
   },
   {
-    title: "Everything persists",
-    copy: "Sessions, utterances, reasoning traces, actions and artifacts live in SQLite. Export any session as Markdown.",
+    title: "Accuracy lab",
+    copy: "Score locally installed ASR models on 500 human-transcribed clips across twelve languages: WER, p95 latency, realtime factor, breakdown charts, catalogue filters and per-clip results. Evaluate reasoning models too.",
   },
   {
-    title: "Deterministic by default",
-    copy: "Mock STT, reasoning and voice make the whole pipeline demoable offline and keep the Playwright suite fast and stable.",
+    title: "Everything persists, deterministically",
+    copy: "Sessions, utterances, reasoning traces, actions, artifacts and recordings live in SQLite; export any session as Markdown. Mock STT, reasoning and voice keep offline demos and Playwright deterministic.",
   },
 ];
 
 const roadmapItems = [
   { id: "T-01", name: "Capture", state: "shipped", copy: "Worklet capture, WebSocket transport, VAD segmentation." },
-  { id: "T-02", name: "Transcribe", state: "shipped", copy: "faster-whisper engine, lazy loading, mock fallback." },
-  { id: "T-03", name: "Reason", state: "shipped", copy: "Ollama streaming, context window, action parsing." },
+  { id: "T-02", name: "Transcribe", state: "shipped", copy: "faster-whisper, Parakeet TDT v3, Apple SpeechAnalyzer, language pinning and mock fallback." },
+  { id: "T-03", name: "Reason", state: "shipped", copy: "Ollama streaming, context window, thinking levels, prompt traces and action parsing." },
   { id: "T-04", name: "Act", state: "shipped", copy: "Notes, tasks, execution receipts, artifact store." },
-  { id: "T-05", name: "Dashboard", state: "shipped", copy: "Sessions, live transcript, reasoning, artifacts, settings." },
+  { id: "T-05", name: "Dashboard", state: "shipped", copy: "Live layouts, playback, detail sidebars, model catalogue, accuracy lab and EN/DE UI." },
   { id: "T-06", name: "Quality", state: "next", copy: "Latency budgets, partial transcripts, load tests, CI gates." },
   { id: "T-07", name: "Ship", state: "next", copy: "Docs site, marketing site, GitHub Pages, releases." },
+  { id: "T-08", name: "Profiles", state: "shipped", copy: "Named stacks, custom profiles, resource planner and explicit layout profiles." },
 ];
 
 const quickstart = `git clone ${repo}.git
 cd conversation-transcription-reasoning-acting
 npm install
-uv sync --project services/core
+uv sync --project services/core --group dev
 make dev
 
 # optional: real local models
-make models          # faster-whisper + ollama pull llama3.2:3b`;
+make models          # faster-whisper + ollama pull llama3.2:3b
+
+# optional: benchmark local ASR models
+make eval-asr`;
 ---
 
 <Base>
@@ -109,7 +129,7 @@ make models          # faster-whisper + ollama pull llama3.2:3b`;
         </div>
         <dl class="hero-stats">
           <div><dt>100%</dt><dd>local inference</dd></div>
-          <div><dt>16 kHz</dt><dd>PCM over one socket</dd></div>
+          <div><dt>500 clips</dt><dd>accuracy lab catalogue</dd></div>
           <div><dt>MIT</dt><dd>open source</dd></div>
         </dl>
       </div>
@@ -162,7 +182,7 @@ make models          # faster-whisper + ollama pull llama3.2:3b`;
     <section id="pipeline" class="section">
       <div class="section-head">
         <span class="eyebrow">The pipeline</span>
-        <h2>Five stages, one WebSocket</h2>
+        <h2>Six stages, one WebSocket</h2>
         <p>
           Every stage is inspectable and replaceable. The dashboard sees the same event stream the
           pipeline produces — no polling, no hidden queues.
@@ -207,14 +227,15 @@ make models          # faster-whisper + ollama pull llama3.2:3b`;
         <span class="eyebrow">Architecture</span>
         <h2>Small surface, sharp edges</h2>
         <p>
-          A Python service owns segmentation, inference and storage. A React dashboard owns the
-          microphone and the view. One binary WebSocket carries PCM up and JSON events down.
+          A Python service owns segmentation, inference, storage and the accuracy harness. A React
+          dashboard owns the microphone, live workspace and review views. One binary WebSocket
+          carries PCM up and JSON events down.
         </p>
         <ul class="check-list">
           <li>Energy VAD with pre-roll, silence hangover and a hard cut at 15 s.</li>
-          <li>Mock engines keep CI and offline demos deterministic.</li>
-          <li>Action payloads are validated before they reach SQLite.</li>
-          <li>Playwright drives a fake microphone through the full loop.</li>
+          <li>Local STT and reasoning run on your machine; mock engines keep CI and offline demos deterministic.</li>
+          <li>Action payloads are validated before they reach SQLite; recordings and traces stay local too.</li>
+          <li>Playwright drives a fake microphone through the full loop, while the accuracy harness replays a 500-clip catalogue.</li>
         </ul>
         <a class="text-link" href={`${docs}architecture/`}>Architecture notes →</a>
       </div>
@@ -259,8 +280,8 @@ make models          # faster-whisper + ollama pull llama3.2:3b`;
         <span class="eyebrow">Quickstart</span>
         <h2>From clone to live transcript</h2>
         <p>
-          Node 22+, Python 3.10+ and uv are the only hard requirements. Ollama and faster-whisper
-          are optional — CTRA boots with deterministic mocks and labels them in the UI.
+          Node 22+, Python 3.12+ and uv are the only hard requirements. Ollama and real speech
+          engines are optional — CTRA boots with deterministic mocks and labels them in the UI.
         </p>
         <ol class="steps">
           <li><strong>Install</strong> dependencies with npm and uv.</li>

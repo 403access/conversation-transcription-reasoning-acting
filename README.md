@@ -7,13 +7,19 @@ inference and state stay on your machine.
 
 - **Local STT** with faster-whisper (CTranslate2), optional Parakeet TDT v3
   through sherpa-onnx, optional Apple SpeechAnalyzer on macOS 27+, and a
-  deterministic mock fallback.
-- **Recorded audio** — the raw 16 kHz stream is persisted before segmentation, can
-  be replayed or downloaded as WAV, and can be re-benchmarked through different
-  Whisper models with latency percentiles and optional WER.
-- **Local reasoning** through Ollama, streamed token by token.
-- **Local voice output** with macOS `say`, Linux `espeak-ng` or a deterministic
-  mock; automatic narration, replay, stop and per-session voices.
+  deterministic mock fallback. Pin the expected language per session when
+  auto-detection is not wanted.
+- **Recorded audio and interactive playback** — the raw 16 kHz stream is
+  persisted before segmentation, can be replayed or downloaded as WAV, and can
+  be re-benchmarked through different Whisper models with latency percentiles
+  and optional WER. Transcript rows and individual words play the matching
+  audio, with the active range highlighted on live waveforms.
+- **Local reasoning** through Ollama, streamed token by token, with optional
+  thinking levels and stored system-prompt, model-input, output, timing and
+  token records for every reasoning entry.
+- **Local voice output** with macOS `say`, optional Piper neural voices, Linux
+  `espeak-ng` or a deterministic mock; automatic narration, replay, stop and
+  per-session voices.
 - **German and multilingual** — multilingual Whisper by default, optional
   Parakeet TDT v3 on CPU, language-locked reasoning, language-matched voices,
   German action payloads and a complete EN/DE dashboard.
@@ -21,11 +27,27 @@ inference and state stay on your machine.
   or create and keep your own from the dashboard.
 - **Resource planner** — compare the RAM, disk and CPU a stack needs with what
   this machine can actually serve.
+- **Model catalogue** — routed Overview, STT, Reasoning, TTS and Support tabs with
+  search, filters, sorting, grouping, detail sidebars, local installs and model
+  previews (chat, microphone transcription, voice preview).
+- **Accuracy lab** — dedicated ASR and reasoning accuracy routes, Overview,
+  Content and Analysis tabs, a 500-clip human-transcribed catalogue across twelve
+  languages with filters and grouping, WER/p95/RTF breakdown charts, per-clip
+  results and a sidebar detail view.
+- **Configurable Live workspace** — choose visible areas from previews, switch
+  between default and horizontally stacked layouts, use rounded or rectangular
+  joined styling, merge the microphone level, time range and conversation map
+  into one shared-axis timeline, and drag splitters between areas. Layout
+  profiles are explicit: save, switch, overwrite, rename, delete or reset to the
+  default layout; unsaved changes are never persisted automatically.
+- **Inspectable session review** — session details sidebar with export, clickable
+  transcript, reasoning, action, artifact and processing entries opening detail
+  sidebars with grouped fact tables, structured action payloads, a raw-code
+  toggle and JSON syntax highlighting, plus speaker labels and per-session audio
+  waveforms.
 - **Validated actions** — notes and tasks written to SQLite, never shell access.
-- **Live dashboard** for sessions, transcripts, reasoning traces, artifacts and
-  spoken replies, plus an **Accuracy** page that scores engines on 500 clips:
-  film scenes, talks, meetings, audiobooks, read speech, phone calls and more,
-  across twelve languages, all with human-written references.
+- **Navigation** — Home, Sessions, Flow, Profiles, Models, Accuracy, Resources and
+  Runtime pages, a collapsible sidebar and full EN/DE localisation.
 - **End-to-end tests** driven by a fake microphone and stubbed audio in Playwright.
 - **Docs + marketing site** deployed together to GitHub Pages.
 
@@ -112,6 +134,20 @@ custom profile; it is stored in `<CTRA_DATA_DIR>/profiles.json`. **Resources**
 shows this machine's CPU, RAM, disk and GPU next to a live estimate for any
 stack you assemble. Details:
 [docs/profiles](https://403access.github.io/conversation-transcription-reasoning-acting/docs/profiles/).
+
+## Dashboard
+
+- **Live workspace** — resizable areas with draggable splitters, preview-based
+  visible-area selection, default and horizontally stacked layouts, rounded and
+  rectangular joined styles, merged timeline mode and explicit layout profiles.
+- **Session review** — click transcript rows or word timings to play audio,
+  inspect waveform clip ranges, export session details and open dedicated
+  sidebars for transcripts, reasoning, actions, artifacts and processing entries.
+- **Models and accuracy** — browse and preview local models, run multi-model ASR
+  benchmarks, compare reasoning models, filter and group the media catalogue and
+  inspect per-clip results, latency and token metrics.
+- **Profiles and resources** — create custom pipeline profiles and compare their
+  estimated RAM, disk and CPU requirements with the current machine.
 
 ## Project layout
 
@@ -211,7 +247,7 @@ Everything has a working default. See [`.env.example`](./.env.example) and
 | `CTRA_LLM_MODEL` | `llama3.2:3b` |
 | `CTRA_LLM_THINK` | `off` (`off`, `low`, `medium`, `high`) |
 | `CTRA_LLM_NUM_CTX` | `4096` |
-| `CTRA_TTS_ENGINE` | `auto` (`say` or `espeak` or `mock`) |
+| `CTRA_TTS_ENGINE` | `auto` (`say`, `piper`, `espeak` or `mock`) |
 | `CTRA_TTS_VOICE` | empty (system/language default) |
 | `CTRA_TTS_AUTO_SPEAK` | `false` |
 | `CTRA_DATA_DIR` | `./data` |
