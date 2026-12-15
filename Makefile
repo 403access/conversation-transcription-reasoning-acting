@@ -32,6 +32,9 @@ models-piper: ## Download the default German Piper TTS voice (override with PIPE
 models-sherpa: ## Download the optional Parakeet TDT v3 model for sherpa-onnx
 	uv run --project services/core python services/core/scripts/fetch_parakeet.py
 
+models-vosk: ## Download the optional Vosk small English model (pip install vosk)
+	uv run --project services/core python services/core/scripts/fetch_vosk.py
+
 dev: ## Run core API + dashboard together
 	$(MAKE) -j2 dev-core dev-dashboard
 

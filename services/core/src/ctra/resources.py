@@ -34,6 +34,8 @@ from ctra.asr.catalog import (
     SHERPA_ENGINE,
     SHERPA_MODEL,
     SHERPA_MODEL_DISK_BYTES,
+    VOSK_ENGINE,
+    VOSK_MODEL,
     engine_for_model,
     model_available,
 )
@@ -358,6 +360,8 @@ def asr_footprint(engine: str, model: str) -> Footprint:
         return SHERPA_FOOTPRINT
     if engine == APPLE_SPEECH_ENGINE or model == APPLE_SPEECH_MODEL:
         return APPLE_SPEECH_FOOTPRINT
+    if engine == VOSK_ENGINE or model == VOSK_MODEL:
+        return Footprint(disk_bytes=68 * MB, ram_bytes=350 * MB, cpu_cores=2)
     return whisper_footprint(model)
 
 
@@ -400,6 +404,8 @@ def asr_model_installed(engine: str, model: str, model_dir: Path | None = None) 
         return model_dir is not None and model_available(model_dir)
     if engine == APPLE_SPEECH_ENGINE or model == APPLE_SPEECH_MODEL:
         return True
+    if engine == VOSK_ENGINE or model == VOSK_MODEL:
+        return model_dir is not None and model_dir.is_dir()
     return whisper_model_installed(model)
 
 

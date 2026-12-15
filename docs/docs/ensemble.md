@@ -180,6 +180,21 @@ An ensemble is only enabled for profiles whose measured budgets pass:
   certainty the engines do not provide.
 - No automatic model download inside the live transcription path.
 
+## Simulation result (15 Dec 2026)
+
+[`reports/asr-accuracy/2026-12-15`](https://github.com/403access/conversation-transcription-reasoning-acting/tree/main/reports/asr-accuracy/2026-12-15)
+runs the weighted ROVER implementation over the stored 500-clip transcripts:
+
+- quality pool (`large-v3` + turbo + Parakeet): 10.15% vs 9.79% best single —
+  fails gate G0.
+- balanced pool (`medium` + Parakeet + Apple): 11.25% vs 11.55% — marginal
+  (+0.30 pt, below target).
+- low-latency pool (`small` + Parakeet + Apple): **12.95% vs 14.77%**, a
+  1.82-point gain — passes G0.
+
+So the runtime supports any candidate list, but only the low-latency pool
+should be recommended until fusion improves.
+
 ## Open questions
 
 - Which traditional engine gives enough diversity on the 500-clip catalog to

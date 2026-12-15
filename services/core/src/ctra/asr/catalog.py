@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-ASR_ENGINES = ("auto", "faster-whisper", "sherpa-onnx", "apple-speech", "mock")
+ASR_ENGINES = ("auto", "faster-whisper", "sherpa-onnx", "apple-speech", "vosk", "mock")
 
 WHISPER_ENGINE = "faster-whisper"
 SHERPA_ENGINE = "sherpa-onnx"
 APPLE_SPEECH_ENGINE = "apple-speech"
+VOSK_ENGINE = "vosk"
 MOCK_ENGINE = "mock"
 
 WHISPER_MODELS = (
@@ -38,8 +39,10 @@ SHERPA_MODEL_DISK_BYTES = 640 * 1024**2
 SHERPA_MODEL_LICENSE = "CC-BY-4.0"
 
 APPLE_SPEECH_MODEL = "apple-speech"
+VOSK_MODEL = "vosk-model-small-en-us-0.15"
+VOSK_MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip"
 
-ASR_MODEL_CHOICES = (*WHISPER_MODELS, SHERPA_MODEL, APPLE_SPEECH_MODEL)
+ASR_MODEL_CHOICES = (*WHISPER_MODELS, SHERPA_MODEL, APPLE_SPEECH_MODEL, VOSK_MODEL)
 
 
 def model_options() -> dict[str, list[str]]:
@@ -49,6 +52,7 @@ def model_options() -> dict[str, list[str]]:
         WHISPER_ENGINE: list(WHISPER_MODELS),
         SHERPA_ENGINE: [SHERPA_MODEL],
         APPLE_SPEECH_ENGINE: [APPLE_SPEECH_MODEL],
+        VOSK_ENGINE: [VOSK_MODEL],
         MOCK_ENGINE: ["mock-asr-1"],
     }
 
@@ -58,6 +62,8 @@ def engine_for_model(model: str) -> str:
         return SHERPA_ENGINE
     if model == APPLE_SPEECH_MODEL:
         return APPLE_SPEECH_ENGINE
+    if model == VOSK_MODEL:
+        return VOSK_ENGINE
     return WHISPER_ENGINE
 
 

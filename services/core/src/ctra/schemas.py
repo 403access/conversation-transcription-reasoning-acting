@@ -32,6 +32,7 @@ class SessionSettings(BaseModel):
     profile: str = "custom"
     asr_engine: Literal["auto", "faster-whisper", "sherpa-onnx", "apple-speech", "mock"] = "auto"
     asr_model: str = Field(default="base", min_length=1)
+    asr_ensemble: list[str] = Field(default_factory=list, max_length=4)
     asr_language: str | None = None
     llm_engine: Literal["auto", "ollama", "mock"] = "auto"
     llm_model: str = Field(default="llama3.2:3b", min_length=1)
@@ -45,6 +46,18 @@ class SessionSettings(BaseModel):
     speak_replies: bool = False
     tts_voice: str | None = None
     system_prompt: str = DEFAULT_SYSTEM_PROMPT
+
+    @field_validator("asr_ensemble")
+    @classmethod
+    def _ensemble(cls, value: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for item in value:
+            model = str(item).strip()
+            if not model:
+                continue
+            if model not in cleaned:
+                cleaned.append(model)
+        return cleaned
 
 
 class SessionCreate(BaseModel):

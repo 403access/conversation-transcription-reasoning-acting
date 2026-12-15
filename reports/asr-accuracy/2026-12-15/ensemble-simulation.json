@@ -1,0 +1,55 @@
+{
+  "single": {
+    "tiny": 0.28459697410035045,
+    "tiny.en": 0.7334814941447987,
+    "parakeet-tdt-0.6b-v3": 0.15026925378237457,
+    "base": 0.21369347807504915,
+    "apple-speech": 0.16330455594495255,
+    "small": 0.14770493204547397,
+    "medium": 0.11552269424737158,
+    "large-v3": 0.09787161295837252,
+    "large-v3-turbo": 0.10060688947773314,
+    "base.en": 0.7285665441490726
+  },
+  "oracle": {
+    "quality": 0.07995899649542705,
+    "balanced": 0.0850481237712626,
+    "low-latency": 0.09060354731173617,
+    "all": 0.07273996495426972
+  },
+  "rover": {
+    "quality": 0.10154714078126335,
+    "balanced": 0.11253098555432088,
+    "low-latency": 0.12954098640909478,
+    "all": 0.3069065732113856
+  },
+  "pools": {
+    "quality": [
+      "large-v3",
+      "large-v3-turbo",
+      "parakeet-tdt-0.6b-v3"
+    ],
+    "balanced": [
+      "medium",
+      "parakeet-tdt-0.6b-v3",
+      "apple-speech"
+    ],
+    "low-latency": [
+      "small",
+      "parakeet-tdt-0.6b-v3",
+      "apple-speech"
+    ],
+    "all": [
+      "tiny",
+      "tiny.en",
+      "parakeet-tdt-0.6b-v3",
+      "base",
+      "apple-speech",
+      "small",
+      "medium",
+      "large-v3",
+      "large-v3-turbo",
+      "base.en"
+    ]
+  }
+}

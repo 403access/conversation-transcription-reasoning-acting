@@ -186,3 +186,14 @@
     flex-direction: column;
   }
 }
+
+.ensemble-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.ensemble-option {
+  font-family: var(--mono);
+  font-size: 11px;
+}

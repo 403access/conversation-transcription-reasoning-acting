@@ -16,6 +16,8 @@ from ctra.asr.catalog import (
     MOCK_ENGINE,
     SHERPA_ENGINE,
     SHERPA_MODEL,
+    VOSK_ENGINE,
+    VOSK_MODEL,
     WHISPER_ENGINE,
     model_available,
 )
@@ -59,6 +61,7 @@ class EngineStatus:
     asr_device: str = "auto"
     asr_compute_type: str = "int8"
     asr_apple_bin: Path | None = None
+    asr_vosk_dir: Path | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -105,17 +108,18 @@ async def detect_engines(settings: Settings) -> EngineStatus:
         requested = "auto"
 
     whisper_available = _module_available("faster_whisper")
-    sherpa_available = _module_available("sherpa_onnx") and model_available(
-        settings.sherpa_dir
-    )
+    sherpa_available = _module_available("sherpa_onnx") and model_available(settings.sherpa_dir)
     apple_path = settings.apple_asr_bin or apple_binary()
     apple_available = sys.platform == "darwin" and apple_path is not None
+    vosk_dir = settings.vosk_dir
+    vosk_available = _module_available("vosk") and vosk_dir.is_dir()
     asr_available = (MOCK_ENGINE,) + tuple(
         engine
         for engine, available in (
             (WHISPER_ENGINE, whisper_available),
             (SHERPA_ENGINE, sherpa_available),
             (APPLE_SPEECH_ENGINE, apple_available),
+            (VOSK_ENGINE, vosk_available),
         )
         if available
     )
@@ -149,27 +153,28 @@ async def detect_engines(settings: Settings) -> EngineStatus:
                 reason = "Apple Speech is macOS-only"
             notes.append(f"apple-speech requested but {reason}; using mock ASR")
             asr_engine = MOCK_ENGINE
+    elif requested == VOSK_ENGINE:
+        if vosk_available:
+            asr_engine = VOSK_ENGINE
+        else:
+            reason = "vosk is not installed or its model directory is missing"
+            notes.append(f"vosk requested but {reason}; using mock ASR")
+            asr_engine = MOCK_ENGINE
     elif settings.asr_prefer == APPLE_SPEECH_ENGINE and apple_available:
         asr_engine = APPLE_SPEECH_ENGINE
-        notes.append(
-            "CTRA_ASR_PREFER=apple-speech selects the native Apple Speech engine."
-        )
-    elif (
-        settings.asr_prefer == "auto"
-        and apple_available
-        and settings.asr_language
-    ):
+        notes.append("CTRA_ASR_PREFER=apple-speech selects the native Apple Speech engine.")
+    elif settings.asr_prefer == "auto" and apple_available and settings.asr_language:
         asr_engine = APPLE_SPEECH_ENGINE
         notes.append(
             "A pinned language and the native helper select Apple Speech; "
             "set CTRA_ASR_PREFER=faster-whisper to keep Whisper."
         )
+    elif settings.asr_prefer == VOSK_ENGINE and vosk_available:
+        asr_engine = VOSK_ENGINE
     elif settings.asr_prefer == SHERPA_ENGINE and sherpa_available:
         asr_engine = SHERPA_ENGINE
         if whisper_available:
-            notes.append(
-                "CTRA_ASR_PREFER=sherpa-onnx selects Parakeet over faster-whisper."
-            )
+            notes.append("CTRA_ASR_PREFER=sherpa-onnx selects Parakeet over faster-whisper.")
     elif whisper_available:
         asr_engine = WHISPER_ENGINE
     elif sherpa_available:
@@ -215,6 +220,7 @@ async def detect_engines(settings: Settings) -> EngineStatus:
         WHISPER_ENGINE: settings.asr_model,
         SHERPA_ENGINE: SHERPA_MODEL,
         APPLE_SPEECH_ENGINE: APPLE_SPEECH_MODEL,
+        VOSK_ENGINE: VOSK_MODEL,
         MOCK_ENGINE: "mock-asr-1",
     }[asr_engine]
     asr_device = resolve_device(settings.asr_device) if asr_engine == WHISPER_ENGINE else "cpu"
@@ -248,6 +254,7 @@ async def detect_engines(settings: Settings) -> EngineStatus:
         asr_device=asr_device,
         asr_compute_type=asr_compute_type,
         asr_apple_bin=apple_path,
+        asr_vosk_dir=vosk_dir,
     )
 
 
@@ -303,7 +310,14 @@ def make_transcriber(
     device: str = "auto",
     compute_type: str = "auto",
     apple_bin: Path | None = None,
+    vosk_dir: Path | None = None,
 ) -> Transcriber:
+    if engine == VOSK_ENGINE:
+        if vosk_dir is None:
+            raise ValueError("vosk requires a model directory")
+        from ctra.asr.vosk import VoskTranscriber
+
+        return VoskTranscriber(model, model_dir=vosk_dir)
     if engine == SHERPA_ENGINE:
         if model_dir is None:
             raise ValueError("sherpa-onnx requires a model directory")

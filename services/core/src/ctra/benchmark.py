@@ -21,6 +21,8 @@ import numpy as np
 from ctra.asr.base import Transcriber
 from ctra.asr.catalog import (
     APPLE_SPEECH_ENGINE,
+    VOSK_ENGINE,
+    VOSK_MODEL,
     APPLE_SPEECH_MODEL,
     SHERPA_ENGINE,
     SHERPA_MODEL,
@@ -135,6 +137,14 @@ def benchmark_transcriber(engines: EngineStatus, requested_model: str) -> Transc
             SHERPA_MODEL,
             model_dir=engines.asr_model_dir,
             num_threads=engines.asr_num_threads,
+        )
+    if requested_model == VOSK_MODEL:
+        if VOSK_ENGINE not in engines.asr_available or engines.asr_vosk_dir is None:
+            return fallback_transcriber()
+        return make_transcriber(
+            VOSK_ENGINE,
+            VOSK_MODEL,
+            vosk_dir=engines.asr_vosk_dir,
         )
     if requested_model == APPLE_SPEECH_MODEL:
         if APPLE_SPEECH_ENGINE not in engines.asr_available or engines.asr_apple_bin is None:

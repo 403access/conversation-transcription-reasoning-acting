@@ -23,6 +23,9 @@ class Transcript:
     words: tuple[WordTiming, ...] = ()
     # Time spent waiting for a shared model's decode slot, when pooled.
     wait_ms: int | None = None
+    # Ensemble candidate outcomes, when produced by a multi-model transcriber.
+    candidates: tuple[dict[str, object], ...] = ()
+    fusion: str | None = None
 
 
 @dataclass(slots=True)

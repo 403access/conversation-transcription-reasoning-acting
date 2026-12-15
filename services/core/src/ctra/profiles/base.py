@@ -34,6 +34,7 @@ class Profile:
     reason_debounce_ms: int
     context_utterances: int
     llm_think: str = "off"
+    asr_ensemble: tuple[str, ...] = ()
     tags: tuple[str, ...] = ()
     requirements: tuple[str, ...] = ()
     custom: bool = False
@@ -51,6 +52,7 @@ class Profile:
             "pipeline": self.pipeline,
             "asr_engine": self.asr_engine,
             "asr_model": self.asr_model,
+            "asr_ensemble": list(self.asr_ensemble),
             "asr_language": self.asr_language,
             "llm_engine": self.llm_engine,
             "llm_model": self.llm_model,
@@ -84,6 +86,7 @@ class Profile:
             pipeline=pipeline,
             asr_engine=str(data.get("asr_engine", "auto")),
             asr_model=str(data.get("asr_model", "base")),
+            asr_ensemble=tuple(str(item) for item in data.get("asr_ensemble", ())),
             asr_language=data.get("asr_language"),
             llm_engine=str(data.get("llm_engine", "auto")),
             llm_model=str(data.get("llm_model", "llama3.2:3b")),
@@ -108,6 +111,7 @@ class Profile:
             "profile": self.id,
             "asr_engine": self.asr_engine,
             "asr_model": self.asr_model,
+            "asr_ensemble": list(self.asr_ensemble),
             "asr_language": self.asr_language,
             "llm_engine": self.llm_engine,
             "llm_model": self.llm_model,

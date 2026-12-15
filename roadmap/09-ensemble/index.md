@@ -11,19 +11,19 @@ non-Whisper engines when they add value — in parallel on the same utterance,
 fuse their transcripts into a better one, and enable the stack only where
 measured quality, latency and memory justify it.
 
-**Stage:** 💭 Exploring (design only) · **Owner:** core + quality + dashboard + docs
+**Stage:** 🚧 In progress (opt-in prototype) · **Owner:** core + quality + dashboard + docs
 
 Design: [`docs/docs/ensemble.md`](/ensemble).
 
 ## Done when
 
-- [ ] Offline fusion experiments on the 500-clip catalog quantify achievable
+- [x] Offline fusion experiments on the 500-clip catalog quantify achievable
       WER gains and latency trade-offs and are archived in `reports/`.
 - [ ] At least one traditional/non-Whisper candidate is evaluated against the
       same catalog, with licence, footprint and adapter cost documented.
-- [ ] A session can opt into a parallel ensemble of models through a profile or
+- [x] A session can opt into a parallel ensemble of models through a profile or
       settings field while the single-model path remains the default.
-- [ ] Fusion is deterministic, failure-isolated and covered by mock-path and
+- [x] Fusion is deterministic, failure-isolated and covered by mock-path and
       real-path tests.
 - [ ] Accuracy evaluation and the dashboard expose per-candidate and fused
       results, including latency and failures.

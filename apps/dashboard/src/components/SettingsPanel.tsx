@@ -41,6 +41,7 @@ export function SettingsPanel({
   ]);
   const [asrModelOptions, setAsrModelOptions] = useState<Record<string, string[]>>({});
   const [asrAvailable, setAsrAvailable] = useState<string[]>([]);
+  const [ensembleChoices, setEnsembleChoices] = useState<string[]>(ASR_MODELS);
   useEffect(() => setDraft(settings), [settings]);
 
   useEffect(() => {
@@ -53,6 +54,7 @@ export function SettingsPanel({
         if (data.asr_engines?.length) setAsrEngines(data.asr_engines);
         setAsrModelOptions(data.asr_model_options ?? {});
         setAsrAvailable(data.asr.available ?? data.asr_engines ?? []);
+        setEnsembleChoices(data.asr_eval_models ?? data.asr_models ?? ASR_MODELS);
       })
       .catch(() => {
         /* the runtime still works with whatever Ollama reports */
@@ -231,6 +233,36 @@ export function SettingsPanel({
         {draft.asr_model.endsWith(".en") ? (
           <p className="field-warning">{t("settings.englishOnly")}</p>
         ) : null}
+        <div className="field">
+          <span>{t("settings.ensemble")}</span>
+          <div className="ensemble-options">
+            {ensembleChoices
+              .filter((model) => model !== draft.asr_model)
+              .map((model) => {
+                const active = (draft.asr_ensemble ?? []).includes(model);
+                return (
+                  <label key={model} className="checkbox ensemble-option">
+                    <input
+                      type="checkbox"
+                      checked={active}
+                      onChange={(event) => {
+                        const current = draft.asr_ensemble ?? [];
+                        update(
+                          "asr_ensemble",
+                          event.target.checked
+                            ? [...current.filter((item) => item !== model), model]
+                            : current.filter((item) => item !== model),
+                        );
+                      }}
+                    />
+                    <span>{model}</span>
+                  </label>
+                );
+              })}
+          </div>
+          <em>{t("settings.ensembleHint")}</em>
+        </div>
+
 
         <label className="checkbox">
           <input

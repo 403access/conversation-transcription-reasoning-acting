@@ -27,6 +27,7 @@ from ctra.asr.catalog import (
     ASR_MODEL_CHOICES,
     SHERPA_ENGINE,
     SHERPA_MODEL,
+    VOSK_MODEL,
     WHISPER_ENGINE,
     engine_for_model,
     model_options,
@@ -229,7 +230,7 @@ def health(request: Request) -> HealthResponse:
 def models(request: Request) -> dict[str, Any]:
     engines = _engines(request)
     asr_models = list(dict.fromkeys([*model_options()["auto"], *model_options()[SHERPA_ENGINE]]))
-    eval_models = [*asr_models, APPLE_SPEECH_MODEL]
+    eval_models = [*asr_models, APPLE_SPEECH_MODEL, VOSK_MODEL]
     installed: list[str] = []
     for model in eval_models:
         engine = engine_for_model(model)
@@ -238,6 +239,10 @@ def models(request: Request) -> dict[str, Any]:
         elif engine == WHISPER_ENGINE:
             available = WHISPER_ENGINE in engines.asr_available and asr_model_installed(
                 engine, model
+            )
+        elif engine == "vosk":
+            available = "vosk" in engines.asr_available and asr_model_installed(
+                engine, model, engines.asr_vosk_dir
             )
         else:
             available = asr_model_installed(engine, model, engines.asr_model_dir)
@@ -274,9 +279,7 @@ def _refresh_llm_engine(request: Request, installed: list[str]) -> None:
     engines = _engines(request)
     engines.ollama_models = installed
     chat_models = [
-        model
-        for model in installed
-        if "embedding" not in model.lower() and model not in {"bge-m3"}
+        model for model in installed if "embedding" not in model.lower() and model not in {"bge-m3"}
     ]
     if chat_models and settings.llm_engine in {"auto", "ollama"}:
         engines.llm_engine = "ollama"
@@ -790,12 +793,8 @@ def session_audio_peaks(
         range_start = max(0, start_ms or 0)
         range_end = full_duration if end_ms is None else end_ms
         if range_end <= range_start:
-            raise HTTPException(
-                status_code=400, detail="end_ms must be greater than start_ms"
-            )
-        peaks = waveform_peaks(
-            path, buckets, start_ms=range_start, end_ms=range_end
-        )
+            raise HTTPException(status_code=400, detail="end_ms must be greater than start_ms")
+        peaks = waveform_peaks(path, buckets, start_ms=range_start, end_ms=range_end)
     return JSONResponse(
         {
             "available": bool(peaks),
@@ -867,6 +866,8 @@ def _ensure_eval_models(engines: EngineStatus, models: list[str]) -> None:
             available = (
                 APPLE_SPEECH_ENGINE in engines.asr_available and engines.asr_apple_bin is not None
             )
+        elif model == VOSK_MODEL:
+            available = "vosk" in engines.asr_available and engines.asr_vosk_dir is not None
         else:
             available = WHISPER_ENGINE in engines.asr_available
         if not available:

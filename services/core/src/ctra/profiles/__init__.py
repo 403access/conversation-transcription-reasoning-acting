@@ -107,6 +107,7 @@ def profile_payload(
         "stack": {
             "asr_engine": profile.asr_engine,
             "asr_model": profile.asr_model,
+            "asr_ensemble": list(profile.asr_ensemble),
             "asr_language": profile.asr_language,
             "llm_engine": profile.llm_engine,
             "llm_model": profile.llm_model,

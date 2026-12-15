@@ -60,9 +60,12 @@ class Settings:
     asr_compute_type: str = "auto"
     asr_num_threads: int = 4
     asr_concurrency: int = 1
+    asr_ensemble: tuple[str, ...] = ()
+    asr_ensemble_timeout_s: float = 30.0
     max_sessions: int = 8
     model_idle_s: int = 300
     sherpa_model_dir: Path | None = None
+    vosk_model_dir: Path | None = None
     apple_asr_bin: Path | None = None
     llm_engine: str = "auto"
     llm_model: str = "llama3.2:3b"
@@ -115,6 +118,10 @@ class Settings:
         return self.sherpa_model_dir or default_sherpa_model_dir(self.data_dir)
 
     @property
+    def vosk_dir(self) -> Path:
+        return self.vosk_model_dir or self.data_dir / "models" / "vosk-model-small-en-us-0.15"
+
+    @property
     def piper_dir(self) -> Path:
         return self.tts_piper_dir or self.data_dir / "models" / "piper"
 
@@ -141,17 +148,22 @@ def load_settings() -> Settings:
         asr_compute_type=(_env("CTRA_ASR_COMPUTE_TYPE", "auto") or "auto").strip().lower(),
         asr_num_threads=max(1, _env_int("CTRA_ASR_NUM_THREADS", 4)),
         asr_concurrency=max(1, _env_int("CTRA_ASR_CONCURRENCY", 1)),
+        asr_ensemble=tuple(
+            item.strip()
+            for item in (_env("CTRA_ASR_ENSEMBLE", "") or "").split(",")
+            if item.strip()
+        ),
+        asr_ensemble_timeout_s=max(1.0, _env_float("CTRA_ASR_ENSEMBLE_TIMEOUT_S", 30.0)),
         max_sessions=max(0, _env_int("CTRA_MAX_SESSIONS", 8)),
         model_idle_s=max(0, _env_int("CTRA_MODEL_IDLE_S", 300)),
         sherpa_model_dir=(
-            Path(raw).expanduser()
-            if (raw := _env("CTRA_SHERPA_MODEL_DIR")) is not None
-            else None
+            Path(raw).expanduser() if (raw := _env("CTRA_SHERPA_MODEL_DIR")) is not None else None
         ),
         apple_asr_bin=(
-            Path(raw).expanduser()
-            if (raw := _env("CTRA_APPLE_ASR_BIN")) is not None
-            else None
+            Path(raw).expanduser() if (raw := _env("CTRA_APPLE_ASR_BIN")) is not None else None
+        ),
+        vosk_model_dir=(
+            Path(raw).expanduser() if (raw := _env("CTRA_VOSK_MODEL_DIR")) is not None else None
         ),
         llm_engine=(_env("CTRA_LLM_ENGINE", "auto") or "auto").strip().lower(),
         llm_model=_env("CTRA_LLM_MODEL", "llama3.2:3b") or "llama3.2:3b",
@@ -171,9 +183,7 @@ def load_settings() -> Settings:
         tts_max_chars=max(80, _env_int("CTRA_TTS_MAX_CHARS", 600)),
         tts_chunk_chars=max(80, _env_int("CTRA_TTS_CHUNK_CHARS", 240)),
         tts_piper_bin=(
-            Path(raw).expanduser()
-            if (raw := _env("CTRA_TTS_PIPER_BIN")) is not None
-            else None
+            Path(raw).expanduser() if (raw := _env("CTRA_TTS_PIPER_BIN")) is not None else None
         ),
         tts_piper_dir=(
             Path(raw).expanduser()

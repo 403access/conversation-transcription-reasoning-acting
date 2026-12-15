@@ -17,7 +17,15 @@ from starlette.websockets import WebSocket
 
 from ctra.actions import ActionExecutor
 from ctra.asr.base import Transcriber
-from ctra.asr.catalog import SHERPA_ENGINE, SHERPA_MODEL
+from ctra.asr.catalog import (
+    APPLE_SPEECH_MODEL,
+    SHERPA_ENGINE,
+    SHERPA_MODEL,
+    VOSK_ENGINE,
+    VOSK_MODEL,
+    engine_for_model,
+)
+from ctra.asr.ensemble import EnsembleTranscriber
 from ctra.asr.pool import AsrSpec, ModelLease, ModelPool
 from ctra.audio.segmenter import EnergySegmenter, Segment
 from ctra.config import Settings
@@ -144,8 +152,10 @@ class SessionRuntime:
         self._runtime_notes: list[str] = []
         self._utterances_since_reason = 0
         self._asr_spec: AsrSpec | None = self._resolve_asr_spec()
+        self._asr_specs: list[AsrSpec] = self._resolve_asr_specs()
         self.transcriber: Transcriber | None = None
         self._transcriber_lease: ModelLease | None = None
+        self._transcriber_leases: list[ModelLease] = []
         self.reasoner: Reasoner = self._build_reasoner()
         self.synthesizer: SpeechSynthesizer = self._build_synthesizer()
 
@@ -205,6 +215,12 @@ class SessionRuntime:
                     self.settings.asr_language or "en-US",
                     apple_bin=self.engines.asr_apple_bin,
                 )
+            if self.engines.asr_engine == VOSK_ENGINE:
+                return AsrSpec(
+                    VOSK_ENGINE,
+                    VOSK_MODEL,
+                    model_dir=self.engines.asr_vosk_dir,
+                )
             return None
         if wanted == "faster-whisper":
             if "faster-whisper" in available:
@@ -241,39 +257,133 @@ class SessionRuntime:
                 "apple-speech requested by this profile but unavailable; using mock ASR"
             )
             return None
+        if wanted == VOSK_ENGINE:
+            if VOSK_ENGINE in available:
+                return AsrSpec(
+                    VOSK_ENGINE,
+                    VOSK_MODEL,
+                    model_dir=self.engines.asr_vosk_dir,
+                )
+            self._runtime_notes.append(
+                "vosk requested by this profile but unavailable; using mock ASR"
+            )
+            return None
         self._runtime_notes.append(f"Unknown ASR engine '{wanted}'; using mock ASR")
         return None
 
-    async def _acquire_transcriber(self) -> None:
-        if self._asr_spec is None:
-            self.transcriber = fallback_transcriber()
-            self._transcriber_lease = None
-            return
-        if self._asr_spec.engine == "apple-speech":
-            # The native helper owns a streaming process per session; sharing
-            # one helper across sessions would interleave two audio streams.
-            self.transcriber = make_transcriber(
-                self._asr_spec.engine,
-                self._asr_spec.model,
-                apple_bin=self._asr_spec.apple_bin,
+    def _spec_for_model(self, model: str) -> AsrSpec | None:
+        engine = engine_for_model(model)
+        if engine == SHERPA_ENGINE:
+            if "sherpa-onnx" not in self.engines.asr_available:
+                return None
+            return AsrSpec(
+                engine,
+                model,
+                model_dir=self.engines.asr_model_dir,
+                num_threads=self.engines.asr_num_threads,
             )
-            self._transcriber_lease = None
-            return
-        try:
-            lease = await self.pool.acquire(self._asr_spec)
-        except Exception as exc:  # noqa: BLE001 - keep the session alive
-            log.exception("Could not acquire an ASR model for %s: %s", self.session_id, exc)
-            self._runtime_notes.append(f"ASR model unavailable; using mock transcription ({exc})")
+        if engine == "apple-speech":
+            if "apple-speech" not in self.engines.asr_available:
+                return None
+            return AsrSpec(engine, model, apple_bin=self.engines.asr_apple_bin)
+        if engine == VOSK_ENGINE:
+            if VOSK_ENGINE not in self.engines.asr_available:
+                return None
+            return AsrSpec(engine, model, model_dir=self.engines.asr_vosk_dir)
+        if engine == "faster-whisper" and "faster-whisper" in self.engines.asr_available:
+            return AsrSpec(
+                engine,
+                model,
+                device=self.core_settings.asr_device,
+                compute_type=self.core_settings.asr_compute_type,
+            )
+        return None
+
+    def _resolve_asr_specs(self) -> list[AsrSpec]:
+        specs: list[AsrSpec] = []
+        primary = self._resolve_asr_spec()
+        if primary is not None:
+            specs.append(primary)
+        for model in self.settings.asr_ensemble:
+            if model == self.settings.asr_model and primary is not None:
+                continue
+            spec = self._spec_for_model(model)
+            if spec is None:
+                self._runtime_notes.append(
+                    f"Ensemble candidate '{model}' is unavailable; skipping it"
+                )
+                continue
+            if any(spec.key() == existing.key() for existing in specs):
+                continue
+            specs.append(spec)
+        return specs
+
+    @staticmethod
+    def _member_model(spec: AsrSpec) -> str:
+        if spec.engine == "apple-speech":
+            return APPLE_SPEECH_MODEL
+        if spec.engine == VOSK_ENGINE:
+            return spec.model or VOSK_MODEL
+        return spec.model
+
+    async def _acquire_transcriber(self) -> None:
+        self._transcriber_leases = []
+        self._transcriber_lease = None
+        if not self._asr_specs:
             self.transcriber = fallback_transcriber()
-            self._transcriber_lease = None
             return
-        self._transcriber_lease = lease
-        self.transcriber = lease.transcriber
+        members: list[tuple[str, Transcriber]] = []
+        for spec in self._asr_specs:
+            model_key = self._member_model(spec)
+            if spec.engine == "apple-speech":
+                # The native helper owns a streaming process per session.
+                members.append(
+                    (
+                        model_key,
+                        make_transcriber(
+                            spec.engine,
+                            spec.model,
+                            apple_bin=spec.apple_bin,
+                        ),
+                    )
+                )
+                continue
+            try:
+                if spec.engine == VOSK_ENGINE:
+                    member = make_transcriber(spec.engine, spec.model, vosk_dir=spec.model_dir)
+                    members.append((model_key, member))
+                    continue
+                lease = await self.pool.acquire(spec)
+            except Exception as exc:  # noqa: BLE001 - keep the session alive
+                log.exception(
+                    "Could not acquire ASR model %s for %s: %s", spec.model, self.session_id, exc
+                )
+                self._runtime_notes.append(
+                    f"ASR model {spec.model} unavailable; skipping it ({exc})"
+                )
+                continue
+            self._transcriber_leases.append(lease)
+            members.append((model_key, lease.transcriber))
+        if not members:
+            self.transcriber = fallback_transcriber()
+            self._runtime_notes.append("No ASR model available; using mock transcription")
+            return
+        self._transcriber_lease = (
+            self._transcriber_leases[0] if len(self._transcriber_leases) == 1 else None
+        )
+        if len(members) == 1:
+            self.transcriber = members[0][1]
+        else:
+            self.transcriber = EnsembleTranscriber(
+                members,
+                timeout_s=self.core_settings.asr_ensemble_timeout_s,
+            )
 
     async def _release_transcriber(self) -> None:
-        lease = self._transcriber_lease
+        leases = list(self._transcriber_leases)
+        self._transcriber_leases = []
         self._transcriber_lease = None
-        if lease is not None:
+        for lease in leases:
             with _suppress():
                 await lease.release()
 
@@ -314,7 +424,7 @@ class SessionRuntime:
             asr_device = getattr(self.transcriber, "device", None)
             asr_compute_type = getattr(self.transcriber, "compute_type", None)
         else:
-            spec = self._asr_spec
+            spec = self._asr_specs[0] if self._asr_specs else self._asr_spec
             asr_engine = spec.engine if spec is not None else "mock"
             asr_model = spec.model if spec is not None else "mock-asr-1"
             asr_device = spec.device if spec is not None else "none"
@@ -369,9 +479,7 @@ class SessionRuntime:
             and (self._stream_task is None or self._stream_task.done())
         ):
             try:
-                await self.transcriber.start_stream(
-                    self.settings.asr_language or "en-US"
-                )
+                await self.transcriber.start_stream(self.settings.asr_language or "en-US")
                 self._streaming = True
                 self._stream_task = asyncio.create_task(
                     self._stream_worker(), name=f"asr-stream-{self.session_id}"
@@ -533,9 +641,7 @@ class SessionRuntime:
                         ),
                     }
                 )
-                await self.broadcast(
-                    {"type": "audio.progress", "audio": self.audio_info()}
-                )
+                await self.broadcast({"type": "audio.progress", "audio": self.audio_info()})
             except Exception as exc:  # noqa: BLE001 - keep transcription alive
                 log.exception("Audio recording failed for %s: %s", self.session_id, exc)
                 self.recorder = None
@@ -677,9 +783,10 @@ class SessionRuntime:
             self.store.update_session(self.session_id, settings=self.settings.model_dump())
             if not updated.speak_replies and self._speech_state != "idle":
                 await self.stop_speech(reason="settings")
-            if (updated.asr_engine, updated.asr_model) != (
+            if (updated.asr_engine, updated.asr_model, tuple(updated.asr_ensemble)) != (
                 previous.asr_engine,
                 previous.asr_model,
+                tuple(previous.asr_ensemble),
             ):
                 await self._swap_transcriber()
             if (
@@ -706,17 +813,19 @@ class SessionRuntime:
     async def _swap_transcriber(self) -> None:
         await self._stop_stream()
         old = self.transcriber
-        old_lease = self._transcriber_lease
+        old_leases = list(self._transcriber_leases)
         self.transcriber = None
+        self._transcriber_leases = []
         self._transcriber_lease = None
         self._asr_spec = self._resolve_asr_spec()
+        self._asr_specs = self._resolve_asr_specs()
         await self._acquire_transcriber()
         if old is not None:
             with _suppress():
                 await old.close()
-        if old_lease is not None:
+        for lease in old_leases:
             with _suppress():
-                await old_lease.release()
+                await lease.release()
         if self.connections:
             await self.start()
         await self.broadcast({"type": "asr.status", **self.engine_info()["asr"], "degraded": False})
@@ -731,17 +840,19 @@ class SessionRuntime:
     async def _degrade_asr(self, exc: Exception) -> None:
         log.exception("ASR failed, falling back to mock: %s", exc)
         old = self.transcriber
-        old_lease = self._transcriber_lease
+        old_leases = list(self._transcriber_leases)
         self.transcriber = fallback_transcriber()
+        self._transcriber_leases = []
         self._transcriber_lease = None
         self._asr_spec = None
+        self._asr_specs = []
         self._runtime_notes.append(f"ASR failed; using mock transcription ({exc})")
         if old is not None:
             with _suppress():
                 await old.close()
-        if old_lease is not None:
+        for lease in old_leases:
             with _suppress():
-                await old_lease.release()
+                await lease.release()
         await self.broadcast(
             {
                 "type": "asr.status",
@@ -1112,9 +1223,7 @@ class SessionRuntime:
                 }
             )
 
-    async def _synthesize(
-        self, text: str, language: str | None, voice: str | None
-    ):
+    async def _synthesize(self, text: str, language: str | None, voice: str | None):
         async with self._speech_lock:
             return await self.synthesizer.synthesize(text, language=language, voice=voice)
 
@@ -1256,17 +1365,14 @@ class SessionRuntime:
                 continue
             self._last_activity = time.monotonic()
             elapsed_ms = int((time.perf_counter() - started) * 1000)
-            queue_ms = (
-                int((started - segment.closed_at) * 1000) if segment.closed_at else None
-            )
+            queue_ms = int((started - segment.closed_at) * 1000) if segment.closed_at else None
             text = result.text.strip()
             if not text:
                 continue
             audio_ms = segment.duration_ms
             realtime = (audio_ms / elapsed_ms) if elapsed_ms else None
             log.info(
-                "asr session=%s engine=%s queue=%sms latency=%dms audio=%dms "
-                "realtime=%s chars=%d",
+                "asr session=%s engine=%s queue=%sms latency=%dms audio=%dms realtime=%s chars=%d",
                 self.session_id,
                 transcriber.engine,
                 queue_ms if queue_ms is not None else "n/a",
@@ -1306,6 +1412,14 @@ class SessionRuntime:
                         "asr_ms": elapsed_ms,
                         "audio_ms": audio_ms,
                     },
+                    **(
+                        {
+                            "fusion": result.fusion,
+                            "candidates": list(result.candidates),
+                        }
+                        if getattr(result, "candidates", ())
+                        else {}
+                    ),
                 }
             )
             if self.settings.reasoning_enabled and self.settings.auto_reason:
@@ -1573,9 +1687,7 @@ class RuntimeHub:
 
     def start(self) -> None:
         if self._evict_task is None:
-            self._evict_task = asyncio.create_task(
-                self._evict_loop(), name="ctra-model-evict"
-            )
+            self._evict_task = asyncio.create_task(self._evict_loop(), name="ctra-model-evict")
 
     async def _evict_loop(self) -> None:
         interval = max(5.0, min(60.0, self.settings.model_idle_s / 2 or 5.0))
@@ -1618,10 +1730,7 @@ class RuntimeHub:
         runtime = self._runtimes.pop(session_id, None)
         if runtime is not None:
             await runtime.shutdown()
-        if (
-            self.settings.recording_max_total_bytes
-            or self.settings.recording_max_age_days
-        ):
+        if self.settings.recording_max_total_bytes or self.settings.recording_max_age_days:
             removed = enforce_recording_retention(
                 self.settings.data_dir,
                 max_age_days=self.settings.recording_max_age_days,
