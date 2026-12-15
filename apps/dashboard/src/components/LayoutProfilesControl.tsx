@@ -22,11 +22,13 @@ export function LayoutProfilesControl({
   profiles,
   activeProfileId,
   onSelect,
+  onReset,
   onCreate,
 }: {
   profiles: LayoutProfile[];
   activeProfileId: string | null;
   onSelect: (id: string) => void;
+  onReset: () => void;
   onCreate: (name: string) => void;
 }) {
   const { t } = useI18n();
@@ -230,15 +232,26 @@ export function LayoutProfilesControl({
   if (!hasProfiles) {
     return (
       <>
-        <button
-          type="button"
-          className="button ghost layout-profile-trigger"
-          onClick={openModal}
-          data-testid="layout-profile-trigger"
-        >
-          <Icon name="plus" size={14} />
-          {t("layoutProfiles.save")}
-        </button>
+        <div className="layout-profile-empty-actions">
+          <button
+            type="button"
+            className="button ghost layout-profile-action"
+            onClick={onReset}
+            data-testid="layout-profile-default"
+          >
+            <Icon name="back" size={14} />
+            {t("layoutProfiles.default")}
+          </button>
+          <button
+            type="button"
+            className="button ghost layout-profile-trigger"
+            onClick={openModal}
+            data-testid="layout-profile-trigger"
+          >
+            <Icon name="plus" size={14} />
+            {t("layoutProfiles.save")}
+          </button>
+        </div>
         {modal}
       </>
     );
@@ -260,7 +273,7 @@ export function LayoutProfilesControl({
       >
         <Icon name="layers" size={13} className="dropdown-trigger-icon" />
         <span className="dropdown-value">
-          {activeProfile?.name ?? t("layoutProfiles.trigger")}
+          {activeProfile?.name ?? t("layoutProfiles.default")}
         </span>
         <Icon name="chevron" size={14} className="dropdown-chevron" />
       </button>
@@ -291,6 +304,33 @@ export function LayoutProfilesControl({
                 aria-label={t("layoutProfiles.triggerLabel")}
                 style={{ gridTemplateColumns: "minmax(0, 1fr)" }}
               >
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={activeProfileId === null}
+                  className={`dropdown-option${
+                    activeProfileId === null ? " is-selected" : ""
+                  }`}
+                  onClick={() => {
+                    onReset();
+                    closeMenu(true);
+                  }}
+                  data-testid="layout-profile-reset"
+                >
+                  <span className="dropdown-option-icon">
+                    <Icon name="back" size={14} />
+                  </span>
+                  <span className="dropdown-option-body">
+                    <span className="dropdown-option-label">
+                      {t("layoutProfiles.default")}
+                    </span>
+                  </span>
+                  <span className="dropdown-option-check">
+                    {activeProfileId === null ? (
+                      <Icon name="check" size={14} />
+                    ) : null}
+                  </span>
+                </button>
                 {profiles.map((profile) => {
                   const selected = profile.id === activeProfileId;
                   return (

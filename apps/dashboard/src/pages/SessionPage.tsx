@@ -427,6 +427,15 @@ export function SessionPage() {
     setActiveProfileId(profile.id);
     storeActiveLayoutProfileId(profile.id);
   };
+  const resetLayoutView = () => {
+    setLiveLayout("default");
+    setLiveStyle("default");
+    setLiveMerged(false);
+    setVisibleAreas([...LIVE_AREA_IDS]);
+    setPaneSizes({});
+    setActiveProfileId(null);
+    storeActiveLayoutProfileId(null);
+  };
   const saveLayoutProfile = (name: string) => {
     const trimmed = name.trim();
     if (!trimmed) return;
@@ -996,6 +1005,7 @@ export function SessionPage() {
                     profiles={layoutProfiles}
                     activeProfileId={activeProfileId}
                     onSelect={selectLayoutProfile}
+                    onReset={resetLayoutView}
                     onCreate={saveLayoutProfile}
                   />
                 </div>

@@ -853,5 +853,24 @@ test("layout profiles persist only explicitly saved arrangements", async ({
     expect(Math.abs(restoredGrid.width - savedGridWidth)).toBeLessThan(3);
   }
 
+  await page.getByTestId("layout-profile-trigger").click();
+  await page.getByTestId("layout-profile-reset").click();
+  await expect(page.locator(".live-tabpanel")).not.toHaveClass(/live-style-flat/);
+  await expect(page.locator(".conversation-panel")).toBeVisible();
+  await expect(page.getByTestId("layout-profile-trigger")).toContainText(
+    "Default layout",
+  );
+  const defaultGrid = await page
+    .locator(".session-grid > .resizable-pane")
+    .nth(0)
+    .boundingBox();
+  expect(defaultGrid).not.toBeNull();
+  if (defaultGrid) {
+    expect(Math.abs(defaultGrid.width - savedGridWidth)).toBeGreaterThan(20);
+  }
+  await page.reload();
+  await expect(page.locator(".live-layout-stacked")).toHaveCount(0);
+  await expect(page.locator(".live-tabpanel")).not.toHaveClass(/live-style-flat/);
+
   await request.delete(`${CORE}/api/sessions/${session.id}`);
 });
