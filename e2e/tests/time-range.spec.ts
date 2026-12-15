@@ -356,6 +356,9 @@ test("merge timeline toggle combines meter, time range and conversation map", as
   const merged = page.locator(".merged-timeline-panel");
   await expect(merged).toBeVisible();
   expect(
+    await merged.evaluate((element) => getComputedStyle(element).minWidth),
+  ).toBe("200px");
+  expect(
     await merged.locator(".merged-timeline-body").evaluate((element) => {
       const style = getComputedStyle(element);
       return [
@@ -433,6 +436,39 @@ test("merge timeline toggle combines meter, time range and conversation map", as
   expect(transcriptBox).not.toBeNull();
   if (mergedBox && transcriptBox) {
     expect(mergedBox.width).toBeGreaterThan(transcriptBox.width * 1.5);
+  }
+  const outerMergedSplitter = page.locator(
+    '.live-layout-stacked > .resizable-pane[data-pane-id="merged"] > .pane-splitter',
+  );
+  await outerMergedSplitter.scrollIntoViewIfNeeded();
+  const outerSplitterBox = await outerMergedSplitter.boundingBox();
+  expect(outerSplitterBox).not.toBeNull();
+  if (outerSplitterBox) {
+    await page.mouse.move(
+      outerSplitterBox.x + outerSplitterBox.width / 2,
+      outerSplitterBox.y + outerSplitterBox.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      outerSplitterBox.x + outerSplitterBox.width / 2 - 650,
+      outerSplitterBox.y + outerSplitterBox.height / 2,
+      { steps: 5 },
+    );
+    await page.mouse.up();
+    const shrunkMerged = await merged.boundingBox();
+    const shrunkRange = await merged
+      .locator('.merged-timeline-panes > .resizable-pane[data-pane-id="merged-range"]')
+      .boundingBox();
+    expect(shrunkMerged).not.toBeNull();
+    expect(shrunkRange).not.toBeNull();
+    if (shrunkMerged && shrunkRange) {
+      expect(shrunkMerged.width).toBeGreaterThanOrEqual(198);
+      expect(shrunkMerged.width).toBeLessThan(240);
+      expect(shrunkRange.width).toBeGreaterThan(40);
+      expect(shrunkRange.x + shrunkRange.width).toBeLessThanOrEqual(
+        shrunkMerged.x + shrunkMerged.width + 1,
+      );
+    }
   }
 
   await page.getByTestId("merge-timeline-toggle").click();

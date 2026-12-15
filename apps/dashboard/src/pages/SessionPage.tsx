@@ -601,8 +601,8 @@ export function SessionPage() {
   if (showMeter) {
     mergedPanes.push({
       id: "merged-meter",
-      minSize: stackedLayout ? 80 : 72,
-      style: stackedLayout ? { flex: "0 0 110px" } : { flex: "0 0 auto" },
+      minSize: stackedLayout ? 28 : 72,
+      style: stackedLayout ? { flex: "0.55 1 0%" } : { flex: "0 0 auto" },
       node: (
         <div className="merged-meter" aria-hidden="true">
           <div className="merged-meter-plot">
@@ -641,7 +641,7 @@ export function SessionPage() {
   if (showConversation) {
     mergedPanes.push({
       id: "merged-conversation",
-      minSize: stackedLayout ? 140 : 120,
+      minSize: stackedLayout ? 40 : 120,
       style: stackedLayout ? { flex: "1.15 1 0%" } : { flex: "0 0 auto" },
       node: (
         <div className="merged-conversation">
@@ -661,8 +661,8 @@ export function SessionPage() {
   if (showRange) {
     mergedPanes.push({
       id: "merged-range",
-      minSize: stackedLayout ? 140 : 150,
-      style: stackedLayout ? { flex: "1.25 1 0%" } : { flex: "0 0 auto" },
+      minSize: stackedLayout ? 60 : 150,
+      style: stackedLayout ? { flex: "1.3 1 0%" } : { flex: "0 0 auto" },
       node: <div className="merged-range">{timeRangeControl}</div>,
     });
   }
@@ -750,7 +750,7 @@ export function SessionPage() {
         id: "merged",
         node: mergedTimelinePanel,
         style: { flex: "1 0 696px" },
-        minSize: 460,
+        minSize: 200,
       });
     }
   } else {

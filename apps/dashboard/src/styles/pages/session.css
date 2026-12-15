@@ -624,7 +624,7 @@
 
 /* Merged timeline: microphone level, conversation map and time range share one axis. */
 .merged-timeline-panel {
-  min-width: 0;
+  min-width: 200px;
 }
 
 .merged-timeline-body {
